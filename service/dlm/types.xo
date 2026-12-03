@@ -24,6 +24,23 @@ pub struct ArchiveRule {
   pub retain_rule: ArchiveRetainRule? = None
 }
 
+/// [MultiAvailabilityZone policies only] Specifies the interval at which
+/// the policy copies snapshots to the destination Regions.
+pub struct CopyInterval {
+  /// The interval between copies, in the unit that you specify for
+  /// IntervalUnit .
+  pub interval: Int? = None
+  /// The unit of time for the copy interval. HOURS ; The interval is
+  /// specified in hours. DAYS ; The interval is specified in days.
+  pub interval_unit: CopyIntervalUnitValues? = None
+}
+
+pub enum CopyIntervalUnitValues: Str {
+  Hours = "HOURS"
+  Days = "DAYS"
+  Unknown(value: Str)
+}
+
 pub struct CreateLifecyclePolicyRequest {
   /// The Amazon Resource Name (ARN) of the IAM role used to run the
   /// operations specified by the lifecycle policy.
@@ -36,6 +53,9 @@ pub struct CreateLifecyclePolicyRequest {
   /// The configuration details of the lifecycle policy. If you create a
   /// default policy, you can specify the request parameters either in the
   /// request body, or in the PolicyDetails request structure, but not both.
+  /// If you create a MultiAvailabilityZone policy, specify the request
+  /// parameters in the request body. You can't use the PolicyDetails request
+  /// structure.
   pub policy_details: PolicyDetails? = None
   /// The tags to apply to the lifecycle policy during creation.
   pub tags: Map[Str, Str]? = None
@@ -46,6 +66,17 @@ pub struct CreateLifecyclePolicyRequest {
   /// AMIs from all instances in the Region that do not have recent backups,
   /// specify INSTANCE .
   pub default_policy: DefaultPolicyTypeValues? = None
+  /// Specifies the class of the lifecycle policy. A policy's class defines
+  /// its overall behavior, including target selection, cadence, and
+  /// retention. Currently, the only supported class is:
+  /// MULTI_AVAILABILITY_ZONE_POLICY - Creates a MultiAvailabilityZone policy
+  /// that takes a snapshot of each Multi-AZ volume every 15 minutes and
+  /// retains only the most recent completed snapshot. If a snapshot takes
+  /// longer than 15 minutes, the policy creates the next snapshot as soon as
+  /// the previous one completes. MultiAvailabilityZone policies create EBS
+  /// snapshots only. They do not create EBS-backed AMIs. You can create one
+  /// MultiAvailabilityZone policy per Region.
+  pub policy_class: PolicyClassValues? = None
   /// [Default policies only] Specifies how often the policy should run and
   /// create snapshots or AMIs. The creation frequency can range from 1 to 7
   /// days. If you do not specify a value, the default is 1. Default: 1
@@ -56,9 +87,9 @@ pub struct CreateLifecyclePolicyRequest {
   /// ensure that the policy retains at least 1 snapshot or AMI at any given
   /// time. If you do not specify a value, the default is 7. Default: 7
   pub retain_interval: Int? = None
-  /// [Default policies only] Indicates whether the policy should copy tags
-  /// from the source resource to the snapshot or AMI. If you do not specify a
-  /// value, the default is false . Default: false
+  /// [Default and MultiAvailabilityZone policies only] Indicates whether the
+  /// policy should copy tags from the source resource to the snapshot or AMI.
+  /// If you do not specify a value, the default is false . Default: false
   pub copy_tags: Bool? = None
   /// [Default policies only] Defines the snapshot or AMI retention behavior
   /// for the policy if the source volume or instance is deleted, or if the
@@ -79,11 +110,18 @@ pub struct CreateLifecyclePolicyRequest {
   /// [Default policies only] Specifies destination Regions for snapshot or
   /// AMI copies. You can specify up to 3 destination Regions. If you do not
   /// want to create cross-Region copies, omit this parameter.
+  /// [MultiAvailabilityZone policies only] Use CrossRegionCopyConfiguration
+  /// instead.
   pub cross_region_copy_targets: List[CrossRegionCopyTarget]? = None
-  /// [Default policies only] Specifies exclusion parameters for volumes or
-  /// instances for which you do not want to create snapshots or AMIs. The
-  /// policy will not create snapshots or AMIs for target resources that match
-  /// any of the specified exclusion parameters.
+  /// [MultiAvailabilityZone policies only] Specifies cross-Region copy
+  /// settings for the policy. You can copy each snapshot to up to 3
+  /// destination Regions, at a minimum copy interval of 1 hour. If you do not
+  /// want to create cross-Region copies, omit this parameter.
+  pub cross_region_copy_configuration: CrossRegionCopyConfiguration? = None
+  /// [Default and MultiAvailabilityZone policies only] Specifies exclusion
+  /// parameters for volumes or instances for which you do not want to create
+  /// snapshots or AMIs. The policy will not create snapshots or AMIs for
+  /// target resources that match any of the specified exclusion parameters.
   pub exclusions: Exclusions? = None
 }
 
@@ -122,8 +160,8 @@ pub struct CreateRule {
   /// selects a time within the next 24 hours.
   pub times: List[Str]? = None
   /// The schedule, as a Cron expression. The schedule interval must be
-  /// between 1 hour and 1 year. For more information, see the Cron
-  /// expressions reference in the Amazon EventBridge User Guide .
+  /// between 1 hour and 1 year. For more information, see the Cron and rate
+  /// expressions in the Amazon EventBridge User Guide .
   pub cron_expression: Str? = None
   /// [Custom snapshot policies that target instances only] Specifies pre
   /// and/or post scripts for a snapshot lifecycle policy that targets
@@ -144,6 +182,23 @@ pub struct CrossRegionCopyAction {
   /// The encryption settings for the copied snapshot.
   pub encryption_configuration: EncryptionConfiguration? = None
   pub retain_rule: CrossRegionCopyRetainRule? = None
+}
+
+/// [MultiAvailabilityZone policies only] Specifies the cross-Region copy
+/// settings for a MultiAvailabilityZone policy, including the copy interval
+/// and destination Regions.
+pub struct CrossRegionCopyConfiguration {
+  /// Specifies how often the policy copies snapshots to the destination
+  /// Regions. The first cross-Region copy is created after the first snapshot
+  /// of the volume completes in-region. After that, the policy copies
+  /// cross-Region at the specified interval, each time copying the most
+  /// recent completed snapshot of the volume.
+  pub copy_interval: CopyInterval? = None
+  /// The destination Regions for the snapshot copies, specified as a list of
+  /// CrossRegionCopyTarget . You can specify up to 3 destinations. You can
+  /// specify each Region only once, and you can't specify the Region in which
+  /// the policy is created.
+  pub destinations: List[CrossRegionCopyTarget]? = None
 }
 
 /// [Custom AMI policies only] Specifies an AMI deprecation rule for
@@ -211,8 +266,8 @@ pub struct CrossRegionCopyRule {
   pub deprecate_rule: CrossRegionCopyDeprecateRule? = None
 }
 
-/// [Default policies only] Specifies a destination Region for cross-Region
-/// copy actions.
+/// [Default and MultiAvailabilityZone policies only] Specifies a
+/// destination Region for cross-Region copy actions.
 pub struct CrossRegionCopyTarget {
   /// The target Region, for example us-east-1 .
   pub target_region: Str? = None
@@ -297,8 +352,8 @@ pub struct EventParameters {
 /// [Event-based policies only] Specifies an event that activates an
 /// event-based policy.
 pub struct EventSource {
-  /// The source of the event. Currently only managed CloudWatch Events rules
-  /// are supported.
+  /// The source of the event. Currently only managed Amazon EventBridge
+  /// (formerly known as Amazon CloudWatch) events are supported.
   pub type_value: EventSourceValues? = None
   /// Information about the event.
   pub parameters: EventParameters? = None
@@ -314,22 +369,24 @@ pub enum EventTypeValues: Str {
   Unknown(value: Str)
 }
 
-/// [Default policies only] Specifies exclusion parameters for volumes or
-/// instances for which you do not want to create snapshots or AMIs. The
-/// policy will not create snapshots or AMIs for target resources that match
-/// any of the specified exclusion parameters.
+/// [Default and MultiAvailabilityZone policies only] Specifies exclusion
+/// parameters for volumes or instances for which you do not want to create
+/// snapshots or AMIs. The policy will not create snapshots or AMIs for
+/// target resources that match any of the specified exclusion parameters.
 pub struct Exclusions {
-  /// [Default policies for EBS snapshots only] Indicates whether to exclude
-  /// volumes that are attached to instances as the boot volume. If you
-  /// exclude boot volumes, only volumes attached as data (non-boot) volumes
-  /// will be backed up by the policy. To exclude boot volumes, specify true .
+  /// [Default and MultiAvailabilityZone policies for EBS snapshots only]
+  /// Indicates whether to exclude volumes that are attached to instances as
+  /// the boot volume. If you exclude boot volumes, only volumes attached as
+  /// data (non-boot) volumes will be backed up by the policy. To exclude boot
+  /// volumes, specify true .
   pub exclude_boot_volumes: Bool? = None
-  /// [Default policies for EBS snapshots only] Specifies the volume types to
-  /// exclude. Volumes of the specified types will not be targeted by the
-  /// policy.
+  /// [Default and MultiAvailabilityZone policies for EBS snapshots only]
+  /// Specifies the volume types to exclude. Volumes of the specified types
+  /// will not be targeted by the policy.
   pub exclude_volume_types: List[Str]? = None
-  /// [Default policies for EBS-backed AMIs only] Specifies whether to exclude
-  /// volumes that have specific tags.
+  /// [Default and MultiAvailabilityZone policies only] Specifies the tags of
+  /// the volumes or instances to exclude. Resources that have any of the
+  /// specified tags are not targeted by the policy.
   pub exclude_tags: List[Tag]? = None
 }
 
@@ -373,6 +430,11 @@ pub struct GetLifecyclePoliciesRequest {
   /// for EBS snapshots INSTANCE - To get only the default policy for
   /// EBS-backed AMIs ALL - To get all default policies
   pub default_policy_type: DefaultPoliciesTypeValues? = None
+  /// Specifies the class of policies to get. A policy's class defines its
+  /// overall behavior, including target selection, cadence, and retention.
+  /// Currently, the only supported value is: MULTI_AVAILABILITY_ZONE_POLICY -
+  /// To get only the MultiAvailabilityZone policy.
+  pub policy_class: PolicyClassValues? = None
 }
 
 pub struct GetLifecyclePoliciesResponse {
@@ -444,8 +506,12 @@ pub struct LifecyclePolicy {
   pub policy_arn: Str? = None
   /// Indicates whether the policy is a default lifecycle policy or a custom
   /// lifecycle policy. true - the policy is a default policy. false - the
-  /// policy is a custom policy.
+  /// policy is a custom policy or a MultiAvailabilityZone policy.
   pub default_policy: Bool? = None
+  /// The class of the lifecycle policy. Returned only for policies that have
+  /// a class. Currently, the only value returned is
+  /// MULTI_AVAILABILITY_ZONE_POLICY .
+  pub policy_class: PolicyClassValues? = None
 }
 
 /// Summary information about a lifecycle policy.
@@ -468,6 +534,10 @@ pub struct LifecyclePolicySummary {
   /// VOLUME - Default policy for EBS snapshots INSTANCE - Default policy for
   /// EBS-backed AMIs
   pub default_policy: Bool? = None
+  /// The class of the lifecycle policy. Returned only for policies that have
+  /// a class. Currently, the only value returned is
+  /// MULTI_AVAILABILITY_ZONE_POLICY .
+  pub policy_class: PolicyClassValues? = None
 }
 
 /// The request failed because a limit was exceeded.
@@ -526,6 +596,11 @@ pub struct Parameters {
   pub exclude_data_volume_tags: List[Tag]? = None
 }
 
+pub enum PolicyClassValues: Str {
+  MultiAvailabilityZonePolicy = "MULTI_AVAILABILITY_ZONE_POLICY"
+  Unknown(value: Str)
+}
+
 /// Specifies the configuration of a lifecycle policy.
 pub struct PolicyDetails {
   /// The type of policy. Specify EBS_SNAPSHOT_MANAGEMENT to create a
@@ -576,14 +651,16 @@ pub struct PolicyDetails {
   /// policy.
   pub actions: List[Action]? = None
   /// The type of policy to create. Specify one of the following: SIMPLIFIED
-  /// To create a default policy. STANDARD To create a custom policy.
+  /// To create a default or MultiAvailabilityZone policy. STANDARD To create
+  /// a custom policy.
   pub policy_language: PolicyLanguageValues? = None
   /// [Default policies only] Specify the type of default policy to create. To
   /// create a default policy for EBS snapshots, that creates snapshots of all
   /// volumes in the Region that do not have recent backups, specify VOLUME .
   /// To create a default policy for EBS-backed AMIs, that creates EBS-backed
   /// AMIs from all instances in the Region that do not have recent backups,
-  /// specify INSTANCE .
+  /// specify INSTANCE . [MultiAvailabilityZone policies only] For
+  /// MultiAvailabilityZone policies, this value is always VOLUME .
   pub resource_type: ResourceTypeValues? = None
   /// [Default policies only] Specifies how often the policy should run and
   /// create snapshots or AMIs. The creation frequency can range from 1 to 7
@@ -595,14 +672,20 @@ pub struct PolicyDetails {
   /// ensure that the policy retains at least 1 snapshot or AMI at any given
   /// time. If you do not specify a value, the default is 7. Default: 7
   pub retain_interval: Int? = None
-  /// [Default policies only] Indicates whether the policy should copy tags
-  /// from the source resource to the snapshot or AMI. If you do not specify a
-  /// value, the default is false . Default: false
+  /// [Default and MultiAvailabilityZone policies only] Indicates whether the
+  /// policy should copy tags from the source resource to the snapshot or AMI.
+  /// If you do not specify a value, the default is false . Default: false
   pub copy_tags: Bool? = None
   /// [Default policies only] Specifies destination Regions for snapshot or
   /// AMI copies. You can specify up to 3 destination Regions. If you do not
   /// want to create cross-Region copies, omit this parameter.
+  /// [MultiAvailabilityZone policies only] Use CrossRegionCopyConfiguration
+  /// instead.
   pub cross_region_copy_targets: List[CrossRegionCopyTarget]? = None
+  /// [MultiAvailabilityZone policies only] Specifies the cross-Region copy
+  /// settings for the policy, including the copy interval and destination
+  /// Regions.
+  pub cross_region_copy_configuration: CrossRegionCopyConfiguration? = None
   /// [Default policies only] Defines the snapshot or AMI retention behavior
   /// for the policy if the source volume or instance is deleted, or if the
   /// policy enters the error, disabled, or deleted state. By default (
@@ -619,10 +702,10 @@ pub struct PolicyDetails {
   /// both default behaviors simultaneously. If you do not specify a value,
   /// the default is false . Default: false
   pub extend_deletion: Bool? = None
-  /// [Default policies only] Specifies exclusion parameters for volumes or
-  /// instances for which you do not want to create snapshots or AMIs. The
-  /// policy will not create snapshots or AMIs for target resources that match
-  /// any of the specified exclusion parameters.
+  /// [Default and MultiAvailabilityZone policies only] Specifies exclusion
+  /// parameters for volumes or instances for which you do not want to create
+  /// snapshots or AMIs. The policy will not create snapshots or AMIs for
+  /// target resources that match any of the specified exclusion parameters.
   pub exclusions: Exclusions? = None
 }
 
@@ -912,8 +995,8 @@ pub struct UpdateLifecyclePolicyRequest {
   /// ensure that the policy retains at least 1 snapshot or AMI at any given
   /// time.
   pub retain_interval: Int? = None
-  /// [Default policies only] Indicates whether the policy should copy tags
-  /// from the source resource to the snapshot or AMI.
+  /// [Default and MultiAvailabilityZone policies only] Indicates whether the
+  /// policy should copy tags from the source resource to the snapshot or AMI.
   pub copy_tags: Bool? = None
   /// [Default policies only] Defines the snapshot or AMI retention behavior
   /// for the policy if the source volume or instance is deleted, or if the
@@ -933,11 +1016,19 @@ pub struct UpdateLifecyclePolicyRequest {
   /// [Default policies only] Specifies destination Regions for snapshot or
   /// AMI copies. You can specify up to 3 destination Regions. If you do not
   /// want to create cross-Region copies, omit this parameter.
+  /// [MultiAvailabilityZone policies only] Use CrossRegionCopyConfiguration
+  /// instead.
   pub cross_region_copy_targets: List[CrossRegionCopyTarget]? = None
-  /// [Default policies only] Specifies exclusion parameters for volumes or
-  /// instances for which you do not want to create snapshots or AMIs. The
-  /// policy will not create snapshots or AMIs for target resources that match
-  /// any of the specified exclusion parameters.
+  /// [MultiAvailabilityZone policies only] Specifies a new
+  /// CrossRegionCopyConfiguration for the policy. The value you specify
+  /// replaces the existing CrossRegionCopyConfiguration on the policy. To
+  /// stop creating cross-Region copies, specify an empty configuration ( {}
+  /// ). To leave the existing configuration unchanged, omit this parameter.
+  pub cross_region_copy_configuration: CrossRegionCopyConfiguration? = None
+  /// [Default and MultiAvailabilityZone policies only] Specifies exclusion
+  /// parameters for volumes or instances for which you do not want to create
+  /// snapshots or AMIs. The policy will not create snapshots or AMIs for
+  /// target resources that match any of the specified exclusion parameters.
   pub exclusions: Exclusions? = None
 }
 

@@ -44,6 +44,11 @@ pub struct AgentCoreGatewaySourceDetails {
   /// The workload identity details for the AgentCore Gateway resource.
   /// Present when the gateway has a workload identity configured.
   pub workload_identity_details: WorkloadIdentityDetails? = None
+  /// The Amazon Resource Name (ARN) of the IAM workload identity template
+  /// associated with the AgentCore Gateway resource. Present when the gateway
+  /// has a workload identity template configured. Otherwise, this field is
+  /// absent.
+  pub workload_identity_template_arn: Str? = None
 }
 
 /// The protocol configuration of an AgentCore Runtime resource that a
@@ -72,6 +77,11 @@ pub struct AgentCoreRuntimeSourceDetails {
   /// The workload identity details for the AgentCore Runtime resource.
   /// Present when the runtime has a workload identity configured.
   pub workload_identity_details: WorkloadIdentityDetails? = None
+  /// The Amazon Resource Name (ARN) of the IAM workload identity template
+  /// associated with the AgentCore Runtime resource. Present when the runtime
+  /// has a workload identity template configured. Otherwise, this field is
+  /// absent.
+  pub workload_identity_template_arn: Str? = None
 }
 
 /// Additional data associated with an agent skills definition descriptor:
@@ -168,43 +178,79 @@ pub struct ApprovalConfiguration {
 }
 
 pub struct AssociatePublisherRequest {
-  /// The Record being associated.
+  /// The Amazon Resource Name (ARN) of the registry record to associate with
+  /// the publisher. The registry record must be APPROVED .
   pub record_arn: Str? = None
-  /// The Publisher to associate the Record with.
+  /// The Amazon Resource Name (ARN) of the publisher to associate the
+  /// registry record with. The publisher must be ACTIVE .
   pub publisher_arn: Str? = None
-  /// Optional single DNS label placed in front of the publisher domain (e.g.
-  /// "agents" - agents.acme.com). Absent means the Record sits directly on
-  /// the publisher domain.
+  /// An optional Domain Name System (DNS) label to place in front of the
+  /// publisher's domain in the public identifier. For example, agents with
+  /// the domain example.com produces the authority agents.example.com . If
+  /// you omit it, the public identifier uses the publisher's domain. The
+  /// label can contain letters, digits, and hyphens, can't start or end with
+  /// a hyphen, and can be up to 63 characters long.
   pub subdomain: Str? = None
-  /// Optional categorization/hierarchy applied to the public identifier.
+  /// An optional ordered list of categories to include in the public
+  /// identifier, after the domain. You can specify up to 8 categories. Each
+  /// category can be up to 64 characters long and can contain lowercase
+  /// letters, digits, periods (.), underscores (_), and hyphens (-).
   pub categories: List[Str]? = None
-  /// Optional client-provided idempotency token. Retries carrying the same
-  /// token return the originally-created association instead of creating a
-  /// duplicate.
+  /// A unique, case-sensitive identifier that you provide to ensure that the
+  /// operation completes no more than one time. If you retry a request with
+  /// the same client token, the service returns the original association
+  /// instead of creating a new one.
   pub client_token: Str? = None
 }
 
-/// The new association between the registry record and the publisher,
-/// including the record's public identifier. A retry with the original
-/// clientToken returns the original association.
+/// The association between the registry record and the publisher, including
+/// the record's public identifier. A retry with the original clientToken
+/// returns the original association.
 pub struct AssociatePublisherResponse {
+  /// The Amazon Resource Name (ARN) of the associated registry record.
   pub record_arn: Str? = None
+  /// The public identifier assigned to the registry record. It has the form
+  /// urn:air:authority:[category/...]name[:kind] : authority - The
+  /// publisher's domain, prefixed by the subdomain if you specified one, in
+  /// lowercase. category - The categories that you specified, in order, each
+  /// followed by / . Absent if you specified none. name - The registry
+  /// record's name. kind - A suffix derived from the record type: mcp for MCP
+  /// , agent for AGENT and CUSTOM , skill for SKILL , and webbot for WEB_BOT
+  /// . Gateway records have no suffix. For example,
+  /// urn:air:example.com:finance-agent ,
+  /// urn:air:agents.example.com:financial/money/finance-agent , and
+  /// urn:air:example.com:weather:mcp .
   pub public_identifier: Str? = None
+  /// The Amazon Resource Name (ARN) of the publisher that the registry record
+  /// is associated with.
   pub publisher: Str? = None
+  /// The status of the association. A newly created association is
+  /// PENDING_APPROVAL . A retry with the original clientToken returns the
+  /// association's current status, which is one of the following:
+  /// PENDING_APPROVAL - The association is waiting for a curator to approve
+  /// or reject it. APPROVED - A curator approved the association. REJECTED -
+  /// A curator rejected the association. SUSPENDED - The association was
+  /// approved but is suspended, for example because the publisher's domain
+  /// could no longer be verified. statusReason , when present, describes why.
   pub status: AssociationStatus? = None
-  /// The reason for the association's current status, such as why it is
-  /// suspended. Present only when a reason is available.
+  /// The reason for the association's current status. Present only when a
+  /// reason is available.
   pub status_reason: Str? = None
 }
 
-/// The curator's decision on a Record's Publisher association.
+/// A curator's decision on a publisher association: APPROVED or REJECTED .
 pub enum AssociationApprovalStatus: Str {
   Approved = "APPROVED"
   Rejected = "REJECTED"
   Unknown(value: Str)
 }
 
-/// The Record Publisher association's status.
+/// The status of an association between a registry record and a publisher:
+/// PENDING_APPROVAL - The association is waiting for a curator to approve
+/// or reject it. APPROVED - A curator approved the association. REJECTED -
+/// A curator rejected the association. SUSPENDED - The association was
+/// approved but is suspended, for example because the publisher's domain
+/// could no longer be verified. statusReason , when present, describes why.
 pub enum AssociationStatus: Str {
   PendingApproval = "PENDING_APPROVAL"
   Approved = "APPROVED"
@@ -264,9 +310,11 @@ pub struct AutoDetection {
 
 /// The customer-defined auto-detection settings for a registry.
 pub struct AutoDetectionConfiguration {
-  /// The source from which resources are detected. For example, ORGANIZATION
-  /// sources resources from all member accounts of an Amazon Web Services
-  /// organization.
+  /// The registry detects resources from this source. Valid values are:
+  /// ORGANIZATION – Sources resources from the management account and all
+  /// member accounts of an Amazon Web Services organization. ACCOUNT –
+  /// Sources resources from only the Amazon Web Services account that owns
+  /// the registry, and doesn't require an organization.
   pub scope: AutoDetectionScope? = None
   /// Specifies whether auto-detection is requested for the registry. Setting
   /// this to true is necessary but not sufficient for auto-detection to
@@ -277,6 +325,7 @@ pub struct AutoDetectionConfiguration {
 
 pub enum AutoDetectionScope: Str {
   Organization = "ORGANIZATION"
+  Account = "ACCOUNT"
   Unknown(value: Str)
 }
 
@@ -357,38 +406,39 @@ pub struct ConflictException {
 }
 
 pub struct CreatePublisherRequest {
+  /// The domain that the publisher represents.
   pub value: Identifier? = None
   /// The tags to attach to the publisher. Each tag is a key-value pair. You
   /// can attach up to 50 tags.
   pub tags: Map[Str, Str]? = None
-  /// Optional client-provided idempotency token. Retries of the same Create
-  /// request carrying the same token return the originally-created resource
-  /// instead of creating a duplicate. Forwarded to BelfryGlobalCP. Optional
-  /// and backward-compatible.
+  /// A unique, case-sensitive identifier that you provide to ensure that the
+  /// operation completes no more than one time. If you retry a request with
+  /// the same client token, the service returns the existing publisher
+  /// instead of creating a new one.
   pub client_token: Str? = None
 }
 
-/// The new publisher, in ACTION_REQUIRED, with the domainChallenge to
+/// The new publisher, in ACTION_REQUIRED , with the domainChallenge to
 /// publish as a DNS TXT record. A retry with the original clientToken
 /// returns the existing publisher.
 pub struct CreatePublisherResponse {
+  /// The domain that the publisher represents.
   pub value: Identifier? = None
-  /// The identifier type. `DOMAIN` is the only supported value.
+  /// The type of the publisher's identifier. DOMAIN is the only supported
+  /// value.
   pub identifier_type: IdentifierType? = None
-  /// The domain verification status of the publisher: - `ACTION_REQUIRED`:
-  /// The registry is waiting to find the DNS TXT record described by
-  /// `domainChallenge`. - `ACTIVE`: The domain is verified. You can associate
-  /// registry records with the publisher. - `SUSPENDED`: The domain was
-  /// verified, but a later check found the TXT record missing or changed. The
-  /// publisher returns to `ACTIVE` when the record is found again, and
-  /// becomes `FAILED` if the record stays missing. - `FAILED`: Verification
-  /// didn't succeed, for example because the TXT record wasn't found in time
-  /// or another account verified the domain first. Call `ValidatePublisher`
-  /// to try again. - `DELETING`: A delete is in progress.
+  /// The domain verification status of the publisher. A newly created
+  /// publisher is ACTION_REQUIRED . A retry with the original clientToken
+  /// returns the publisher's current status.
   pub status: VerificationStatus? = None
-  /// The reason for the publisher's current status, such as why verification
-  /// failed. Present only when a reason is available.
+  /// The reason for the publisher's current status. Present only when a
+  /// reason is available.
   pub status_reason: Str? = None
+  /// The Domain Name System (DNS) TXT record to create to prove that you
+  /// control the publisher's domain. While the publisher is ACTION_REQUIRED ,
+  /// create a TXT record with this recordName and recordValue . After the
+  /// registry finds the record, the publisher becomes ACTIVE . You can then
+  /// associate registry records with it by calling AssociatePublisher .
   pub domain_challenge: DomainChallenge? = None
   /// The tags attached to the publisher.
   pub tags: Map[Str, Str]? = None
@@ -396,6 +446,7 @@ pub struct CreatePublisherResponse {
   pub created_at: Time? = None
   /// The date and time that the publisher was last updated.
   pub updated_at: Time? = None
+  /// The Amazon Resource Name (ARN) of the publisher.
   pub publisher_arn: Str? = None
 }
 
@@ -482,12 +533,28 @@ pub struct CreateRegistryRequest {
   /// registries whose records are managed exclusively through the Agent
   /// Registry Control API.
   pub auto_detection_configuration: AutoDetectionConfiguration? = None
+  /// The registry's record visibility configuration, as a stringified JSON
+  /// object. It controls which records each caller can discover. To use this
+  /// field, you must also have the
+  /// agent-registry:PutRecordVisibilityConfiguration permission on registry/*
+  /// .
+  pub record_visibility_configuration: Str? = None
 }
 
 /// Response structure for creating a registry
 pub struct CreateRegistryResponse {
   /// The ARN of the created registry
   pub registry_arn: Str? = None
+}
+
+/// The record visibility configuration in force for a registry.
+pub struct CurrentRecordVisibilityConfiguration {
+  /// The configuration document, as a stringified JSON object.
+  pub document: Str? = None
+  /// The revision of the configuration. Pass it as revision in a put or
+  /// delete to apply the change only if the configuration hasn't changed
+  /// since you read it.
+  pub revision: Str? = None
 }
 
 /// A validation rule applied to a single claim of an inbound JWT.
@@ -557,6 +624,7 @@ pub struct CustomMetadataSchemaConfiguration {
 }
 
 pub struct DeletePublisherRequest {
+  /// The Amazon Resource Name (ARN) of the publisher to delete.
   pub publisher_arn: Str? = None
 }
 
@@ -584,11 +652,8 @@ pub struct DeleteRegistryResponse {
   pub status: RegistryStatus? = None
 }
 
-/// This exception is thrown on a database (or other dependency) error.
-/// Modeled as a server error so SDKs retry it (5xx) and it feeds
-/// server-error alarming. Marked @retryable because it represents a
-/// transient downstream failure that is safe to retry (matches the
-/// forwarder's own retry-on-DependencyException behavior).
+/// A service that the request depends on returned an error or was
+/// unavailable. Retry the request.
 pub struct DependencyException {
   pub message: Str? = None
 }
@@ -639,7 +704,22 @@ pub struct Descriptors {
   pub signature_agent_card: SignatureAgentCardDescriptor? = None
 }
 
+/// The source details for a registry record that was auto-detected from an
+/// Amazon Web Services DevOps Agent agent space.
+pub struct DevOpsAgentAgentSpaceSourceDetails {
+  /// The timestamp when you created the agent space in Amazon Web Services
+  /// DevOps Agent. This differs from the creation time of the registry
+  /// record.
+  pub created_at: Time? = None
+  /// The timestamp when you last updated the agent space in Amazon Web
+  /// Services DevOps Agent. This differs from the last update time of the
+  /// registry record.
+  pub updated_at: Time? = None
+}
+
 pub struct DisassociatePublisherRequest {
+  /// The Amazon Resource Name (ARN) of the registry record to disassociate
+  /// from its publisher.
   pub record_arn: Str? = None
 }
 
@@ -654,16 +734,40 @@ pub struct DiscoveryConfiguration {
   pub authorizer_type: RegistryAuthorizerType? = None
 }
 
-/// Server-generated DNS-01 challenge the caller must publish to prove
-/// ownership.
+/// The Domain Name System (DNS) TXT record that you create to prove that
+/// you control a publisher's domain.
 pub struct DomainChallenge {
   /// The name of the DNS TXT record to create, such as
-  /// `_acme-challenge.example.com`.
+  /// _acme-challenge.example.com .
   pub record_name: Str? = None
   /// The value to publish in the DNS TXT record. A new value is issued each
   /// time verification restarts, and earlier values no longer verify the
   /// domain.
   pub record_value: Str? = None
+}
+
+/// The source details for a registry record that was auto-detected from an
+/// Amazon Elastic Kubernetes Service (Amazon EKS) Deployment.
+pub struct EksDeploymentSourceDetails {
+  /// The Amazon Resource Name (ARN) of the Amazon Elastic Kubernetes Service
+  /// (Amazon EKS) cluster that runs the Deployment.
+  pub cluster_arn: Str? = None
+  /// The Kubernetes namespace of the Deployment.
+  pub namespace: Str? = None
+  /// The name of the Kubernetes Deployment.
+  pub deployment_name: Str? = None
+  /// The Kubernetes service account that the Deployment's pods run as. Absent
+  /// when the pod template does not set one, in which case the pods run as
+  /// the namespace's default service account.
+  pub service_account_name: Str? = None
+  /// The value of the agent-registry.amazonaws.com/workload-type label on the
+  /// Deployment. The registry record type is derived from this value.
+  pub workload_type: Str? = None
+  /// The Amazon Resource Name (ARN) of the IAM workload identity template of
+  /// the Amazon EKS Pod Identity association for the Deployment's service
+  /// account. Absent when the service account has no association, the
+  /// association has no template, or its workload identity is disabled.
+  pub workload_identity_template_arn: Str? = None
 }
 
 /// The server-side encryption configuration for a registry. Specifies a
@@ -685,6 +789,7 @@ pub enum EndpointIpAddressType: Str {
 }
 
 pub struct GetPublisherRequest {
+  /// The Amazon Resource Name (ARN) of the publisher to get.
   pub publisher_arn: Str? = None
 }
 
@@ -747,6 +852,18 @@ pub struct GetRegistryRecordResponse {
   /// registry's current schema. This status is computed at read time against
   /// the latest schema.
   pub custom_metadata_schema_compliance_status: CustomMetadataSchemaComplianceStatus? = None
+  /// The quarantine status of the workload that the record describes. Absent
+  /// when the workload is not quarantined.
+  pub quarantine_status: QuarantineStatus? = None
+  /// The Amazon Web Services account ID that quarantined the workload.
+  pub quarantined_by: Str? = None
+  /// The timestamp when the workload was quarantined.
+  pub quarantined_at: Time? = None
+  /// The reason that the account in quarantinedBy gave for the quarantine.
+  pub quarantine_reason: Str? = None
+  /// The association between the registry record and a publisher. Present
+  /// only when the registry record is associated with a publisher.
+  pub publisher_association: RegistryRecordPublisherAssociation? = None
   /// The skill package of the record's latest revision, including a revision
   /// in DRAFT or PENDING_APPROVAL status, as a download URL and a SHA-256
   /// checksum. While an update of the record is in progress or after it
@@ -802,6 +919,10 @@ pub struct GetRegistryResponse {
   /// configuration and the current detection status. Present only when
   /// auto-detection was configured for the registry.
   pub auto_detection: AutoDetection? = None
+  /// The registry's record visibility configuration and any pending change.
+  /// Only the registry owner's account receives this member. Absent when the
+  /// registry has no configuration and no pending change.
+  pub record_visibility_configuration_state: RecordVisibilityConfigurationState? = None
   /// The timestamp when the registry was created
   pub created_at: Time? = None
   /// The timestamp when the registry was last updated
@@ -827,15 +948,16 @@ pub struct HttpDescriptor {
   pub source: DescriptorSource? = None
 }
 
-/// The identifier value. Discriminated union — exactly one member is set.
-/// GA supports `domain` only; other identifier types are added as new
-/// members (backward-compatible) in a later task.
+/// Identifies a publisher by one of the supported identifier types. A
+/// domain name is the only supported type.
 pub enum Identifier {
   Domain(value: Str)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
 
+/// The type of a publisher's identifier. DOMAIN is the only supported
+/// value.
 pub enum IdentifierType: Str {
   Domain = "DOMAIN"
   Unknown(value: Str)
@@ -855,25 +977,37 @@ pub struct InternalServerException {
 }
 
 pub struct ListPublisherAssociationsRequest {
+  /// The Amazon Resource Name (ARN) of a publisher. If you specify it, only
+  /// the associations for this publisher are returned.
   pub publisher_arn: Str? = None
+  /// The maximum number of results to return in a single call.
   pub max_results: Int? = None
+  /// The token for the next page of results. Use the value returned in the
+  /// previous response.
   pub next_token: Str? = None
 }
 
 pub struct ListPublisherAssociationsResponse {
   /// The publisher associations on this page of results.
   pub items: List[PublisherAssociation]? = None
+  /// The token to use to get the next page of results. Absent when there are
+  /// no more results.
   pub next_token: Str? = None
 }
 
 pub struct ListPublishersRequest {
+  /// The maximum number of results to return in a single call.
   pub max_results: Int? = None
+  /// The token for the next page of results. Use the value returned in the
+  /// previous response.
   pub next_token: Str? = None
 }
 
 pub struct ListPublishersResponse {
   /// Summaries of the publishers on this page of results.
   pub items: List[PublisherSummary]? = None
+  /// The token to use to get the next page of results. Absent when there are
+  /// no more results.
   pub next_token: Str? = None
 }
 
@@ -1005,6 +1139,15 @@ pub struct OAuth2AuthorizationData {
   pub expires_at: Time? = None
 }
 
+/// A record visibility configuration change that hasn't taken effect yet.
+pub struct PendingRecordVisibilityConfiguration {
+  /// The type of change.
+  pub change: RecordVisibilityConfigurationChange? = None
+  /// The configuration document to apply, as a stringified JSON object.
+  /// Present only for a PUT change.
+  pub document: Str? = None
+}
+
 /// A private network endpoint used to reach a resource over a private path.
 /// Exactly one member is set.
 pub enum PrivateEndpoint {
@@ -1067,23 +1210,29 @@ pub struct ProvenanceSummary {
 /// A publisher, including its verification status and the DNS challenge for
 /// its domain.
 pub struct Publisher {
+  /// The domain that the publisher represents.
   pub value: Identifier? = None
-  /// The identifier type. `DOMAIN` is the only supported value.
+  /// The type of the publisher's identifier. DOMAIN is the only supported
+  /// value.
   pub identifier_type: IdentifierType? = None
-  /// The domain verification status of the publisher: - `ACTION_REQUIRED`:
-  /// The registry is waiting to find the DNS TXT record described by
-  /// `domainChallenge`. - `ACTIVE`: The domain is verified. You can associate
-  /// registry records with the publisher. - `SUSPENDED`: The domain was
+  /// The domain verification status of the publisher: ACTION_REQUIRED - The
+  /// registry is waiting to find the DNS TXT record described by
+  /// domainChallenge . ACTIVE - The domain is verified. You can associate
+  /// registry records with the publisher. SUSPENDED - The domain was
   /// verified, but a later check found the TXT record missing or changed. The
-  /// publisher returns to `ACTIVE` when the record is found again, and
-  /// becomes `FAILED` if the record stays missing. - `FAILED`: Verification
-  /// didn't succeed, for example because the TXT record wasn't found in time
-  /// or another account verified the domain first. Call `ValidatePublisher`
-  /// to try again. - `DELETING`: A delete is in progress.
+  /// publisher returns to ACTIVE when the record is found again, and becomes
+  /// FAILED if the record stays missing. If you can't restore the record,
+  /// call ValidatePublisher to restart verification with a new challenge.
+  /// FAILED - Verification didn't succeed, for example because the TXT record
+  /// wasn't found in time or another account verified the domain first. Call
+  /// ValidatePublisher to try again. DELETING - A delete is in progress. You
+  /// can't associate registry records with the publisher.
   pub status: VerificationStatus? = None
   /// The reason for the publisher's current status, such as why verification
   /// failed. Present only when a reason is available.
   pub status_reason: Str? = None
+  /// The DNS TXT record to create to verify that you control the publisher's
+  /// domain.
   pub domain_challenge: DomainChallenge? = None
   /// The tags attached to the publisher.
   pub tags: Map[Str, Str]? = None
@@ -1091,39 +1240,127 @@ pub struct Publisher {
   pub created_at: Time? = None
   /// The date and time that the publisher was last updated.
   pub updated_at: Time? = None
+  /// The Amazon Resource Name (ARN) of the publisher.
   pub publisher_arn: Str? = None
 }
 
 /// An association between a registry record and a publisher, including the
-/// record's public identifier.
+/// public identifier assigned to the registry record.
 pub struct PublisherAssociation {
+  /// The Amazon Resource Name (ARN) of the associated registry record.
   pub record_arn: Str? = None
+  /// The public identifier assigned to the registry record. It has the form
+  /// urn:air:authority:[category/...]name[:kind] : authority - The
+  /// publisher's domain, prefixed by the subdomain if you specified one, in
+  /// lowercase. category - The categories that you specified, in order, each
+  /// followed by / . Absent if you specified none. name - The registry
+  /// record's name. kind - A suffix derived from the record type: mcp for MCP
+  /// , agent for AGENT and CUSTOM , skill for SKILL , and webbot for WEB_BOT
+  /// . Gateway records have no suffix. For example,
+  /// urn:air:example.com:finance-agent ,
+  /// urn:air:agents.example.com:financial/money/finance-agent , and
+  /// urn:air:example.com:weather:mcp .
   pub public_identifier: Str? = None
+  /// The Amazon Resource Name (ARN) of the publisher that the registry record
+  /// is associated with.
   pub publisher: Str? = None
+  /// The status of the association is one of the following: PENDING_APPROVAL
+  /// - The association is waiting for a curator to approve or reject it.
+  /// APPROVED - A curator approved the association. REJECTED - A curator
+  /// rejected the association. SUSPENDED - The association was approved but
+  /// is suspended, for example because the publisher's domain could no longer
+  /// be verified. statusReason , when present, describes why.
   pub status: AssociationStatus? = None
   /// The reason for the association's current status, such as why it is
   /// suspended. Present only when a reason is available.
   pub status_reason: Str? = None
 }
 
-/// Lightweight projection for list results.
+/// Summary information about a publisher.
 pub struct PublisherSummary {
+  /// The domain that the publisher represents.
   pub value: Identifier? = None
-  /// The identifier type. `DOMAIN` is the only supported value.
+  /// The type of the publisher's identifier. DOMAIN is the only supported
+  /// value.
   pub identifier_type: IdentifierType? = None
-  /// The domain verification status of the publisher: `ACTION_REQUIRED`,
-  /// `ACTIVE`, `SUSPENDED`, `FAILED`, or `DELETING`. Only an `ACTIVE`
-  /// publisher accepts new registry record associations.
+  /// The domain verification status of the publisher. Only an ACTIVE
+  /// publisher accepts new registry record associations. The status is one of
+  /// the following: ACTION_REQUIRED - The registry is waiting to find the
+  /// Domain Name System (DNS) TXT record described by the publisher's
+  /// domainChallenge , which GetPublisher returns. ACTIVE - The domain is
+  /// verified. You can associate registry records with the publisher.
+  /// SUSPENDED - The domain was verified, but a later check found the TXT
+  /// record missing or changed. The publisher returns to ACTIVE when the
+  /// record is found again, and becomes FAILED if the record stays missing.
+  /// If you can't restore the record, call ValidatePublisher to restart
+  /// verification with a new challenge. FAILED - Verification didn't succeed,
+  /// for example because the TXT record wasn't found in time or another
+  /// account verified the domain first. Call ValidatePublisher to try again.
+  /// DELETING - A delete is in progress. You can't associate registry records
+  /// with the publisher.
   pub status: VerificationStatus? = None
   /// The date and time that the publisher was created.
   pub created_at: Time? = None
+  /// The Amazon Resource Name (ARN) of the publisher.
   pub publisher_arn: Str? = None
   /// The number of registry records associated with the publisher, in any
-  /// association status. Omitted when the count isn't available.
+  /// association status. Absent when the count isn't available.
   pub association_count: Int? = None
-  /// The number of the publisher's associations that are in PENDING_APPROVAL.
-  /// Omitted when the count isn't available.
+  /// The number of the publisher's associations that are PENDING_APPROVAL .
+  /// Absent when the count isn't available.
   pub pending_association_approval_count: Int? = None
+}
+
+pub struct QuarantineRegisteredWorkloadRequest {
+  /// The identifier of the registry. You can specify: The registry ARN. The
+  /// registry ID.
+  pub registry_id: Str? = None
+  /// The identifier of the registry record. You can specify: The registry
+  /// record ARN. The registry record ID.
+  pub record_id: Str? = None
+  /// The reason for quarantining the workload.
+  pub reason: Str? = None
+}
+
+pub struct QuarantineRegisteredWorkloadResponse {
+  /// The ARN of the registry.
+  pub registry_arn: Str? = None
+  /// The ARN of the registry record.
+  pub record_arn: Str? = None
+  /// The ID of the registry record.
+  pub record_id: Str? = None
+  /// The quarantine status of the record. Because the operation is
+  /// asynchronous, this is QUARANTINING .
+  pub quarantine_status: QuarantineStatus? = None
+  /// The reason you provided for the quarantine.
+  pub reason: Str? = None
+  /// The timestamp when you requested the quarantine.
+  pub quarantine_requested_at: Time? = None
+}
+
+/// The quarantine status of the workload that a registry record describes.
+/// Valid values are: QUARANTINING : The quarantine is in progress. Call
+/// GetRegistryRecord until the status is QUARANTINED . QUARANTINED : The
+/// service denies invocations of the workload and has stopped its active
+/// sessions. UNQUARANTINING : The service is lifting the quarantine. When
+/// it finishes, the record no longer has a quarantine status. A record
+/// without a quarantine status is not quarantined.
+pub enum QuarantineStatus: Str {
+  Quarantining = "QUARANTINING"
+  Quarantined = "QUARANTINED"
+  Unquarantining = "UNQUARANTINING"
+  Unknown(value: Str)
+}
+
+/// The source details for a registry record that was auto-detected from an
+/// Amazon Quick agent.
+pub struct QuickAgentSourceDetails {
+  /// The timestamp when you created the agent in Amazon Quick. This differs
+  /// from the creation time of the registry record.
+  pub created_at: Time? = None
+  /// The timestamp when you last updated the agent in Amazon Quick. This
+  /// differs from the last update time of the registry record.
+  pub updated_at: Time? = None
 }
 
 /// Record type enum for registry record classification
@@ -1144,6 +1381,61 @@ pub struct RecordTypeSchemaOverride {
   pub record_type: RecordType? = None
   /// A JSON Schema with the fields for this record type.
   pub schema: Str? = None
+}
+
+/// The type of a pending record visibility configuration change. It can be
+/// one of the following values: PUT – Adds a configuration or replaces
+/// the whole existing configuration. DELETE – Removes the configuration.
+pub enum RecordVisibilityConfigurationChange: Str {
+  Put = "PUT"
+  Delete = "DELETE"
+  Unknown(value: Str)
+}
+
+/// Removes a registry's record visibility configuration.
+pub struct RecordVisibilityConfigurationDelete {
+  /// The recordVisibilityConfigurationState.current.revision value from your
+  /// last read of the registry. If it doesn't match the configuration in
+  /// force, the request fails with a ConflictException . NO_CONFIG on a
+  /// delete fails with a ValidationException . Omit the revision to remove
+  /// the configuration unconditionally.
+  pub revision: Str? = None
+}
+
+/// Adds a record visibility configuration or replaces the whole existing
+/// configuration.
+pub struct RecordVisibilityConfigurationPut {
+  /// The configuration document, as a stringified JSON object.
+  pub document: Str? = None
+  /// The recordVisibilityConfigurationState.current.revision value from your
+  /// last read of the registry, or NO_CONFIG to put the configuration only if
+  /// the registry has none. If the precondition isn't met, the request fails
+  /// with a ConflictException . Omit the revision to put the configuration
+  /// unconditionally.
+  pub revision: Str? = None
+}
+
+/// A registry's record visibility configuration: the configuration in force
+/// and any change that hasn't taken effect yet.
+pub struct RecordVisibilityConfigurationState {
+  /// The configuration in force. Absent when the registry has no
+  /// configuration.
+  pub current: CurrentRecordVisibilityConfiguration? = None
+  /// The change that hasn't taken effect yet. While the registry is
+  /// UPDATE_FAILED with this change pending, an UpdateRegistry request
+  /// without recordVisibilityConfiguration fails with a ConflictException .
+  pub pending: PendingRecordVisibilityConfiguration? = None
+}
+
+/// A change to a registry's record visibility configuration. Specify
+/// exactly one of the following members: put – Adds a configuration or
+/// replaces the whole existing configuration. delete – Removes the
+/// configuration.
+pub enum RecordVisibilityConfigurationUpdate {
+  Put(value: RecordVisibilityConfigurationPut)
+  Delete(value: RecordVisibilityConfigurationDelete)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
 }
 
 pub enum RegistryAuthorizerType: Str {
@@ -1303,6 +1595,30 @@ pub enum RegistryRecordOAuthGrantType: Str {
   Unknown(value: Str)
 }
 
+/// The association between a registry record and a publisher.
+pub struct RegistryRecordPublisherAssociation {
+  /// The public identifier assigned to the registry record. It has the form
+  /// urn:air:authority:[category/...]name[:kind] : authority - The
+  /// publisher's domain, prefixed by the subdomain if you specified one, in
+  /// lowercase. category - The categories that you specified, in order, each
+  /// followed by / . Absent if you specified none. name - The registry
+  /// record's name. kind - A suffix derived from the record type: mcp for MCP
+  /// , agent for AGENT and CUSTOM , skill for SKILL , and webbot for WEB_BOT
+  /// . Gateway records have no suffix. For example,
+  /// urn:air:example.com:finance-agent ,
+  /// urn:air:agents.example.com:financial/money/finance-agent , and
+  /// urn:air:example.com:weather:mcp .
+  pub public_identifier: Str? = None
+  /// The Amazon Resource Name (ARN) of the publisher that the registry record
+  /// is associated with.
+  pub publisher_arn: Str? = None
+  /// The status of the association.
+  pub status: AssociationStatus? = None
+  /// The reason for the association's current status, such as why it is
+  /// suspended. Present only when a reason is available.
+  pub status_reason: Str? = None
+}
+
 /// The lifecycle status of a registry record. A record is DRAFT before it
 /// is submitted, PENDING_APPROVAL while it awaits curator review, and
 /// APPROVED after it is approved and discoverable. Rejecting a newer
@@ -1366,9 +1682,15 @@ pub struct RegistryRecordSummary {
   /// auto-detection lineage entry. Populated for records created by
   /// auto-detection.
   pub provenance_summary_list: List[ProvenanceSummary]? = None
+  /// The association between the registry record and a publisher. Present
+  /// only when the registry record is associated with a publisher.
+  pub publisher_association: RegistryRecordPublisherAssociation? = None
   /// Indicates whether this record's custom metadata conforms to the
   /// registry's current schema.
   pub custom_metadata_schema_compliance_status: CustomMetadataSchemaComplianceStatus? = None
+  /// The quarantine status of the workload that the record describes. Absent
+  /// when the workload is not quarantined.
+  pub quarantine_status: QuarantineStatus? = None
 }
 
 /// The source that a skill record's content was last synchronized from.
@@ -1494,6 +1816,9 @@ pub struct SignatureAgentCardDescriptor {
 pub enum SourceDetails {
   AgentcoreRuntime(value: AgentCoreRuntimeSourceDetails)
   AgentcoreGateway(value: AgentCoreGatewaySourceDetails)
+  QuickAgent(value: QuickAgentSourceDetails)
+  DevopsAgentAgentSpace(value: DevOpsAgentAgentSpaceSourceDetails)
+  EksDeployment(value: EksDeploymentSourceDetails)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -1501,6 +1826,9 @@ pub enum SourceDetails {
 pub enum SourceType: Str {
   AwsBedrockAgentcoreRuntime = "AWS::BedrockAgentCore::Runtime"
   AwsBedrockAgentcoreGateway = "AWS::BedrockAgentCore::Gateway"
+  AwsQuickAgent = "AWS::QuickSight::Agent"
+  AwsDevopsagentAgentspace = "AWS::DevOpsAgent::AgentSpace"
+  AwsEksDeployment = "AWS::EKS::Deployment"
   Unknown(value: Str)
 }
 
@@ -1543,6 +1871,27 @@ pub struct ThrottlingException {
   pub message: Str? = None
 }
 
+pub struct UnquarantineRegisteredWorkloadRequest {
+  /// The identifier of the registry. You can specify: The registry ARN. The
+  /// registry ID.
+  pub registry_id: Str? = None
+  /// The identifier of the registry record. You can specify: The registry
+  /// record ARN. The registry record ID.
+  pub record_id: Str? = None
+}
+
+pub struct UnquarantineRegisteredWorkloadResponse {
+  /// The ARN of the registry.
+  pub registry_arn: Str? = None
+  /// The ARN of the registry record.
+  pub record_arn: Str? = None
+  /// The ID of the registry record.
+  pub record_id: Str? = None
+  /// The quarantine status of the record. Because the operation is
+  /// asynchronous, this is UNQUARANTINING .
+  pub quarantine_status: QuarantineStatus? = None
+}
+
 pub struct UntagResourceRequest {
   /// The Amazon Resource Name (ARN) of the resource to remove tags from.
   /// Supported resources include registries and registry records.
@@ -1556,9 +1905,13 @@ pub struct UntagResourceResponse {
 }
 
 pub struct UpdatePublisherAssociationApprovalStatusRequest {
+  /// The Amazon Resource Name (ARN) of the registry record whose publisher
+  /// association you're deciding on.
   pub record_arn: Str? = None
+  /// The decision on the association: APPROVED or REJECTED .
   pub approval_status: AssociationApprovalStatus? = None
-  /// The curator's reason for the decision; may be empty.
+  /// The reason for the decision. Can be an empty string, and can be up to
+  /// 255 characters long.
   pub approval_status_reason: Str? = None
 }
 
@@ -1678,6 +2031,15 @@ pub struct UpdateRegistryRecordResponse {
   /// registry's current schema. This status is computed at read time against
   /// the latest schema.
   pub custom_metadata_schema_compliance_status: CustomMetadataSchemaComplianceStatus? = None
+  /// The quarantine status of the workload that the record describes. Absent
+  /// when the workload is not quarantined.
+  pub quarantine_status: QuarantineStatus? = None
+  /// The Amazon Web Services account ID that quarantined the workload.
+  pub quarantined_by: Str? = None
+  /// The timestamp when the workload was quarantined.
+  pub quarantined_at: Time? = None
+  /// The reason that the account in quarantinedBy gave for the quarantine.
+  pub quarantine_reason: Str? = None
   /// The authorization that a GitHub user must complete before the record's
   /// synchronization starts. Present only in this response, and only while
   /// the status is UPDATE_PENDING_AUTH . If the status is UPDATE_PENDING_AUTH
@@ -1739,6 +2101,12 @@ pub struct UpdateRegistryRequest {
   /// semantics. Omit this field to leave the current configuration unchanged.
   /// Supply an empty wrapper to unset it. Supply optionalValue to replace it.
   pub auto_detection_configuration: UpdatedAutoDetectionConfiguration? = None
+  /// The change to the registry's record visibility configuration. Omit this
+  /// field to leave the configuration unchanged, unless a failed update left
+  /// a pending change. To use this field, you must also have the
+  /// agent-registry:PutRecordVisibilityConfiguration permission on the
+  /// registry.
+  pub record_visibility_configuration: RecordVisibilityConfigurationUpdate? = None
 }
 
 /// Response structure for updating a registry
@@ -1771,6 +2139,10 @@ pub struct UpdateRegistryResponse {
   /// configuration and the current detection status. Present only when
   /// auto-detection was configured for the registry.
   pub auto_detection: AutoDetection? = None
+  /// The registry's record visibility configuration and any pending change,
+  /// as this update leaves them. Absent when the registry has no
+  /// configuration and no pending change.
+  pub record_visibility_configuration_state: RecordVisibilityConfigurationState? = None
   /// The timestamp when the registry was created
   pub created_at: Time? = None
   /// The timestamp when the registry was last updated
@@ -2166,29 +2538,26 @@ pub struct UpdatedSignatureAgentCardDescriptorFields {
 }
 
 pub struct ValidatePublisherRequest {
+  /// The Amazon Resource Name (ARN) of the publisher to verify again.
   pub publisher_arn: Str? = None
 }
 
 /// The publisher after verification restarts, in ACTION_REQUIRED with a new
-/// domainChallenge.
+/// domainChallenge .
 pub struct ValidatePublisherResponse {
+  /// The domain that the publisher represents.
   pub value: Identifier? = None
-  /// The identifier type. `DOMAIN` is the only supported value.
+  /// The type of the publisher's identifier. DOMAIN is the only supported
+  /// value.
   pub identifier_type: IdentifierType? = None
-  /// The domain verification status of the publisher: - `ACTION_REQUIRED`:
-  /// The registry is waiting to find the DNS TXT record described by
-  /// `domainChallenge`. - `ACTIVE`: The domain is verified. You can associate
-  /// registry records with the publisher. - `SUSPENDED`: The domain was
-  /// verified, but a later check found the TXT record missing or changed. The
-  /// publisher returns to `ACTIVE` when the record is found again, and
-  /// becomes `FAILED` if the record stays missing. - `FAILED`: Verification
-  /// didn't succeed, for example because the TXT record wasn't found in time
-  /// or another account verified the domain first. Call `ValidatePublisher`
-  /// to try again. - `DELETING`: A delete is in progress.
+  /// The domain verification status of the publisher. After verification
+  /// restarts, the status is ACTION_REQUIRED .
   pub status: VerificationStatus? = None
-  /// The reason for the publisher's current status, such as why verification
-  /// failed. Present only when a reason is available.
+  /// The reason for the publisher's current status. Present only when a
+  /// reason is available.
   pub status_reason: Str? = None
+  /// The new DNS TXT record to create to verify that you control the
+  /// publisher's domain.
   pub domain_challenge: DomainChallenge? = None
   /// The tags attached to the publisher.
   pub tags: Map[Str, Str]? = None
@@ -2196,6 +2565,7 @@ pub struct ValidatePublisherResponse {
   pub created_at: Time? = None
   /// The date and time that the publisher was last updated.
   pub updated_at: Time? = None
+  /// The Amazon Resource Name (ARN) of the publisher.
   pub publisher_arn: Str? = None
 }
 
@@ -2226,6 +2596,18 @@ pub enum ValidationExceptionReason: Str {
   Unknown(value: Str)
 }
 
+/// The domain verification status of a publisher: ACTION_REQUIRED - The
+/// registry is waiting to find the DNS TXT record described by
+/// domainChallenge . ACTIVE - The domain is verified. You can associate
+/// registry records with the publisher. SUSPENDED - The domain was
+/// verified, but a later check found the TXT record missing or changed. The
+/// publisher returns to ACTIVE when the record is found again, and becomes
+/// FAILED if the record stays missing. If you can't restore the record,
+/// call ValidatePublisher to restart verification with a new challenge.
+/// FAILED - Verification didn't succeed, for example because the TXT record
+/// wasn't found in time or another account verified the domain first. Call
+/// ValidatePublisher to try again. DELETING - A delete is in progress. You
+/// can't associate registry records with the publisher.
 pub enum VerificationStatus: Str {
   ActionRequired = "ACTION_REQUIRED"
   Active = "ACTIVE"

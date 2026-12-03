@@ -82,16 +82,17 @@ pub enum AgentInsightStoreEnablementStatus: Str {
 pub struct AgentInsightStoreEncryptionConfiguration {
   /// Specifies the encryption mode used to protect new Agent Insights.
   pub mode: AgentInsightStoreEncryptionMode? = None
-  /// Specifies the Amazon Resource Name (ARN) of the customer managed AWS KMS
-  /// key that you use to encrypt new Agent Insights. This field is required
-  /// when mode is CUSTOMER_MANAGED_KMS and cannot be specified when mode is
-  /// AWS_OWNED_KMS_KEY .
+  /// Specifies the Amazon Resource Name (ARN) of the customer managed Amazon
+  /// Web Services KMS key that you use to encrypt new Agent Insights. This
+  /// field is required when mode is CUSTOMER_MANAGED_KMS and cannot be
+  /// specified when mode is AWS_OWNED_KMS_KEY .
   pub kms_key_arn: Str? = None
 }
 
 /// Specifies the encryption mode used to protect new Agent Insights. Valid
-/// values: AWS_OWNED_KMS_KEY Uses an AWS owned key. CUSTOMER_MANAGED_KMS
-/// Uses a customer managed AWS Key Management Service (AWS KMS) key.
+/// values: AWS_OWNED_KMS_KEY Uses an Amazon Web Services owned key.
+/// CUSTOMER_MANAGED_KMS Uses a customer managed Amazon Web Services Key
+/// Management Service (Amazon Web Services KMS) key.
 pub enum AgentInsightStoreEncryptionMode: Str {
   AwsOwnedKmsKey = "AWS_OWNED_KMS_KEY"
   CustomerManagedKms = "CUSTOMER_MANAGED_KMS"
@@ -158,6 +159,15 @@ pub struct AgentRuntime {
   pub status: AgentRuntimeStatus? = None
 }
 
+/// The CPU architecture the AgentCore Runtime runs on. Immutable after
+/// creation. The X86_64 architecture is supported only with Runtime
+/// platform version V2.
+pub enum AgentRuntimeArchitecture: Str {
+  Arm64 = "ARM64"
+  X8664 = "X86_64"
+  Unknown(value: Str)
+}
+
 /// The artifact of the agent.
 pub enum AgentRuntimeArtifact {
   ContainerConfiguration(value: ContainerConfiguration)
@@ -202,6 +212,14 @@ pub enum AgentRuntimeEndpointStatus: Str {
   Ready = "READY"
   Deleting = "DELETING"
   DeleteFailed = "DELETE_FAILED"
+  Unknown(value: Str)
+}
+
+/// The quarantine status of an AgentCore Runtime or endpoint.
+pub enum AgentRuntimeQuarantineStatus: Str {
+  Quarantining = "QUARANTINING"
+  Quarantined = "QUARANTINED"
+  Unquarantining = "UNQUARANTINING"
   Unknown(value: Str)
 }
 
@@ -260,6 +278,76 @@ pub struct AllowedWorkloadConfiguration {
   pub hosting_environments: List[HostingEnvironment]? = None
   /// The list of workload identities that are allowed to invoke the target.
   pub workload_identities: List[Str]? = None
+}
+
+/// Amazon Pay configuration - AgentCore is a hosted Solution Provider (SP).
+/// The merchant grants SP access in Seller Central out of band, then shares
+/// merchantId, storeId, and authorizationToken: either the MWSAuthToken
+/// (amzn.mws.) from the grant, or the delegated token from the V2
+/// authorization-token exchange. The vend exchanges an MWSAuthToken with
+/// the AgentCore Payments live SP key, signs each call
+/// (AMZN-PAY-RSASSA-PSS-V2) with the SP KMS key named on the vend request,
+/// and sends the delegated token in the X-Amz-Pay-AuthToken header.
+/// https://developer.amazon.com/docs/amazon-pay-registration/token-exchange.html
+pub struct AmazonPayConfigurationInput {
+  /// Amazon Pay merchant ID (Seller ID) of the merchant account.
+  pub merchant_id: Str? = None
+  /// Amazon Pay client store ID of the merchant's store.
+  pub store_id: Str? = None
+  /// Inline MWSAuthToken or delegated authorization token (MANAGED). Mutually
+  /// exclusive with authorizationTokenConfig. AgentCore stores it as given
+  /// and exchanges an MWSAuthToken at vend.
+  pub authorization_token: Str? = None
+  /// Where the authorization token is stored: MANAGED by AgentCore or
+  /// EXTERNAL in your Secrets Manager secret.
+  pub authorization_token_source: SecretSourceType? = None
+  /// Reference to your Secrets Manager secret that holds the authorization
+  /// token (EXTERNAL). Mutually exclusive with authorizationToken.
+  pub authorization_token_config: SecretReference? = None
+  /// Amazon Pay environment: LIVE or SANDBOX.
+  pub environment: AmazonPayEnvironmentType? = None
+  /// The Amazon Pay region the merchant's authorization token belongs to (NA
+  /// or EU). AgentCore uses it to pick the Amazon Pay API host and the
+  /// x-amz-pay-region value.
+  pub amazon_pay_region: AmazonPayRegionType? = None
+}
+
+/// Amazon Pay configuration output with secret ARNs. No SP key pair
+/// (service-owned) and no raw token value.
+pub struct AmazonPayConfigurationOutput {
+  /// Amazon Pay merchant ID (Seller ID) of the merchant account.
+  pub merchant_id: Str? = None
+  /// Amazon Pay client store ID of the merchant's store.
+  pub store_id: Str? = None
+  /// ARN of the secret that holds the authorization token.
+  pub authorization_token_arn: SecretShape? = None
+  /// JSON key of the authorization token inside the secret value, for an
+  /// EXTERNAL secret.
+  pub authorization_token_json_key: Str? = None
+  /// Where the authorization token is stored: MANAGED by AgentCore or
+  /// EXTERNAL in your Secrets Manager secret.
+  pub authorization_token_source: SecretSourceType? = None
+  /// Amazon Pay environment: LIVE or SANDBOX.
+  pub environment: AmazonPayEnvironmentType? = None
+  /// The Amazon Pay region the merchant's authorization token belongs to (NA
+  /// or EU).
+  pub amazon_pay_region: AmazonPayRegionType? = None
+}
+
+/// Amazon Pay API environment. LIVE for production (pay-api.amazon.com) and
+/// SANDBOX for test (pay-api.amazon.com/sandbox). The mode is not encoded
+/// in the delegated token, so the merchant declares it.
+pub enum AmazonPayEnvironmentType: Str {
+  Live = "LIVE"
+  Sandbox = "SANDBOX"
+  Unknown(value: Str)
+}
+
+/// Amazon Pay region. Picks the API host and the x-amz-pay-region value.
+pub enum AmazonPayRegionType: Str {
+  Na = "NA"
+  Eu = "EU"
+  Unknown(value: Str)
 }
 
 /// The configuration for an Amazon API Gateway target.
@@ -412,14 +500,15 @@ pub struct AuthorizingClaimMatchValueType {
   pub claim_match_operator: ClaimMatchOperatorType? = None
 }
 
-/// The configuration for an AWS Billing payment connector. Payments made
-/// through an AWS Billing payment connector are charged to the AWS account
-/// that owns the payment manager, and appear on that account's AWS bill as
-/// AWS Marketplace charges.
+/// The configuration for an Amazon Web Services Billing payment connector.
+/// Payments made through an Amazon Web Services Billing payment connector
+/// are charged to the Amazon Web Services account that owns the payment
+/// manager, and appear on that account's Amazon Web Services bill as Amazon
+/// Web Services Marketplace charges.
 pub struct AwsBillingConnectorConfiguration {
-  /// The Amazon Resource Name (ARN) of the AWS Marketplace service-linked
-  /// role in the account that owns the payment manager. The service sets this
-  /// value when it creates the connector.
+  /// The Amazon Resource Name (ARN) of the Amazon Web Services Marketplace
+  /// service-linked role in the account that owns the payment manager. The
+  /// service sets this value when it creates the connector.
   pub iam_role_arn: Str? = None
 }
 
@@ -1249,6 +1338,12 @@ pub enum ContentType: Str {
   Unknown(value: Str)
 }
 
+/// The CPU configuration for an AgentCore Runtime.
+pub struct CpuConfiguration {
+  /// The CPU architecture for the AgentCore Runtime.
+  pub architecture: AgentRuntimeArchitecture? = None
+}
+
 /// The CPU configuration for capacity provider instances, including nested
 /// virtualization.
 pub struct CpuOptions {
@@ -1337,6 +1432,11 @@ pub struct CreateAgentRuntimeRequest {
   /// type, which provisions Amazon Web Services managed compute in your
   /// account.
   pub capacity_provider_configuration: CapacityProviderConfiguration? = None
+  /// The CPU configurations for the AgentCore Runtime. Defaults to a single
+  /// ARM64 configuration when omitted. At most one entry is permitted.
+  /// Immutable after creation. Supported only with Runtime platform version
+  /// V2.
+  pub cpu_configurations: List[CpuConfiguration]? = None
   /// A map of tag keys and values to assign to the agent runtime. Tags enable
   /// you to categorize your resources in different ways, for example, by
   /// purpose, owner, or environment.
@@ -1352,6 +1452,14 @@ pub struct CreateAgentRuntimeRequest {
   /// minimum amount of memory to allocate to the runtime. You can specify at
   /// most one resource configuration.
   pub resource_configurations: List[ResourceConfiguration]? = None
+  /// The Amazon Resource Name (ARN) of a workload identity template that
+  /// gives the AgentCore Runtime an identity, so that the agent's AWS calls
+  /// carry that identity. The template must be in your own account or owned
+  /// by your organization, and you need the iam:PassWorkloadIdentityTemplate
+  /// permission to pass it. Supported only on a runtime that uses platform
+  /// version V2 or the Instances compute type. Agent and workload identity is
+  /// in preview.
+  pub workload_identity_template_arn: Str? = None
 }
 
 pub struct CreateAgentRuntimeResponse {
@@ -1359,6 +1467,9 @@ pub struct CreateAgentRuntimeResponse {
   pub agent_runtime_arn: Str? = None
   /// The workload identity details for the AgentCore Runtime.
   pub workload_identity_details: WorkloadIdentityDetails? = None
+  /// The Amazon Resource Name (ARN) of the workload identity template that
+  /// the AgentCore Runtime uses.
+  pub workload_identity_template_arn: Str? = None
   /// The unique identifier of the AgentCore Runtime.
   pub agent_runtime_id: Str? = None
   /// The version of the AgentCore Runtime.
@@ -1861,6 +1972,11 @@ pub struct CreateGatewayRequest {
   /// discovery URLs instead of the inbound Host header. Specify this when
   /// clients reach the gateway through your own proxy or custom domain.
   pub domain_override: DomainOverride? = None
+  /// The Amazon Resource Name (ARN) of the IAM workload identity template for
+  /// the gateway. The template defines the workload identity format of the
+  /// gateway and grants permission for the gateway to render the workload
+  /// identity.
+  pub workload_identity_template_arn: Str? = None
 }
 
 pub struct CreateGatewayResponse {
@@ -1918,6 +2034,11 @@ pub struct CreateGatewayResponse {
   /// The public domain names that the gateway advertises in its OAuth
   /// discovery URLs instead of the inbound Host header.
   pub domain_override: DomainOverride? = None
+  /// The Amazon Resource Name (ARN) of the IAM workload identity template for
+  /// the gateway. The template defines the workload identity format of the
+  /// gateway and grants permission for the gateway to render the workload
+  /// identity.
+  pub workload_identity_template_arn: Str? = None
 }
 
 pub struct CreateGatewayRuleRequest {
@@ -2288,9 +2409,10 @@ pub struct CreatePaymentConnectorRequest {
   /// The credential provider configurations for the payment connector. These
   /// configurations specify how the connector authenticates with the payment
   /// provider. For an AwsBilling payment connector, omit this parameter or
-  /// specify an empty list. The service uses the AWS Marketplace
-  /// service-linked role in your account, which must exist before you create
-  /// the connector, and you must have permission to call iam:GetRole on it.
+  /// specify an empty list. The service uses the Amazon Web Services
+  /// Marketplace service-linked role in your account, which must exist before
+  /// you create the connector, and you must have permission to call
+  /// iam:GetRole on it.
   pub credential_provider_configurations: List[CredentialsProviderConfiguration]? = None
   /// The provision mode for creating the payment connector. If you don't
   /// specify a value, the default is MANUAL . MANUAL - You provide the
@@ -2435,6 +2557,16 @@ pub struct CreatePolicyEngineRequest {
   /// enable you to categorize your resources in different ways, for example,
   /// by purpose, owner, or environment.
   pub tags: Map[Str, Str]? = None
+  /// The third-party guardrail providers to register on the policy engine,
+  /// keyed by provider ID. After you register a provider, the policies in the
+  /// policy engine can call its checks in a guardrails condition block ( when
+  /// guardrails or unless guardrails ). Valid provider IDs: CheckPoint Check
+  /// Point AI Guardrails Netskope Netskope AI Guardrails PromptSecurity
+  /// Prompt Security Rubrik Rubrik Agent Cloud Zscaler Zscaler AI Guard For
+  /// more information about each provider, see Supported providers . Amazon
+  /// Bedrock Guardrails ( BedrockGuardrails ) is a built-in provider on every
+  /// policy engine. You can't include it in this map.
+  pub policy_information_provider_configuration: Map[Str, CreatePolicyInformationProviderConfiguration]? = None
 }
 
 pub struct CreatePolicyEngineResponse {
@@ -2469,6 +2601,35 @@ pub struct CreatePolicyEngineResponse {
   /// details about any failures or the current state of the policy engine
   /// creation process.
   pub status_reasons: List[Str]? = None
+  /// The guardrail providers registered on the new policy engine, keyed by
+  /// provider ID. They include the third-party providers from the request and
+  /// the built-in BedrockGuardrails provider.
+  pub policy_information_provider_configuration: Map[Str, PolicyInformationProviderConfiguration]? = None
+}
+
+/// Specifies a third-party guardrail provider to register when you create a
+/// policy engine. It includes the API key credential provider that stores
+/// your provider API key and, optionally, the URL of your provider
+/// endpoint.
+pub struct CreatePolicyInformationProviderConfiguration {
+  /// The credential provider that the policy engine uses to call the
+  /// provider. Specify the API key credential provider in AgentCore Identity
+  /// that stores your provider API key.
+  pub credential_provider: PolicyInformationProviderCredentialProvider? = None
+  /// The URL of your provider endpoint. If you omit it, CheckPoint ,
+  /// PromptSecurity , and Zscaler use their default URL. Netskope and Rubrik
+  /// have no default URL, so you must specify it. The URL must use HTTPS and
+  /// must not include a port. Its host name must match the provider:
+  /// CheckPoint https://api.lakera.ai , which is also the default. Netskope
+  /// The API URL of your Netskope tenant, https:// tenant .goskope.com/api/v2
+  /// . Required. PromptSecurity The regional host name of your Prompt
+  /// Security tenant, https:// region .prompt.security . The default is
+  /// https://useast.prompt.security . Rubrik The moderation webhook URL of
+  /// your Rubrik Agent Cloud tenant, on a host name such as
+  /// webhooks.air-prod.predibase.com . Required. Zscaler
+  /// https://api.zseclipse.net , which is the default, or a regional host
+  /// name such as https://api.us1.zseclipse.net .
+  pub url: Str? = None
 }
 
 pub struct CreatePolicyRequest {
@@ -2666,6 +2827,7 @@ pub enum CredentialProvider {
   OauthCredentialProvider(value: OAuthCredentialProvider)
   ApiKeyCredentialProvider(value: GatewayApiKeyCredentialProvider)
   IamCredentialProvider(value: IamCredentialProvider)
+  SvidCredentialProvider(value: SvidCredentialProvider)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -2687,6 +2849,7 @@ pub enum CredentialProviderType: Str {
   ApiKey = "API_KEY"
   CallerIamCredentials = "CALLER_IAM_CREDENTIALS"
   JwtPassthrough = "JWT_PASSTHROUGH"
+  JwtSvid = "JWT_SVID"
   Unknown(value: Str)
 }
 
@@ -2729,10 +2892,14 @@ pub enum CredentialRotationConfig {
 
 /// The configuration for a payment connector. Specifies the payment
 /// provider type and either its associated credential provider or, for an
-/// AWS Billing payment connector, its billing configuration.
+/// Amazon Web Services Billing payment connector, its billing
+/// configuration.
 pub enum CredentialsProviderConfiguration {
   CoinbaseCdp(value: PaymentCredentialProviderConfiguration)
   StripePrivy(value: PaymentCredentialProviderConfiguration)
+  Stripe(value: PaymentCredentialProviderConfiguration)
+  PayPal(value: PaymentCredentialProviderConfiguration)
+  AmazonPay(value: PaymentCredentialProviderConfiguration)
   AwsBilling(value: AwsBillingConnectorConfiguration)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
@@ -3488,6 +3655,9 @@ pub struct DeletePolicyEngineResponse {
   /// Additional information about the deletion status. This provides details
   /// about the deletion process or any issues that may have occurred.
   pub status_reasons: List[Str]? = None
+  /// The guardrail providers that were registered on the deleted policy
+  /// engine, keyed by provider ID.
+  pub policy_information_provider_configuration: Map[Str, PolicyInformationProviderConfiguration]? = None
 }
 
 pub struct DeletePolicyRequest {
@@ -4494,6 +4664,11 @@ pub struct GatewaySummary {
   pub authorizer_type: AuthorizerType? = None
   /// The protocol type used by the gateway.
   pub protocol_type: GatewayProtocolType? = None
+  /// The Amazon Resource Name (ARN) of the IAM workload identity template for
+  /// the gateway. The template defines the workload identity format of the
+  /// gateway and grants permission for the gateway to render the workload
+  /// identity.
+  pub workload_identity_template_arn: Str? = None
 }
 
 /// The gateway target.
@@ -4600,6 +4775,10 @@ pub struct GetAgentRuntimeEndpointResponse {
   pub name: Str? = None
   /// The unique identifier of the AgentCore Runtime endpoint.
   pub id: Str? = None
+  /// The quarantine status of the AgentCore Runtime endpoint. This field is
+  /// present only when the endpoint is quarantined or its quarantine is being
+  /// applied. Use GetAgentRuntime for the runtime's quarantine status.
+  pub quarantine_status: AgentRuntimeQuarantineStatus? = None
 }
 
 pub struct GetAgentRuntimeRequest {
@@ -4638,6 +4817,11 @@ pub struct GetAgentRuntimeResponse {
   pub description: Str? = None
   /// The workload identity details for the AgentCore Runtime.
   pub workload_identity_details: WorkloadIdentityDetails? = None
+  /// The Amazon Resource Name (ARN) of the workload identity template that
+  /// the AgentCore Runtime uses, if any. A runtime that uses a template
+  /// doesn't have an AgentCore Identity workload identity, so
+  /// workloadIdentityDetails isn't returned for it.
+  pub workload_identity_template_arn: Str? = None
   /// The artifact of the AgentCore Runtime.
   pub agent_runtime_artifact: AgentRuntimeArtifact? = None
   /// The protocol configuration for the AgentCore Runtime, including the
@@ -4664,6 +4848,12 @@ pub struct GetAgentRuntimeResponse {
   pub allowed_ports: List[AllowedPort]? = None
   /// The resource configurations for the AgentCore Runtime.
   pub resource_configurations: List[ResourceConfiguration]? = None
+  /// The CPU configurations for the AgentCore Runtime.
+  pub cpu_configurations: List[CpuConfiguration]? = None
+  /// The quarantine status of the AgentCore Runtime. This field is present
+  /// only when the runtime is quarantined or its quarantine is being applied
+  /// or lifted. A quarantined AgentCore Runtime can't be invoked.
+  pub quarantine_status: AgentRuntimeQuarantineStatus? = None
 }
 
 pub struct GetApiKeyCredentialProviderRequest {
@@ -5119,6 +5309,11 @@ pub struct GetGatewayResponse {
   /// The public domain names that the gateway advertises in its OAuth
   /// discovery URLs instead of the inbound Host header.
   pub domain_override: DomainOverride? = None
+  /// The Amazon Resource Name (ARN) of the IAM workload identity template for
+  /// the gateway. The template defines the workload identity format of the
+  /// gateway and grants permission for the gateway to render the workload
+  /// identity.
+  pub workload_identity_template_arn: Str? = None
 }
 
 pub struct GetGatewayRuleRequest {
@@ -5468,6 +5663,12 @@ pub struct GetPolicyEngineResponse {
   /// Additional information about the policy engine status. This provides
   /// details about any failures or the current state of the policy engine.
   pub status_reasons: List[Str]? = None
+  /// The guardrail providers registered on the policy engine, keyed by
+  /// provider ID, including the built-in BedrockGuardrails provider. For each
+  /// provider, the entry shows the credential provider, the URL through which
+  /// the policy engine calls the provider, the provider settings, and the
+  /// checks that the provider offers.
+  pub policy_information_provider_configuration: Map[Str, PolicyInformationProviderConfiguration]? = None
 }
 
 pub struct GetPolicyEngineSummaryRequest {
@@ -8702,6 +8903,51 @@ pub struct PassthroughTargetConfiguration {
   pub static_query_parameter_conflict_resolution: StaticQueryParameterConflictResolution? = None
 }
 
+/// PayPal configuration - the merchant's own PayPal REST app
+/// (clientId/clientSecret created in the PayPal Developer Dashboard).
+/// AgentCore mints a short-lived OAuth2 access token from these credentials
+/// when you request a token. https://developer.paypal.com/api/rest/
+pub struct PayPalConfigurationInput {
+  /// PayPal REST app client ID.
+  pub client_id: Str? = None
+  /// Inline client secret. AgentCore stores it for you (clientSecretSource
+  /// MANAGED). Mutually exclusive with clientSecretConfig.
+  pub client_secret: Str? = None
+  /// Where the client secret is stored: MANAGED (inline) or EXTERNAL (Secrets
+  /// Manager reference).
+  pub client_secret_source: SecretSourceType? = None
+  /// Reference to your Secrets Manager secret that holds the client secret
+  /// (EXTERNAL). Mutually exclusive with clientSecret.
+  pub client_secret_config: SecretReference? = None
+  /// PayPal environment: LIVE or SANDBOX.
+  pub environment: PayPalEnvironmentType? = None
+}
+
+/// PayPal configuration output with secret ARNs
+pub struct PayPalConfigurationOutput {
+  /// PayPal REST app client ID.
+  pub client_id: Str? = None
+  /// ARN of the secret that holds the client secret.
+  pub client_secret_arn: SecretShape? = None
+  /// The key within the Secrets Manager secret's JSON payload that holds the
+  /// client secret. Present only when the secret stores the value under a
+  /// named key rather than as the whole payload.
+  pub client_secret_json_key: Str? = None
+  /// Where the client secret is stored: MANAGED (inline) or EXTERNAL (Secrets
+  /// Manager reference).
+  pub client_secret_source: SecretSourceType? = None
+  /// PayPal environment: LIVE or SANDBOX.
+  pub environment: PayPalEnvironmentType? = None
+}
+
+/// PayPal API environment. LIVE for production (api-m.paypal.com), SANDBOX
+/// for test (api-m.sandbox.paypal.com).
+pub enum PayPalEnvironmentType: Str {
+  Live = "LIVE"
+  Sandbox = "SANDBOX"
+  Unknown(value: Str)
+}
+
 pub enum PaymentConnectorProvisionMode: Str {
   Manual = "MANUAL"
   QuickCreate = "QUICK_CREATE"
@@ -8751,6 +8997,9 @@ pub struct PaymentConnectorSummary {
 pub enum PaymentConnectorType: Str {
   CoinbaseCdp = "CoinbaseCDP"
   StripePrivy = "StripePrivy"
+  Stripe = "Stripe"
+  Paypal = "PayPal"
+  AmazonPay = "AmazonPay"
   AwsBilling = "AwsBilling"
   Unknown(value: Str)
 }
@@ -8782,6 +9031,9 @@ pub struct PaymentCredentialProviderItem {
 pub enum PaymentCredentialProviderVendorType: Str {
   CoinbaseCdp = "CoinbaseCDP"
   StripePrivy = "StripePrivy"
+  Stripe = "Stripe"
+  PayPal = "PayPal"
+  AmazonPay = "AmazonPay"
   Unknown(value: Str)
 }
 
@@ -8831,6 +9083,9 @@ pub struct PaymentManagerSummary {
 pub enum PaymentProviderConfigurationInput {
   CoinbaseCdpConfiguration(value: CoinbaseCdpConfigurationInput)
   StripePrivyConfiguration(value: StripePrivyConfigurationInput)
+  StripeConfiguration(value: StripeConfigurationInput)
+  PayPalConfiguration(value: PayPalConfigurationInput)
+  AmazonPayConfiguration(value: AmazonPayConfigurationInput)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -8840,6 +9095,9 @@ pub enum PaymentProviderConfigurationInput {
 pub enum PaymentProviderConfigurationOutput {
   CoinbaseCdpConfiguration(value: CoinbaseCdpConfigurationOutput)
   StripePrivyConfiguration(value: StripePrivyConfigurationOutput)
+  StripeConfiguration(value: StripeConfigurationOutput)
+  PayPalConfiguration(value: PayPalConfigurationOutput)
+  AmazonPayConfiguration(value: AmazonPayConfigurationOutput)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -8977,6 +9235,9 @@ pub struct PolicyEngine {
   /// details about any failures or the current state of the policy engine
   /// lifecycle.
   pub status_reasons: List[Str]? = None
+  /// The guardrail providers registered on this policy engine, keyed by
+  /// provider ID, including the built-in BedrockGuardrails provider.
+  pub policy_information_provider_configuration: Map[Str, PolicyInformationProviderConfiguration]? = None
 }
 
 pub enum PolicyEngineStatus: Str {
@@ -9124,6 +9385,115 @@ pub struct PolicyGenerationSummary {
   pub status: PolicyGenerationStatus? = None
   /// Findings and insights from this policy generation process.
   pub findings: Str? = None
+}
+
+/// Identifies the API key credential provider in AgentCore Identity that
+/// stores the API key for a third-party guardrail provider.
+pub struct PolicyInformationProviderApiKeyCredentialProvider {
+  /// The Amazon Resource Name (ARN) of the API key credential provider in
+  /// AgentCore Identity that stores your provider API key.
+  pub arn: Str? = None
+}
+
+/// Describes a check that a guardrail provider offers: the arguments that
+/// it takes, the type of its result, and the methods that you can call on
+/// the result.
+pub struct PolicyInformationProviderCapability {
+  /// The types of the arguments that the check takes, in order. For example,
+  /// CheckPoint::Custom takes a profile name as a string, followed by the
+  /// content to assess as a set.
+  pub argument_types: List[PolicyInformationProviderParameterType]? = None
+  /// The type of the result that the check returns.
+  pub output_type: PolicyInformationProviderParameterType? = None
+  /// The methods that you can call on the result of the check, keyed by
+  /// method name. For example, CheckPoint::Custom offers allowed , and checks
+  /// with categories offer aggregations such as maxConfidenceScore and count
+  /// .
+  pub available_methods: Map[Str, PolicyInformationProviderMethod]? = None
+}
+
+/// Describes a guardrail provider registered on a policy engine. It
+/// includes the credential provider, the URL through which the policy
+/// engine calls the provider, the provider settings, and the checks that
+/// the provider offers.
+pub struct PolicyInformationProviderConfiguration {
+  /// The credential provider that the policy engine uses to call the
+  /// provider. It is one of the following: For a third-party provider, the
+  /// API key credential provider that stores your provider API key. For the
+  /// built-in BedrockGuardrails provider, IAM. The policy engine calls Amazon
+  /// Bedrock Guardrails with Amazon Web Services credentials instead of a
+  /// credential provider.
+  pub credential_provider: PolicyInformationProviderCredentialProvider? = None
+  /// The URL through which the policy engine calls the provider. If you
+  /// didn't specify a URL, the policy engine uses the provider's default URL.
+  pub url: Str? = None
+  /// The provider settings, keyed by setting name, including windowSize . You
+  /// can't change these settings.
+  pub settings: Map[Str, json.Value]? = None
+  /// The checks that the provider offers, keyed by check name, such as
+  /// CheckPoint::PromptAttack . Policies call these checks in a guardrails
+  /// condition block.
+  pub provider_capabilities: Map[Str, PolicyInformationProviderCapability]? = None
+}
+
+/// Specifies the credential provider that a policy engine uses to call a
+/// guardrail provider.
+pub enum PolicyInformationProviderCredentialProvider {
+  ApiKey(value: PolicyInformationProviderApiKeyCredentialProvider)
+  Iam(value: PolicyInformationProviderIamCredentials)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// Represents the IAM credential type, which only the built-in
+/// BedrockGuardrails provider uses. The structure has no fields because the
+/// policy engine calls the provider with Amazon Web Services credentials
+/// instead of a credential provider.
+pub struct PolicyInformationProviderIamCredentials {
+}
+
+/// Describes a method that you can call on the result of a guardrail check.
+/// Methods include allowed , which reports whether a profile check allows
+/// the content, and the aggregations maxConfidenceScore ,
+/// minConfidenceScore , count , and categories . For more information, see
+/// Aggregations .
+pub struct PolicyInformationProviderMethod {
+  /// The type of the value that the method is called on.
+  pub input_type: PolicyInformationProviderParameterType? = None
+  /// The types of the arguments that the method takes, in order. The list is
+  /// empty when the method takes no arguments.
+  pub argument_types: List[PolicyInformationProviderParameterType]? = None
+  /// The type of the value that the method returns.
+  pub output_type: PolicyInformationProviderParameterType? = None
+}
+
+/// Describes the type of an argument or result of a guardrail check or
+/// method.
+pub struct PolicyInformationProviderParameterType {
+  /// The kind of value. Valid values: string A string. integer An integer.
+  /// long A long integer. bool A Boolean value. decimal A decimal number. set
+  /// A set of values of the type in items . record A record with the fields
+  /// in fields .
+  pub parameter_type: PolicyInformationProviderParameterTypeName? = None
+  /// The type of the elements, when parameterType is set .
+  pub items: PolicyInformationProviderParameterType? = None
+  /// The fields and their types, keyed by field name, when parameterType is
+  /// record .
+  pub fields: Map[Str, PolicyInformationProviderParameterType]? = None
+  /// The names of the fields that are always present, when parameterType is
+  /// record .
+  pub required: List[Str]? = None
+}
+
+pub enum PolicyInformationProviderParameterTypeName: Str {
+  String = "string"
+  Integer = "integer"
+  Long = "long"
+  Bool = "bool"
+  Decimal = "decimal"
+  Set = "set"
+  Record = "record"
+  Unknown(value: Str)
 }
 
 /// An AgentCore Cedar or Dogwood policy statement, which supports plain
@@ -9741,11 +10111,12 @@ pub struct S3BucketMountConfiguration {
   /// {runtimeSessionId} (for example, data/{runtimeSessionId}/ ). If you omit
   /// the prefix, the whole bucket is mounted.
   pub prefix: Str? = None
-  /// The AWS account ID that must own the bucket. If you omit it, the bucket
-  /// must be owned by the account that owns the AgentCore Runtime.
+  /// The Amazon Web Services account ID that must own the bucket. If you omit
+  /// it, the bucket must be owned by the account that owns the AgentCore
+  /// Runtime.
   pub s3_bucket_owner: Str? = None
-  /// The AWS Region of the S3 bucket. If you omit it, the bucket must be in
-  /// the same Region as the AgentCore Runtime.
+  /// The Amazon Web Services Region of the S3 bucket. If you omit it, the
+  /// bucket must be in the same Region as the AgentCore Runtime.
   pub s3_bucket_region: Str? = None
 }
 
@@ -10300,551 +10671,62 @@ pub struct StringValidation {
   pub allowed_values: List[Str]? = None
 }
 
-/// Stripe Privy configuration — credentials provided by Stripe and Privy.
-pub struct StripePrivyConfigurationInput {
-  /// The app ID provided by Privy.
-  pub app_id: Str? = None
-  /// The app secret provided by Privy.
-  pub app_secret: Str? = None
-  /// The source type of the app secret. Use MANAGED if the secret is managed
-  /// by the service, or EXTERNAL if you manage the secret yourself in Amazon
-  /// Web Services Secrets Manager.
-  pub app_secret_source: SecretSourceType? = None
-  /// A reference to the Amazon Web Services Secrets Manager secret that
-  /// stores the app secret. This includes the secret ID and the JSON key used
-  /// to extract the app secret value from the secret. Required when
-  /// appSecretSource is set to EXTERNAL .
-  pub app_secret_config: SecretReference? = None
-  /// The authorization private key for the Stripe Privy integration.
-  pub authorization_private_key: Str? = None
-  /// The source type of the authorization private key. Use MANAGED if the
-  /// secret is managed by the service, or EXTERNAL if you manage the secret
-  /// yourself in Amazon Web Services Secrets Manager.
-  pub authorization_private_key_source: SecretSourceType? = None
-  /// A reference to the Amazon Web Services Secrets Manager secret that
-  /// stores the authorization private key. This includes the secret ID and
-  /// the JSON key used to extract the authorization private key value from
-  /// the secret. Required when authorizationPrivateKeySource is set to
-  /// EXTERNAL .
-  pub authorization_private_key_config: SecretReference? = None
-  /// The authorization ID for the Stripe Privy integration.
-  pub authorization_id: Str? = None
+/// Stripe configuration - a restricted key the merchant creates in the
+/// Stripe Dashboard. Stripe documents these as restricted API keys:
+/// https://docs.stripe.com/keys/restricted-api-keys The key is supplied
+/// only as a Secrets Manager reference. AgentCore accepts a restricted key
+/// (`rk_live_*` or `rk_test_*`) and rejects a secret key (`sk_*`) or a
+/// publishable key (`pk_*`). Rotate by pointing restrictedKeyConfig at a
+/// new secret version.
+pub struct StripeConfigurationInput {
+  /// The restricted key value, supplied inline. Use this when AgentCore
+  /// should own the secret (MANAGED): the service stores the value in a
+  /// service-linked Secrets Manager secret. Mutually exclusive with
+  /// restrictedKeyConfig.
+  pub restricted_key: Str? = None
+  /// Who owns the Secrets Manager secret: MANAGED for AgentCore, EXTERNAL for
+  /// the merchant. Optional — supply restrictedKey inline and MANAGED is
+  /// implied, matching CoinbaseCDP and StripePrivy.
+  pub restricted_key_source: SecretSourceType? = None
+  /// Secrets Manager reference to a restricted key the merchant owns
+  /// (EXTERNAL). Preferred over restrictedKey: the value never travels
+  /// through this API, so it stays out of the CloudTrail request body and out
+  /// of shell history. Mutually exclusive with restrictedKey.
+  pub restricted_key_config: SecretReference? = None
+  /// Stripe publishable key (pk_live_* or pk_test_*). Optional. Public by
+  /// Stripe's design, so it is stored as a plain attribute on the provider
+  /// record, never in Secrets Manager. Its mode must match the restricted
+  /// key's (pk_test_ with rk_test_, pk_live_ with rk_live_).
+  pub publishable_key: Str? = None
 }
 
-/// Stripe Privy configuration output with secret ARNs.
-pub struct StripePrivyConfigurationOutput {
-  /// The app ID provided by Privy.
-  pub app_id: Str? = None
-  pub app_secret_arn: SecretShape? = None
-  /// The JSON key used to extract the app secret value from the Amazon Web
-  /// Services Secrets Manager secret.
-  pub app_secret_json_key: Str? = None
-  /// The source type of the app secret. Either MANAGED if the secret is
-  /// managed by the service, or EXTERNAL if managed by the user in Amazon Web
-  /// Services Secrets Manager.
-  pub app_secret_source: SecretSourceType? = None
-  pub authorization_private_key_arn: SecretShape? = None
-  /// The JSON key used to extract the authorization private key value from
-  /// the Amazon Web Services Secrets Manager secret.
-  pub authorization_private_key_json_key: Str? = None
-  /// The source type of the authorization private key. Either MANAGED if the
-  /// secret is managed by the service, or EXTERNAL if managed by the user in
-  /// Amazon Web Services Secrets Manager.
-  pub authorization_private_key_source: SecretSourceType? = None
-  /// The authorization ID for the Stripe Privy integration.
-  pub authorization_id: Str? = None
-}
-
-pub struct SubmitRegistryRecordForApprovalRequest {
-  /// The identifier of the registry containing the record. You can specify
-  /// either the Amazon Resource Name (ARN) or the ID of the registry.
-  pub registry_id: Str? = None
-  /// The identifier of the registry record to submit for approval. You can
-  /// specify either the Amazon Resource Name (ARN) or the ID of the record.
-  pub record_id: Str? = None
-}
-
-pub struct SubmitRegistryRecordForApprovalResponse {
-  /// The Amazon Resource Name (ARN) of the registry that contains the record.
-  pub registry_arn: Str? = None
-  /// The Amazon Resource Name (ARN) of the registry record.
-  pub record_arn: Str? = None
-  /// The unique identifier of the registry record.
-  pub record_id: Str? = None
-  /// The resulting status of the registry record after submission.
-  pub status: RegistryRecordStatus? = None
-  /// The timestamp when the record was last updated.
-  pub updated_at: Time? = None
-}
-
-/// The request failed because it requires an active Amazon Web Services
-/// Marketplace subscription that is not present. Subscribe to the required
-/// product in Amazon Web Services Marketplace and try again.
-pub struct SubscriptionRequiredException {
-  pub message: Str? = None
-  /// URL to the Marketplace listing for subscription
-  pub subscription_url: Str? = None
-  /// The product requiring subscription
-  pub product_name: Str? = None
-}
-
-/// Contains summary consolidation override configuration.
-pub struct SummaryConsolidationOverride {
-  /// The text to append to the prompt for summary consolidation.
-  pub append_to_prompt: Str? = None
-  /// The model ID to use for summary consolidation.
-  pub model_id: Str? = None
-}
-
-/// Input for creating a summary memory strategy.
-pub struct SummaryMemoryStrategyInput {
-  /// The name of the summary memory strategy.
-  pub name: Str? = None
-  /// The description of the summary memory strategy.
-  pub description: Str? = None
-  /// This is a legacy parameter, use namespaceTemplates . The namespaces
-  /// associated with the summary memory strategy.
-  pub namespaces: List[Str]? = None
-  /// The namespaceTemplates associated with the summary memory strategy.
-  pub namespace_templates: List[Str]? = None
-  /// Schema for metadata fields on records generated by this strategy.
-  pub memory_record_schema: MemoryRecordSchema? = None
-  /// The record expiry (long-term memory time-to-live) configuration for
-  /// memory records generated by this strategy. Set recordExpiryDurationDays
-  /// to the number of days after which records expire. If not specified,
-  /// records generated by this strategy do not expire.
-  pub record_expiry_specification: RecordExpirySpecification? = None
-}
-
-/// Input for summary override configuration in a memory strategy.
-pub struct SummaryOverrideConfigurationInput {
-  /// The consolidation configuration for a summary override.
-  pub consolidation: SummaryOverrideConsolidationConfigurationInput? = None
-}
-
-/// Input for summary override consolidation configuration in a memory
-/// strategy.
-pub struct SummaryOverrideConsolidationConfigurationInput {
-  /// The text to append to the prompt for summary consolidation.
-  pub append_to_prompt: Str? = None
-  /// The model ID to use for summary consolidation.
-  pub model_id: Str? = None
-}
-
-/// Configuration for synchronizing registry record metadata from an
-/// external source.
-pub struct SynchronizationConfiguration {
-  /// Configuration for synchronizing from a URL-based source.
-  pub from_url: FromUrlSynchronizationConfiguration? = None
-}
-
-pub enum SynchronizationType: Str {
-  Url = "URL"
-  Unknown(value: Str)
-}
-
-pub struct SynchronizeGatewayTargetsRequest {
-  /// The gateway Identifier.
-  pub gateway_identifier: Str? = None
-  /// The target ID list.
-  pub target_id_list: List[Str]? = None
-}
-
-pub struct SynchronizeGatewayTargetsResponse {
-  /// The gateway targets for synchronization.
-  pub targets: List[GatewayTarget]? = None
-}
-
-/// System-managed metadata for rules created by automated processes such as
-/// A/B tests.
-pub struct SystemManagedBlock {
-  /// The identifier of the system or process that manages this rule.
-  pub managed_by: Str? = None
-}
-
-pub struct TagResourceRequest {
-  /// The Amazon Resource Name (ARN) of the resource that you want to tag.
-  pub resource_arn: Str? = None
-  /// The tags to add to the resource. A tag is a key-value pair.
-  pub tags: Map[Str, Str]? = None
-}
-
-pub struct TagResourceResponse {
-}
-
-/// The configuration for a gateway target. This structure defines how the
-/// gateway connects to and interacts with the target endpoint.
-pub enum TargetConfiguration {
-  Mcp(value: McpTargetConfiguration)
-  Http(value: HttpTargetConfiguration)
-  Inference(value: InferenceTargetConfiguration)
-  /// A member this client does not know (a newer service's).
-  Unknown(tag: Str)
-}
-
-pub enum TargetProtocolType: Str {
-  Mcp = "MCP"
-  Http = "HTTP"
-  Unknown(value: Str)
-}
-
-pub enum TargetStatus: Str {
-  Creating = "CREATING"
-  Updating = "UPDATING"
-  UpdateUnsuccessful = "UPDATE_UNSUCCESSFUL"
-  Deleting = "DELETING"
-  Ready = "READY"
-  Failed = "FAILED"
-  Synchronizing = "SYNCHRONIZING"
-  SynchronizeUnsuccessful = "SYNCHRONIZE_UNSUCCESSFUL"
-  CreatePendingAuth = "CREATE_PENDING_AUTH"
-  UpdatePendingAuth = "UPDATE_PENDING_AUTH"
-  SynchronizePendingAuth = "SYNCHRONIZE_PENDING_AUTH"
-  Unknown(value: Str)
-}
-
-/// Contains summary information about a gateway target. A target represents
-/// an endpoint that the gateway can connect to.
-pub struct TargetSummary {
-  /// The unique identifier of the target.
-  pub target_id: Str? = None
-  /// The name of the target.
-  pub name: Str? = None
-  /// The current status of the target.
-  pub status: TargetStatus? = None
-  /// The description of the target.
-  pub description: Str? = None
-  /// The timestamp when the target was created.
-  pub created_at: Time? = None
-  /// The timestamp when the target was last updated.
-  pub updated_at: Time? = None
-  /// Priority for resolving resource URI conflicts across targets. Lower
-  /// values take precedence. Defaults to 1000 when not set.
-  pub resource_priority: Int? = None
-  /// The timestamp when the target was last synchronized.
-  pub last_synchronized_at: Time? = None
-  pub authorization_data: AuthorizationData? = None
-  /// The type of the target.
-  pub target_type: TargetType? = None
-  /// The listing mode for the target. MCP resources for DEFAULT targets are
-  /// cached at the control plane for faster access. MCP resources for DYNAMIC
-  /// targets are retrieved dynamically when listing tools.
-  pub listing_mode: ListingMode? = None
-}
-
-/// An entry in a target traffic split configuration.
-pub struct TargetTrafficSplitEntry {
-  /// The name of the target to route traffic to.
-  pub target_name: Str? = None
-  /// The model ID to send to the target for this variant. Supported only for
-  /// inference targets. If you don't specify a model, the gateway sends the
-  /// model from the original request.
-  pub model: Str? = None
-  /// The fallback configuration for this variant. Supported only for
-  /// inference targets.
-  pub fallback: Fallback? = None
-  /// The name of this traffic split variant.
-  pub name: Str? = None
-  /// The percentage of traffic to route to this variant.
-  pub weight: Int? = None
-  /// The description of this traffic split variant.
-  pub description: Str? = None
-  /// Key-value metadata associated with this traffic split variant.
-  pub metadata: Map[Str, Str]? = None
-}
-
-pub enum TargetType: Str {
-  OpenApiSchema = "OPEN_API_SCHEMA"
-  SmithyModel = "SMITHY_MODEL"
-  McpServer = "MCP_SERVER"
-  Lambda = "LAMBDA"
-  ApiGateway = "API_GATEWAY"
-  Connector = "CONNECTOR"
-  AgentcoreRuntime = "AGENTCORE_RUNTIME"
-  Passthrough = "PASSTHROUGH"
-  Provider = "PROVIDER"
-  HttpConnector = "HTTP_CONNECTOR"
-  Unknown(value: Str)
-}
-
-/// API rate limit has been exceeded.
-pub struct ThrottledException {
-  pub message: Str? = None
-}
-
-/// This exception is thrown when the number of requests exceeds the limit
-pub struct ThrottlingException {
-  pub message: Str? = None
-}
-
-/// Trigger configuration based on time.
-pub struct TimeBasedTrigger {
-  /// Idle session timeout (seconds) that triggers memory processing.
-  pub idle_session_timeout: Int? = None
-}
-
-/// Trigger configuration based on time.
-pub struct TimeBasedTriggerInput {
-  /// Idle session timeout (seconds) that triggers memory processing.
-  pub idle_session_timeout: Int? = None
-}
-
-/// Trigger configuration based on tokens.
-pub struct TokenBasedTrigger {
-  /// Number of tokens that trigger memory processing.
-  pub token_count: Int? = None
-}
-
-/// Trigger configuration based on tokens.
-pub struct TokenBasedTriggerInput {
-  /// Number of tokens that trigger memory processing.
-  pub token_count: Int? = None
-}
-
-/// Configuration for RFC 8693 token exchange.
-pub struct TokenExchangeGrantTypeConfigType {
-  /// The content type for the actor token in the token exchange.
-  pub actor_token_content: ActorTokenContentType? = None
-  /// The scopes for the actor token. Only valid when actorTokenContent is
-  /// M2M.
-  pub actor_token_scopes: List[Str]? = None
-}
-
-/// A tool definition for a gateway target. This structure defines a tool
-/// that the target exposes through the Model Context Protocol.
-pub struct ToolDefinition {
-  /// The name of the tool. This name identifies the tool in the Model Context
-  /// Protocol.
-  pub name: Str? = None
-  /// The description of the tool. This description provides information about
-  /// the purpose and usage of the tool.
-  pub description: Str? = None
-  /// The input schema for the tool. This schema defines the structure of the
-  /// input that the tool accepts.
-  pub input_schema: SchemaDefinition? = None
-  /// The output schema for the tool. This schema defines the structure of the
-  /// output that the tool produces.
-  pub output_schema: SchemaDefinition? = None
-}
-
-/// A tool schema for a gateway target. This structure defines the schema
-/// for a tool that the target exposes through the Model Context Protocol.
-pub enum ToolSchema {
-  S3(value: S3Configuration)
-  InlinePayload(value: List[ToolDefinition])
-  /// A member this client does not know (a newer service's).
-  Unknown(tag: Str)
-}
-
-/// The tools definition for an MCP descriptor. Contains the protocol
-/// version and inline content describing the available tools.
-pub struct ToolsDefinition {
-  /// The protocol version of the tools definition based on the MCP protocol
-  /// specification. If not specified, the version is auto-detected from the
-  /// content.
-  pub protocol_version: Str? = None
-  /// The JSON content containing the MCP tools definition, conforming to the
-  /// MCP protocol specification.
-  pub inline_content: Str? = None
-}
-
-/// Specifies a file system to mount into the session by providing exactly
-/// one of the following: s3FilesConfiguration - Mounts an Amazon Simple
-/// Storage Service (Amazon S3) Files access point. efsConfiguration -
-/// Mounts an Amazon Elastic File System (Amazon EFS) access point.
-pub enum ToolsFileSystemConfiguration {
-  S3FilesConfiguration(value: S3FilesConfiguration)
-  EfsConfiguration(value: EfsConfiguration)
-  /// A member this client does not know (a newer service's).
-  Unknown(tag: Str)
-}
-
-/// An entry in a traffic split configuration, defining a named variant with
-/// a weight and configuration bundle reference.
-pub struct TrafficSplitEntry {
-  /// The name of this traffic split variant.
-  pub name: Str? = None
-  /// The percentage of traffic to route to this variant. Weights across all
-  /// entries must sum to 100.
-  pub weight: Int? = None
-  /// The configuration bundle reference for this variant.
-  pub configuration_bundle: ConfigurationBundleReference? = None
-  /// The description of this traffic split variant.
-  pub description: Str? = None
-  /// Key-value metadata associated with this traffic split variant.
-  pub metadata: Map[Str, Str]? = None
-}
-
-/// Condition that triggers memory processing.
-pub enum TriggerCondition {
-  MessageBasedTrigger(value: MessageBasedTrigger)
-  TokenBasedTrigger(value: TokenBasedTrigger)
-  TimeBasedTrigger(value: TimeBasedTrigger)
-  /// A member this client does not know (a newer service's).
-  Unknown(tag: Str)
-}
-
-/// Condition that triggers memory processing.
-pub enum TriggerConditionInput {
-  MessageBasedTrigger(value: MessageBasedTriggerInput)
-  TokenBasedTrigger(value: TokenBasedTriggerInput)
-  TimeBasedTrigger(value: TimeBasedTriggerInput)
-  /// A member this client does not know (a newer service's).
-  Unknown(tag: Str)
-}
-
-/// This exception is thrown when the JWT bearer token is invalid or not
-/// found for OAuth bearer token based access
-pub struct UnauthorizedException {
-  pub message: Str? = None
-}
-
-pub struct UntagResourceRequest {
-  /// The Amazon Resource Name (ARN) of the resource that you want to untag.
-  pub resource_arn: Str? = None
-  /// The tag keys of the tags to remove from the resource.
-  pub tag_keys: List[Str]? = None
-}
-
-pub struct UntagResourceResponse {
-}
-
-pub struct UpdateAgentInsightStoreRequest {
-  /// A unique, case-sensitive identifier to ensure that the API request
-  /// completes no more than one time. If you don't specify this field, a
-  /// value is randomly generated for you. If this token matches a previous
-  /// request, the service ignores the request, but doesn't return an error.
-  /// For more information, see Ensuring idempotency .
-  pub client_token: Str? = None
-  /// Specifies the unique identifier of the Agent Insight Store to update.
-  pub agent_insight_store_id: Str? = None
-  /// Specifies whether the Agent Insight Store accepts new Agent Insights. If
-  /// you don't specify this parameter, the store's current enablement setting
-  /// remains unchanged.
-  pub enablement_status: AgentInsightStoreEnablementStatus? = None
-  /// Specifies the encryption mode and key configuration to use for new Agent
-  /// Insights. If you don't specify this parameter, the store's current
-  /// encryption configuration remains unchanged.
-  pub encryption_configuration: AgentInsightStoreEncryptionConfiguration? = None
-}
-
-pub struct UpdateAgentInsightStoreResponse {
-  /// The Amazon Resource Name (ARN) of the updated Agent Insight Store.
-  pub agent_insight_store_arn: Str? = None
-  /// The unique identifier of the updated Agent Insight Store.
-  pub agent_insight_store_id: Str? = None
-  /// The lifecycle status of the Agent Insight Store after the update
-  /// request. Valid values: ACTIVE The store is available. UPDATING The
-  /// service is applying a requested change. INACTIVE The store does not
-  /// accept new Agent Insights. ERROR The store requires intervention.
-  pub status: AgentInsightStoreStatus? = None
-  /// Specifies whether the Agent Insight Store accepts new Agent Insights
-  /// after the update request.
-  pub enablement_status: AgentInsightStoreEnablementStatus? = None
-  /// The date and time when the Agent Insight Store was last updated.
-  pub updated_at: Time? = None
-  /// Describes the failure that prevented the Agent Insight Store from
-  /// reaching its requested lifecycle status.
-  pub failure_reason: Str? = None
-}
-
-pub struct UpdateAgentRuntimeEndpointRequest {
-  /// The unique identifier of the AgentCore Runtime associated with the
-  /// endpoint.
-  pub agent_runtime_id: Str? = None
-  /// The name of the AgentCore Runtime endpoint to update.
-  pub endpoint_name: Str? = None
-  /// The updated version of the AgentCore Runtime for the endpoint.
-  pub agent_runtime_version: Str? = None
-  /// The updated description of the AgentCore Runtime endpoint.
-  pub description: Str? = None
-  /// A unique, case-sensitive identifier to ensure idempotency of the
-  /// request.
-  pub client_token: Str? = None
-}
-
-pub struct UpdateAgentRuntimeEndpointResponse {
-  /// The currently deployed version of the AgentCore Runtime on the endpoint.
-  pub live_version: Str? = None
-  /// The target version of the AgentCore Runtime for the endpoint.
-  pub target_version: Str? = None
-  /// The Amazon Resource Name (ARN) of the AgentCore Runtime endpoint.
-  pub agent_runtime_endpoint_arn: Str? = None
-  /// The Amazon Resource Name (ARN) of the AgentCore Runtime.
-  pub agent_runtime_arn: Str? = None
-  /// The current status of the updated AgentCore Runtime endpoint.
-  pub status: AgentRuntimeEndpointStatus? = None
-  /// The timestamp when the AgentCore Runtime endpoint was created.
-  pub created_at: Time? = None
-  /// The timestamp when the AgentCore Runtime endpoint was last updated.
-  pub last_updated_at: Time? = None
-}
-
-pub struct UpdateAgentRuntimeRequest {
-  /// The unique identifier of the AgentCore Runtime to update.
-  pub agent_runtime_id: Str? = None
-  /// The updated artifact of the AgentCore Runtime.
-  pub agent_runtime_artifact: AgentRuntimeArtifact? = None
-  /// The updated IAM role ARN that provides permissions for the AgentCore
-  /// Runtime.
-  pub role_arn: Str? = None
-  /// The updated network configuration for the AgentCore Runtime.
-  pub network_configuration: NetworkConfiguration? = None
-  /// The updated description of the AgentCore Runtime.
-  pub description: Str? = None
-  /// The updated authorizer configuration for the AgentCore Runtime.
-  pub authorizer_configuration: AuthorizerConfiguration? = None
-  /// The updated configuration for HTTP request headers that will be passed
-  /// through to the runtime.
-  pub request_header_configuration: RequestHeaderConfiguration? = None
-  /// The updated protocol configuration for the AgentCore Runtime, including
-  /// the protocol, port, and path on which the agent server is available.
-  pub protocol_configuration: ProtocolConfiguration? = None
-  /// The updated life cycle configuration for the AgentCore Runtime.
-  pub lifecycle_configuration: LifecycleConfiguration? = None
-  /// The updated lifecycle hooks configuration for the AgentCore Runtime.
-  pub hooks_configuration: RuntimeHooksConfiguration? = None
-  /// The updated configuration for microVM Metadata Service (MMDS) settings
-  /// for the AgentCore Runtime.
-  pub metadata_configuration: RuntimeMetadataConfiguration? = None
-  /// Updated environment variables to set in the AgentCore Runtime
-  /// environment.
-  pub environment_variables: Map[Str, Str]? = None
-  /// The updated filesystem configurations to mount into the AgentCore
-  /// Runtime.
-  pub filesystem_configurations: List[FilesystemConfiguration]? = None
-  /// The updated capacity provider configuration for the AgentCore Runtime.
-  pub capacity_provider_configuration: CapacityProviderConfiguration? = None
-  /// The updated version of the runtime platform to use for the AgentCore
-  /// Runtime.
-  pub platform_version: Str? = None
-  /// The updated additional ports on the AgentCore Runtime that are reachable
-  /// through the runtime's session URL. Specify one to five non-overlapping
-  /// entries, each containing either a single port or an inclusive port
-  /// range. Ports must be between 8000 and 12000 , excluding the reserved
-  /// port 8443 .
-  pub allowed_ports: List[AllowedPort]? = None
-  /// The updated resource configurations for the AgentCore Runtime. You can
-  /// specify at most one resource configuration.
-  pub resource_configurations: List[ResourceConfiguration]? = None
-  /// A unique, case-sensitive identifier to ensure idempotency of the
-  /// request.
-  pub client_token: Str? = None
-}
-
-pub struct UpdateAgentRuntimeResponse {
-  /// The Amazon Resource Name (ARN) of the updated AgentCore Runtime.
-  pub agent_runtime_arn: Str? = None
-  /// The unique identifier of the updated AgentCore Runtime.
-  pub agent_runtime_id: Str? = None
-  /// The workload identity details for the updated AgentCore Runtime.
-  pub workload_identity_details: WorkloadIdentityDetails? = None
-  /// The version of the updated AgentCore Runtime.
-  pub agent_runtime_version: Str? = None
-  /// The timestamp when the AgentCore Runtime was created.
-  pub created_at: Time? = None
-  /// The timestamp when the AgentCore Runtime was last updated.
-  pub last_updated_at: Time? = None
-  /// The current status of the updated AgentCore Runtime.
-  pub status: AgentRuntimeStatus? = None
+/// Stripe configuration output with secret ARNs Stripe configuration output
+/// for a MANUAL provider. Scoped to MANUAL on purpose. A QUICK_CREATE
+/// provider holds an OAuth access and refresh token and no restricted key,
+/// so it needs its own output shape rather than reusing this one —
+/// sharing it would leave a caller unable to tell which credential members
+/// to expect, since neither shape carries a mode discriminator.
+pub struct StripeConfigurationOutput {
+  /// Secrets Manager ARN of the restricted key. Always present: a MANUAL
+  /// provider either points at the merchant's own secret (EXTERNAL) or at the
+  /// service-linked secret AgentCore wrote (MANAGED).
+  pub restricted_key_arn: SecretShape? = None
+  /// The key within the Secrets Manager secret's JSON payload that holds the
+  /// restricted key. Present only when the secret stores the value under a
+  /// named key rather than as the whole payload.
+  pub restricted_key_json_key: Str? = None
+  /// Where the restricted key is stored: MANAGED (inline) or EXTERNAL
+  /// (Secrets Manager reference).
+  pub restricted_key_source: SecretSourceType? = None
+  /// The Stripe account the restricted key belongs to. Reserved, and not
+  /// populated yet: resolving it needs a Stripe GET /v1/account call the
+  /// service does not make. Treat it as server-written and immutable — no
+  /// request member sets it, and an update carries the stored value forward
+  /// untouched. The check that a rotated key still belongs to the same Stripe
+  /// account is NOT implemented, so do not rely on this field as a control.
+  pub connected_account_id: Str? = None
+  /// Stripe publishable key stored on the provider record. Present only when
+  /// the merchant supplied one at create/update. Public by design, so it is
+  /// echoed in plaintext, not as a secret ARN.
+  pub publishable_key: Str? = None
 }

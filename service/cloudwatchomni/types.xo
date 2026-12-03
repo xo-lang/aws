@@ -3,6 +3,8 @@
 /// The caller is not authorized to perform this action.
 pub struct AccessDeniedException {
   pub message: Str? = None
+  /// The error code associated with the access denial. Not always present.
+  pub error_code: Str? = None
 }
 
 /// Full AccessGrant structure returned by API operations.
@@ -83,6 +85,7 @@ pub enum AccessGrantPrincipalType: Str {
   AccessProfile = "ACCESS_PROFILE"
   Alert = "ALERT"
   Agent = "AGENT"
+  Slo = "SLO"
   Unknown(value: Str)
 }
 
@@ -156,6 +159,41 @@ pub enum AccessProfileType: Str {
   ServiceManaged = "SERVICE_MANAGED"
   CustomerManaged = "CUSTOMER_MANAGED"
   Unknown(value: Str)
+}
+
+/// The AgentCore evaluation role in an organization member account.
+pub struct AgentCoreEvaluationRole {
+  /// The ARN of the AgentCore evaluation role in the target account.
+  pub arn: Str? = None
+}
+
+/// Settings for the AgentCore evaluation role to create in an organization
+/// member account. Setting this structure requests an AgentCore evaluation
+/// role; omit it to create none.
+pub struct AgentCoreEvaluationRoleConfiguration {
+}
+
+/// An AgentCore Runtime target.
+pub struct AgentCoreRuntimeDefinition {
+  /// The ARN of the AgentCore Runtime. Each run specifies one of its
+  /// endpoints.
+  pub runtime_arn: Str? = None
+}
+
+/// An endpoint of the experiment's AgentCore Runtime.
+pub struct AgentCoreRuntimeTarget {
+  /// The ARN of the runtime endpoint. Must belong to the experiment's
+  /// runtimeArn.
+  pub endpoint_arn: Str? = None
+  /// The request sent to the agent for each turn, in the AgentCore
+  /// datasetExecutionConfig format: a JSON object containing exactly one
+  /// {{turn.input}} as a complete string value. The AgentCore default is
+  /// {"prompt":"{{turn.input}}"}. An invalid template fails with a
+  /// ValidationException.
+  pub request_template: Str? = None
+  /// The runtime version the endpoint pointed to. For hosted runs, output
+  /// only and resolved when the run starts. Optional for reported runs.
+  pub version: Str? = None
 }
 
 /// Full alert entity, returned by both CreateAlert and GetAlert. A create
@@ -258,6 +296,11 @@ pub struct AlertFilterCriteria {
   pub state_value: List[AlertState]? = None
   /// Filter to alerts by whether notifications are enabled.
   pub notifications_enabled: Bool? = None
+  /// Filter to alerts whose {@code rule.sloRule.sloId} matches any entry (OR
+  /// semantics). Alerts with a telemetryRule never match, and an unknown id
+  /// matches nothing. Combines with the other filters using AND; it is not
+  /// part of the {@code names}, {@code namePrefix}, {@code ids} exclusion.
+  pub slo_ids: List[Str]? = None
 }
 
 /// Query expression and the language it's written in.
@@ -324,6 +367,9 @@ pub struct AlertSummary {
   pub alert_id: Str? = None
   /// The ID of the space the alert belongs to.
   pub space_id: Str? = None
+  /// The SLO the alert is built on. Present only for alerts with an sloRule;
+  /// absent for telemetry alerts.
+  pub slo_id: Str? = None
   /// The ID of the access profile associated with the alert.
   pub profile_id: Str? = None
   /// Whether notifications are enabled.
@@ -336,6 +382,62 @@ pub struct AlertSummary {
   pub updated_at: Time? = None
   /// The Amazon Resource Name (ARN) of the alert.
   pub alert_arn: Str? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. An anomaly detected for
+/// a monitored service.
+pub struct Anomaly {
+  /// The unique identifier of the anomaly episode.
+  pub anomaly_id: Str? = None
+  /// The monitored service the anomaly was detected on.
+  pub service: Str? = None
+  /// The kind of telemetry signal the anomaly was detected in.
+  pub signal_type: AnomalySignalType? = None
+  /// The analyzer-specific classification of what kind of anomaly this is.
+  pub anomaly_type: Str? = None
+  /// The severity of the anomaly as most recently evaluated.
+  pub severity: Severity? = None
+  /// A human-readable description of the detected behavior. Sensitive
+  /// customer content.
+  pub description: Str? = None
+  /// Timestamp of the most recent occurrence in this episode, serialized as
+  /// epoch seconds.
+  pub last_seen_at: Time? = None
+  /// Timestamp of the first occurrence in this episode, serialized as epoch
+  /// seconds.
+  pub first_seen_at: Time? = None
+  /// Arbitrary key-value details. Nested values are flattened to strings.
+  /// Sensitive customer content.
+  pub details: Map[Str, Str]? = None
+  /// Short human-readable label assigned by the analyzer. Sensitive customer
+  /// content.
+  pub title: Str? = None
+  /// Total occurrences merged into this anomaly episode.
+  pub occurrence_count: Int? = None
+  /// Account that produced the signal (may differ from owner for centralized
+  /// monitoring).
+  pub source_account_id: Str? = None
+  /// Region where the source signal was produced.
+  pub source_region: Str? = None
+  /// Topology graph node ID resolved at write time. Absent when the topology
+  /// resolver could not match the service to a graph node.
+  pub node_id: Str? = None
+  /// Whether the node is a service, a resource, or a remote service.
+  pub node_type: NodeType? = None
+  /// Cloud provider from the topology node identity (e.g. "aws", "azure").
+  pub cloud_provider: Str? = None
+  /// Up to 100 timestamped per-occurrence samples.
+  pub evidence_samples: List[Evidence]? = None
+}
+
+/// The telemetry signal type in which an anomaly was detected. These values
+/// are lowercase, and the context graph signal types are uppercase.
+pub enum AnomalySignalType: Str {
+  Logs = "logs"
+  Metrics = "metrics"
+  Traces = "traces"
+  Unknown(value: Str)
 }
 
 /// An API key used to authenticate an integration with its external system.
@@ -360,6 +462,28 @@ pub enum AuthType: Str {
   Unknown(value: Str)
 }
 
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. One
+/// automatic-investigation entry: the integration that investigates
+/// observations, and the lowest severity it investigates. An entry covers
+/// the entire account.
+pub struct AutoInvestigationEntry {
+  /// The ARN of an active AWS DevOps Agent integration in the account and
+  /// Region of the configuration. At most 1011 characters, the AWS-wide ARN
+  /// limit.
+  pub integration_arn: Str? = None
+  /// The lowest observation severity that starts an investigation. An
+  /// investigation starts only for an observation whose severity, ranked LOW
+  /// below MEDIUM below HIGH, is at or above this value. In a
+  /// PutIntelligenceConfiguration request, an entry for the stored entry's
+  /// integration sent without this member keeps the stored value. A new
+  /// entry, or an entry for another integration, sent without it gets HIGH,
+  /// so only HIGH observations start an investigation.
+  /// GetIntelligenceConfiguration and the PutIntelligenceConfiguration output
+  /// always show the value in effect, HIGH for an entry stored without one.
+  pub minimum_severity: ObservationSeverity? = None
+}
+
 /// A set of temporary AWS credentials.
 pub struct AwsCredentials {
   /// The AWS access key ID.
@@ -372,6 +496,133 @@ pub struct AwsCredentials {
   pub expiration: Time? = None
 }
 
+/// Progress of the AgentCore batch evaluation for a hosted run.
+pub struct BatchEvaluationProgress {
+  /// The ARN of the AgentCore batch evaluation that runs the hosted run.
+  /// Absent until AgentCore accepts the start of the hosted run.
+  pub batch_evaluation_arn: Str? = None
+  /// The total number of sessions in the batch evaluation.
+  pub total_sessions: Int? = None
+  /// The number of sessions that have completed.
+  pub sessions_completed: Int? = None
+  /// The number of sessions in progress.
+  pub sessions_in_progress: Int? = None
+  /// The number of sessions that failed.
+  pub sessions_failed: Int? = None
+  /// The number of sessions the batch evaluation ignored.
+  pub sessions_ignored: Int? = None
+}
+
+pub struct BatchGetOmniSloReportInput {
+  /// The unique ID of the space that owns the SLOs.
+  pub space_id: Str? = None
+  /// The SLOs to report on: 1 to 50 identifiers, each at most once.
+  pub slo_ids: List[Str]? = None
+  /// The burn-rate window. Omitted means a 60-minute window.
+  pub burn_rate: SloReportBurnRateInput? = None
+}
+
+pub struct BatchGetOmniSloReportOutput {
+  /// One report for each requested SLO that exists in the space.
+  pub reports: List[SloReport]? = None
+  /// One entry for each requested SLO that could not be reported on.
+  pub errors: List[SloReportError]? = None
+}
+
+/// A condition a case must meet to pass.
+pub enum CaseCriterion {
+  Evaluator(value: EvaluatorCriterion)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// One evaluator's result for a case: a score or label, or an error.
+pub struct CaseEvaluatorResult {
+  /// The ID of the evaluator that produced this result. Must be one of the
+  /// run's evaluators.
+  pub evaluator_id: Str? = None
+  /// The numeric score, a finite number from -1e9 to 1e9. The service keeps
+  /// up to 12 decimal places.
+  pub score: Float? = None
+  /// The categorical label the evaluator assigned to the case.
+  pub label: Str? = None
+  /// The evaluator's explanation of the result. Truncated above 4 KB, in
+  /// which case explanationTruncated is true.
+  pub explanation: Str? = None
+  /// Whether explanation was truncated.
+  pub explanation_truncated: Bool? = None
+  /// The error, when the evaluator produced no result for the case. Cannot be
+  /// set together with score or label.
+  pub error: ScoringError? = None
+}
+
+/// The outcome of running a case or turn against the target, before
+/// scoring.
+pub enum CaseExecutionStatus: Str {
+  Completed = "COMPLETED"
+  TargetError = "TARGET_ERROR"
+  TimedOut = "TIMED_OUT"
+  NotRun = "NOT_RUN"
+  Unknown(value: Str)
+}
+
+/// The status of a case after the run's scores and rule are applied.
+pub enum CaseStatus: Str {
+  Passed = "PASSED"
+  Failed = "FAILED"
+  Completed = "COMPLETED"
+  TargetError = "TARGET_ERROR"
+  TimedOut = "TIMED_OUT"
+  NotScored = "NOT_SCORED"
+  NotRun = "NOT_RUN"
+  Unknown(value: Str)
+}
+
+/// The reason a case has its status. The caller reports TARGET_INVOKE_ERROR
+/// or TARGET_RESPONSE_INVALID with TARGET_ERROR, TURN_TIME_LIMIT with
+/// TIMED_OUT, and RUN_STOPPED with NOT_RUN, TARGET_ERROR, or TIMED_OUT. The
+/// service sets the other reasons with NOT_SCORED.
+pub enum CaseStatusReason: Str {
+  TargetInvokeError = "TARGET_INVOKE_ERROR"
+  TargetResponseInvalid = "TARGET_RESPONSE_INVALID"
+  TurnTimeLimit = "TURN_TIME_LIMIT"
+  RunStopped = "RUN_STOPPED"
+  ScoringThrottled = "SCORING_THROTTLED"
+  ScoringError = "SCORING_ERROR"
+  EvaluatorError = "EVALUATOR_ERROR"
+  SpansMissing = "SPANS_MISSING"
+  Unknown(value: Str)
+}
+
+/// One turn of a case: an input sent to the target and the target's
+/// response. Turns are ordered by their position in the list.
+pub struct CaseTurn {
+  /// The trace ID of the turn. Required on every turn of a COMPLETED case. A
+  /// case that didn't complete may end in turns without a trace ID, such as
+  /// turns that weren't run; every turn before them must have one.
+  pub trace_id: Str? = None
+  /// The input sent to the target for the turn. Truncated above 16 KB (UTF-8)
+  /// in the case record, and then listed in truncated.
+  pub input: Str? = None
+  /// The target's response to the turn. Truncated above 16 KB (UTF-8) in the
+  /// case record.
+  pub output: Str? = None
+  /// The fields that were truncated. List the fields shortened before
+  /// sending; the service adds the fields it truncates.
+  pub truncated: List[TruncatedField]? = None
+}
+
+/// The result of writing one case with PutExperimentRunResults.
+pub struct CaseWriteResult {
+  /// The ID of the case that was written.
+  pub case_id: Str? = None
+  /// The status of the case, derived from its scores and the run's rule, if
+  /// the run has one.
+  pub status: CaseStatus? = None
+  /// The reason for the status. Present only for statuses that have a reason.
+  pub status_reason: CaseStatusReason? = None
+}
+
 /// Comparison operator for a threshold.
 pub enum Comparator: Str {
   Gt = "GT"
@@ -379,6 +630,19 @@ pub enum Comparator: Str {
   Gte = "GTE"
   Lte = "LTE"
   Unknown(value: Str)
+}
+
+pub struct CompleteExperimentRunInput {
+  /// The ID of the experiment the run belongs to.
+  pub experiment_id: Str? = None
+  /// The ID of the run to complete.
+  pub run_id: Str? = None
+}
+
+pub struct CompleteExperimentRunOutput {
+  /// The details of the completed run, with its summary, evaluator metrics,
+  /// and its verdict when it has a rule.
+  pub run: ExperimentRunDetails? = None
 }
 
 /// The operation could not be completed because of a conflict with the
@@ -403,6 +667,27 @@ pub struct ContributorSummary {
   pub warning_count: Int? = None
   /// Number of contributors currently breaching the critical threshold.
   pub critical_count: Int? = None
+}
+
+/// How much worse than the control a metric may be, or how much better it
+/// must be.
+pub struct ControlBound {
+  /// The least acceptable change, where positive is always better. For
+  /// example, -0.02 allows at most 0.02 worse, 0 requires no worse, and 0.01
+  /// requires at least 0.01 better.
+  pub min_delta: Float? = None
+  /// Whether minDelta is an absolute change or a change relative to the
+  /// control's value.
+  pub mode: DeltaMode? = None
+}
+
+/// What a run is compared against. Specify exactly one.
+pub enum ControlSource {
+  Target(value: TargetConfig)
+  RunId(value: Str)
+  LatestPassed(value: LatestPassedFilter)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
 }
 
 pub struct CreateAccessGrantInput {
@@ -559,6 +844,39 @@ pub struct CreateDomainOutput {
   pub domain: Domain? = None
 }
 
+pub struct CreateExperimentInput {
+  /// Idempotency token for safe retries. Repeated requests with the same
+  /// token return the original result instead of creating a second
+  /// experiment.
+  pub client_token: Str? = None
+  /// The name of the experiment.
+  pub name: Str? = None
+  /// An optional description of the experiment. Up to 1,024 characters, with
+  /// no control characters.
+  pub description: Str? = None
+  /// The target that the experiment tests, including its service name,
+  /// environment, and definition. Cannot be changed after the experiment is
+  /// created.
+  pub target_value: ExperimentTarget? = None
+  /// The type of the experiment. Cannot be changed after the experiment is
+  /// created.
+  pub experiment_type: ExperimentType? = None
+  /// The configuration for the experiment's type. Its member must match
+  /// experimentType: a DATASET experiment takes experimentConfig.dataset. The
+  /// caller must have iam:PassRole on the execution role, the role must be
+  /// assumable, and the results log group must exist and use the Standard log
+  /// class.
+  pub experiment_config: ExperimentConfig? = None
+  /// The tags to associate with the experiment. Tag keys that begin with the
+  /// reserved `aws:` prefix are rejected with a ValidationException.
+  pub tags: Map[Str, Str]? = None
+}
+
+pub struct CreateExperimentOutput {
+  /// The details of the created experiment.
+  pub experiment: ExperimentDetails? = None
+}
+
 /// The request for creating an integration with a third-party provider.
 pub struct CreateIntegrationInput {
   /// The type of third-party provider to integrate with.
@@ -587,6 +905,36 @@ pub struct CreateIntegrationOutput {
   pub integration: Integration? = None
 }
 
+pub struct CreateLookupRequest {
+  /// The name of the lookup table. Lookup table names must be unique within
+  /// the account and Region.
+  pub name: Str? = None
+  /// A description of the lookup table. An empty string is equivalent to
+  /// omitting this field: the table is created with no description.
+  pub description: Str? = None
+  /// The CSV content of the lookup table. Exactly one of body and queryId
+  /// must be specified.
+  pub body: Str? = None
+  /// The identifier of a query whose results become the lookup table's
+  /// content.
+  pub query_id: Str? = None
+  /// The ARN of a customer managed KMS key used to encrypt the lookup table's
+  /// content.
+  pub kms_key_arn: Str? = None
+  /// Resource tags.
+  pub tags: Map[Str, Str]? = None
+  /// Idempotency token for safe retries. Retrying with the same token returns
+  /// the original lookup table instead of creating a duplicate.
+  pub client_token: Str? = None
+}
+
+pub struct CreateLookupResponse {
+  /// The ARN of the lookup table.
+  pub arn: Str? = None
+  /// The timestamp when the lookup table was created.
+  pub created_at: Time? = None
+}
+
 pub struct CreateOmniDashboardInput {
   /// The unique ID of the space to create the dashboard in.
   pub space_id: Str? = None
@@ -606,6 +954,35 @@ pub struct CreateOmniDashboardInput {
 pub struct CreateOmniDashboardOutput {
   /// The dashboard.
   pub omni_dashboard: OmniDashboard? = None
+}
+
+pub struct CreateOmniSloInput {
+  /// The unique ID of the space to create the SLO in.
+  pub space_id: Str? = None
+  /// The display name of the SLO. Not unique within a space; the sloId
+  /// returned in the response identifies the SLO.
+  pub name: Str? = None
+  /// An optional description of the SLO.
+  pub description: Str? = None
+  /// The service the SLO is about. Descriptive only: it is not checked
+  /// against the SLI and never used for authorization.
+  pub service_attributes: SloServiceAttributes? = None
+  /// What the SLO measures.
+  pub sli: Sli? = None
+  /// The reliability target, the warning threshold and the window the target
+  /// is measured over.
+  pub objective: SloObjective? = None
+  /// The tags to associate with the SLO.
+  pub tags: Map[Str, Str]? = None
+  /// Idempotency token for safe retries. Retrying with the same token returns
+  /// the original SLO instead of creating a duplicate.
+  pub client_token: Str? = None
+}
+
+pub struct CreateOmniSloOutput {
+  /// The SLO that was created, in the same shape GetOmniSlo returns. The
+  /// state is absent, because a new SLO has not been evaluated yet.
+  pub slo: OmniSlo? = None
 }
 
 pub struct CreateOneTimeDeepLinkCodeInput {
@@ -628,6 +1005,34 @@ pub struct CreateOneTimeDeepLinkCodeOutput {
   pub expires_at: Time? = None
 }
 
+pub struct CreateProvisioningRolesForOrganizationInput {
+  /// The ID of the organization domain.
+  pub domain_id: Str? = None
+  /// The ID of the member account to create the roles in.
+  pub target_account_id: Str? = None
+  /// Settings for the space data access role, which is always created. Omit
+  /// for the default: only CloudWatchOmniSpaceAccessPolicy is attached.
+  pub space_data_access_role_configuration: SpaceDataAccessRoleConfiguration? = None
+  /// Settings for the AgentCore evaluation role. Omit this to create none.
+  pub agent_core_evaluation_role_configuration: AgentCoreEvaluationRoleConfiguration? = None
+  /// A unique token that makes retries create a single set of roles. Reusing
+  /// a token with different input is an error. A concurrent request with the
+  /// same token returns a ConflictException and can be retried.
+  pub client_token: Str? = None
+}
+
+pub struct CreateProvisioningRolesForOrganizationOutput {
+  /// The provisioning role in the target account.
+  pub provisioning_role: ProvisioningRole? = None
+  /// The space data access role in the target account.
+  pub space_data_access_role: SpaceDataAccessRole? = None
+  /// The dataset integration role in the target account.
+  pub dataset_integration_role: DatasetIntegrationRole? = None
+  /// The AgentCore evaluation role in the target account, for the service's
+  /// Region. Present only when `agentCoreEvaluationRoleConfiguration` is set.
+  pub agent_core_evaluation_role: AgentCoreEvaluationRole? = None
+}
+
 pub struct CreateSpaceInput {
   /// A name that identifies the space. Must be 3-64 characters: lowercase
   /// letters, numbers, and hyphens. It must begin and end with a letter or
@@ -635,6 +1040,8 @@ pub struct CreateSpaceInput {
   pub name: Str? = None
   /// The ID of the domain to create the space in.
   pub domain_id: Str? = None
+  /// Identity Center settings for this space. Omit to use the space's Region.
+  pub identity_center_configuration: SpaceIdentityCenterConfiguration? = None
   /// The ARN of the IAM role used for data access. The role must be in the
   /// caller's account.
   pub data_access_role_arn: Str? = None
@@ -690,6 +1097,16 @@ pub struct CreateViewResponse {
   pub arn: Str? = None
 }
 
+/// A label for what was tried, for a custom target.
+pub struct CustomTarget {
+  /// A label for the version that was tried, for example "sonnet-5.5 +
+  /// prompt-v3".
+  pub version: Str? = None
+  /// A free-form description of where or how the custom target was invoked,
+  /// for example a URL or a prompt name.
+  pub endpoint: Str? = None
+}
+
 /// One requested scope: an explicit list of actions for one service. All
 /// actions in an entry share one service prefix. The same service may
 /// appear in more than one entry.
@@ -697,6 +1114,45 @@ pub struct DataAccessTarget {
   /// The actions of one service, each with its service prefix, for example
   /// "logs:StartQuery".
   pub actions: List[Str]? = None
+}
+
+/// Configuration for a DATASET experiment, whose runs test the target
+/// against a dataset's cases. Each run specifies the dataset it tests.
+pub struct DatasetExperimentConfig {
+  /// The ARN of the IAM role that the service assumes to perform hosted runs
+  /// and write run records.
+  pub execution_role_arn: Str? = None
+  /// The name of a Standard-class log group in the caller's account for run
+  /// results. Each run writes to its own log stream in it.
+  pub results_log_group: Str? = None
+  /// The log groups that contain the target's spans, if they are not in
+  /// aws/spans. 1 to 10 log groups.
+  pub trace_log_groups: List[Str]? = None
+  /// Whether to collect statistics from the agent's spans after each run
+  /// ends. When true, the service collects them for the run's cases (models,
+  /// tools, calls, tokens, latency, and failures) and includes them on the
+  /// run as traceStats. When absent or false, runs have no trace stats. When
+  /// true, the execution role needs telemetry query permissions, and the
+  /// queries are billed to the caller's account. The service verifies the
+  /// role's access when this is set: the call fails with
+  /// TRACE_STATS_ACCESS_DENIED if access is denied, with
+  /// TRACE_STATS_CHECK_FAILED if the check fails for another reason, and with
+  /// TRACE_STATS_UNAVAILABLE where trace stats are not yet available.
+  pub collect_trace_stats: Bool? = None
+}
+
+/// The dataset integration role in an organization member account.
+pub struct DatasetIntegrationRole {
+  /// The ARN of the dataset integration role in the target account.
+  pub arn: Str? = None
+}
+
+/// Where a run's dataset comes from.
+pub enum DatasetSourceType: Str {
+  Agentcore = "AGENTCORE"
+  File = "FILE"
+  Other = "OTHER"
+  Unknown(value: Str)
 }
 
 pub struct DeleteAccessGrantInput {
@@ -751,6 +1207,24 @@ pub struct DeleteDomainInput {
 pub struct DeleteDomainOutput {
 }
 
+pub struct DeleteExperimentInput {
+  /// The ID of the experiment to delete.
+  pub experiment_id: Str? = None
+}
+
+pub struct DeleteExperimentOutput {
+}
+
+pub struct DeleteExperimentRunInput {
+  /// The ID of the experiment the run belongs to. The experiment must exist.
+  pub experiment_id: Str? = None
+  /// The ID of the run to delete.
+  pub run_id: Str? = None
+}
+
+pub struct DeleteExperimentRunOutput {
+}
+
 /// The request for deleting an integration.
 pub struct DeleteIntegrationInput {
   /// Identifies the integration to delete — exactly one of integrationId,
@@ -764,6 +1238,14 @@ pub struct DeleteIntegrationInput {
 pub struct DeleteIntegrationOutput {
 }
 
+pub struct DeleteLookupRequest {
+  /// The id of the lookup table to delete.
+  pub identifier: Str? = None
+}
+
+pub struct DeleteLookupResponse {
+}
+
 pub struct DeleteOmniDashboardInput {
   /// The unique ID of the space.
   pub space_id: Str? = None
@@ -772,6 +1254,19 @@ pub struct DeleteOmniDashboardInput {
 }
 
 pub struct DeleteOmniDashboardOutput {
+}
+
+pub struct DeleteOmniSloInput {
+  /// The unique ID of the space that owns the SLO.
+  pub space_id: Str? = None
+  /// The SLO to delete.
+  pub slo_id: Str? = None
+  /// Delete the SLO even when alerts reference it. Those alerts go to their
+  /// noData state. Defaults to false.
+  pub force: Bool? = None
+}
+
+pub struct DeleteOmniSloOutput {
 }
 
 pub struct DeleteSpaceInput {
@@ -788,6 +1283,13 @@ pub struct DeleteViewRequest {
 }
 
 pub struct DeleteViewResponse {
+}
+
+/// How the change in a ControlBound is measured.
+pub enum DeltaMode: Str {
+  Absolute = "ABSOLUTE"
+  Ratio = "RATIO"
+  Unknown(value: Str)
 }
 
 /// Detailed information about a domain.
@@ -975,6 +1477,553 @@ pub enum EncryptionStrategy: Str {
   Unknown(value: Str)
 }
 
+/// A check's count for one evaluator.
+pub struct EvaluatorCount {
+  /// The ID of the evaluator.
+  pub evaluator_id: Str? = None
+  /// For regressedScores, the number of cases the target scored worse than
+  /// the control on this evaluator.
+  pub count: Int? = None
+}
+
+/// A condition that a case meets when its score for the evaluator is at
+/// least minScore, at most maxScore, or its label is one of passLabels.
+pub struct EvaluatorCriterion {
+  /// The ID of the evaluator to check. Must be one of the run's evaluators.
+  pub evaluator_id: Str? = None
+  /// The minimum score, the maximum score or the passing labels for the
+  /// evaluator.
+  pub threshold: RuleThreshold? = None
+}
+
+/// Statistics for one of the run's evaluators across the run's cases.
+pub struct EvaluatorMetric {
+  /// The ID of the evaluator.
+  pub evaluator_id: Str? = None
+  /// The average score across the scored cases, for a numeric evaluator.
+  pub average: Float? = None
+  /// The lowest score across the scored cases, for a numeric evaluator.
+  pub min: Float? = None
+  /// The highest score across the scored cases, for a numeric evaluator.
+  pub max: Float? = None
+  /// The number of cases with each label, for a categorical evaluator.
+  pub label_counts: Map[Str, Int]? = None
+  /// The number of cases the evaluator scored.
+  pub scored_count: Int? = None
+  /// The number of cases that met the rule's criterion for this evaluator.
+  /// Runs with a rule only.
+  pub passed_count: Int? = None
+}
+
+/// A reference to one of the run's evaluators.
+pub struct EvaluatorRef {
+  /// The ID of the evaluator. Must be one of the run's evaluators.
+  pub evaluator_id: Str? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. A single per-occurrence
+/// evidence sample retained for an anomaly episode. Sensitive customer
+/// content.
+pub struct Evidence {
+  /// Start of the window these figures cover.
+  pub started_at: Time? = None
+  /// End of the window these figures cover.
+  pub ended_at: Time? = None
+  /// What was measured in this window and how it compared to expectation.
+  pub measurement: EvidenceMeasurement? = None
+  /// The rule that raised this occurrence. May differ between occurrences in
+  /// the same episode.
+  pub detector: Str? = None
+  /// What the figures were computed from.
+  pub source: Str? = None
+  /// The trace sampling rate: the share of the service's calls that its raw
+  /// spans kept, measured over the last hour against a view that counts every
+  /// call. When `source` is "raw", this is the lowest share measured against
+  /// any of the service's views. When `source` names a view, it is the share
+  /// measured against that view. Absent when the view it is measured against
+  /// (for raw evidence, every view of the service) counted too few calls in
+  /// the last hour. Present only on trace evidence.
+  pub sampled_fraction: Float? = None
+  /// What accounted for the anomalous excess, by dimension.
+  pub top_contributors: List[TopContributor]? = None
+  /// Contributors with excess beyond those listed in topContributors.
+  pub omitted_contributors: Int? = None
+  /// Telemetry recorded in this window. May be absent on older occurrences
+  /// even when the signal type produces samples, because the total retained
+  /// per anomaly is bounded and the most recent occurrences are kept.
+  pub telemetry_samples: List[TelemetrySample]? = None
+  /// Fields specific to the signal type.
+  pub signal_details: EvidenceDetails? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. Fields specific to the
+/// signal type an evidence window was recorded for.
+pub enum EvidenceDetails {
+  Log(value: LogEvidenceDetails)
+  Metric(value: MetricEvidenceDetails)
+  Trace(value: TraceEvidenceDetails)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. What was measured in an
+/// evidence window, and how it compared to the expectation learned for it.
+pub struct EvidenceMeasurement {
+  /// What was measured. Absent on a metric anomaly, where the anomaly itself
+  /// already names the metric.
+  pub quantity: Str? = None
+  /// How the quantity was aggregated, as a CloudWatch statistic name —
+  /// "Sum", "Average", "Maximum", "Minimum", "SampleCount" or a percentile.
+  /// Absent when nothing aggregated the figure in CloudWatch's sense, as on a
+  /// derived error rate or request rate.
+  pub statistic: Str? = None
+  /// Unit of currentValue, expectedValue, expectedLower and expectedUpper. On
+  /// a metric anomaly this is the unit CloudWatch published the metric as, so
+  /// it is absent when the metric was published without one, and on a counted
+  /// statistic, which has no unit.
+  pub unit: Str? = None
+  /// Transform applied before comparison. Absent when the raw value was
+  /// compared.
+  pub transform: Str? = None
+  /// The value observed in this window.
+  pub current_value: Float? = None
+  /// The point prediction. Absent when the detector produces a band instead.
+  pub expected_value: Float? = None
+  /// Lower bound of the expected range. Absent when the detector produces a
+  /// point prediction instead, or bounds only the other side.
+  pub expected_lower: Float? = None
+  /// Upper bound of the expected range. Absent when the detector produces a
+  /// point prediction instead, or bounds only the other side.
+  pub expected_upper: Float? = None
+  /// The value the comparison had to cross for this detector to fire, in the
+  /// same unit as currentValue. Distinct from expectedLower and
+  /// expectedUpper, which describe the learned normal range: a detector can
+  /// fire on a boundary it chose rather than on the edge of that range.
+  /// Absent whenever the band itself was the boundary, which is every anomaly
+  /// but a trace one today.
+  pub threshold: Float? = None
+  /// How many units the figures were computed over — calls for an error
+  /// rate, turns for a per-turn quantity, events for a log count, buckets for
+  /// a volume drop. A rate alone cannot distinguish 5 failures in 20 calls
+  /// from 5 in 20,000.
+  pub sample_count: Int? = None
+  /// Minutes the figures cover: the aggregation bucket width on most
+  /// detectors, and the elapsed span of the episode so far on detectors that
+  /// report running totals.
+  pub period_minutes: Int? = None
+  /// True when the expectation came from a newly learned, still-thin
+  /// baseline, so the comparison is less reliable than usual.
+  pub baseline_is_new: Bool? = None
+}
+
+/// The result of running and scoring one dataset case in a run, as reported
+/// with PutExperimentRunResults.
+pub struct ExperimentCaseResult {
+  /// The ID of the dataset case. Each case can appear at most once in a
+  /// request.
+  pub case_id: Str? = None
+  /// The ID of the session in which the target ran the case.
+  pub session_id: Str? = None
+  /// The outcome of running the case against the target, before scoring.
+  pub execution_status: CaseExecutionStatus? = None
+  /// The reason for the execution status. Required when executionStatus is
+  /// TARGET_ERROR or TIMED_OUT, optional for NOT_RUN, and absent for
+  /// COMPLETED.
+  pub status_reason: CaseStatusReason? = None
+  /// The turns of the case, up to 50, in the order they ran.
+  pub turns: List[CaseTurn]? = None
+  /// The evaluator results for the case, up to 20. Each entry refers to one
+  /// of the run's evaluators.
+  pub evaluators: List[CaseEvaluatorResult]? = None
+}
+
+/// Case counts and rates for a run. Rates use casesTotal as the denominator
+/// once the run is COMPLETED, and casesDone while it is RUNNING or STOPPING
+/// or when it is DID_NOT_FINISH. A rate is absent when its denominator is
+/// 0.
+pub struct ExperimentCaseSummary {
+  /// The total number of cases in the run.
+  pub cases_total: Int? = None
+  /// The number of cases reported so far.
+  pub cases_reported: Int? = None
+  /// The number of cases that have reached a final status.
+  pub cases_done: Int? = None
+  /// The number of cases with status PASSED.
+  pub passed: Int? = None
+  /// The number of cases with status FAILED.
+  pub failed: Int? = None
+  /// The number of cases with status COMPLETED.
+  pub completed: Int? = None
+  /// The number of cases with status TARGET_ERROR.
+  pub target_error: Int? = None
+  /// The number of cases with status TIMED_OUT.
+  pub timed_out: Int? = None
+  /// The number of cases with status NOT_SCORED.
+  pub not_scored: Int? = None
+  /// The number of cases with status NOT_RUN, including cases that were never
+  /// reported.
+  pub not_run: Int? = None
+  /// The share of cases that passed, from 0 to 1. Present only for runs with
+  /// a rule.
+  pub pass_rate: Float? = None
+  /// The share of cases with no score, from 0 to 1.
+  pub not_scored_rate: Float? = None
+}
+
+/// The configuration for an experiment's type. Set exactly one member,
+/// matching experimentType.
+pub enum ExperimentConfig {
+  Dataset(value: DatasetExperimentConfig)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// Detailed information about an experiment.
+pub struct ExperimentDetails {
+  /// The ID of the experiment.
+  pub experiment_id: Str? = None
+  /// The ARN of the experiment.
+  pub experiment_arn: Str? = None
+  /// The name of the experiment.
+  pub name: Str? = None
+  /// The description of the experiment.
+  pub description: Str? = None
+  /// What the experiment tests.
+  pub target_value: ExperimentTarget? = None
+  /// The type of the experiment.
+  pub experiment_type: ExperimentType? = None
+  /// The configuration for the experiment's type.
+  pub experiment_config: ExperimentConfig? = None
+  /// The number of runs of the experiment, including live control runs.
+  pub run_count: Int? = None
+  /// The number of runs of the experiment, excluding live control runs, which
+  /// share the number of their target run.
+  pub target_run_count: Int? = None
+  /// The most recently started run, including its verdict when it has a rule.
+  pub latest_run: ExperimentRunSummary? = None
+  /// The ID of the run chosen as the experiment's baseline with
+  /// UpdateExperiment. Always a COMPLETED target run, never a live control
+  /// run. Absent when no baseline is set; deleting that run clears it.
+  pub baseline_run_id: Str? = None
+  /// The time when the experiment was created.
+  pub created_at: Time? = None
+  /// The time when the experiment was last updated.
+  pub updated_at: Time? = None
+}
+
+/// An evaluator that a run is scored with.
+pub struct ExperimentEvaluator {
+  /// The ID of the evaluator, unique among the run's evaluators. The run's
+  /// rule and case results refer to the evaluator by this ID.
+  pub evaluator_id: Str? = None
+  /// The kind of result the evaluator produces. Must be NUMERIC when the
+  /// run's rule has an evaluatorAverage gate on this evaluator. When set, a
+  /// case criterion's threshold must match it: minScore or maxScore for
+  /// NUMERIC, passLabels for CATEGORICAL.
+  pub rating_scale: RatingScale? = None
+  /// Whether a higher or a lower score is better for the evaluator. The
+  /// default is HIGHER_IS_BETTER. A case criterion and an evaluatorAverage
+  /// gate on this evaluator must follow it: minScore and min for
+  /// HIGHER_IS_BETTER, maxScore and max for LOWER_IS_BETTER. When the run is
+  /// compared with a control, a score that moves the other way counts as a
+  /// regression. Not valid when ratingScale is CATEGORICAL.
+  pub score_direction: ScoreDirection? = None
+}
+
+/// The tool or system that runs a reported run's cases and reports their
+/// results.
+pub struct ExperimentProducer {
+  /// The kind of producer.
+  pub kind: ProducerKind? = None
+  /// The name of the producer, from 1 to 128 characters.
+  pub name: Str? = None
+  /// The version of the producer, from 1 to 64 characters.
+  pub version: Str? = None
+  /// The ID of the job in the producing system, such as a CI run ID.
+  pub external_id: Str? = None
+}
+
+/// The pass criteria for a run, set on StartExperimentRun or on the
+/// PutExperimentRunResults call that creates the run. A case passes when
+/// every case criterion holds; the run passes when every gate holds.
+pub struct ExperimentRule {
+  /// The origin of the rule. Informational only; it does not change how the
+  /// rule is applied.
+  pub source: RuleSource? = None
+  /// The name of the rule, from 1 to 256 characters.
+  pub name: Str? = None
+  /// The conditions each case must meet to pass, up to 20. May be empty when
+  /// the rule gates only on run-level metrics.
+  pub case_criteria: List[CaseCriterion]? = None
+  /// The run-level checks the run must meet to pass, from 1 to 20.
+  pub gates: List[RunGate]? = None
+  /// A SHA-256 hash of the rule's caseCriteria and gates, in the form sha256:
+  /// . Output only; ignored on input. Member order and explicit default
+  /// values do not affect the hash; list order does.
+  pub content_hash: Str? = None
+}
+
+/// The dataset a run tested. Runs of one experiment can test different
+/// datasets.
+pub struct ExperimentRunDataset {
+  /// Where the dataset comes from.
+  pub source: DatasetSourceType? = None
+  /// The ID of the dataset, from 1 to 256 characters. Required for AGENTCORE
+  /// datasets. FILE and OTHER datasets require an id or a name
+  /// (DATASET_ID_REQUIRED).
+  pub id: Str? = None
+  /// The name of the dataset, from 1 to 256 characters. FILE and OTHER
+  /// datasets require an id or a name.
+  pub name: Str? = None
+  /// The version of the dataset. For AGENTCORE datasets, a published version
+  /// number. Required for hosted runs (FIELD_REQUIRED without it), and DRAFT
+  /// is rejected. Optional and informational for reported runs.
+  pub version: Str? = None
+  /// The number of cases the run will report. Cases that are never reported
+  /// count as not run. Output only for hosted runs.
+  pub case_count: Int? = None
+  /// A SHA-256 hash of the dataset's content, in the form sha256: . Output
+  /// only for hosted runs.
+  pub content_hash: Str? = None
+}
+
+/// Detailed information about a run of an experiment.
+pub struct ExperimentRunDetails {
+  /// The ID of the experiment the run belongs to.
+  pub experiment_id: Str? = None
+  /// The ID of the run.
+  pub run_id: Str? = None
+  /// Whether the run is reported by the caller's code or hosted by the
+  /// service.
+  pub source: ExperimentRunSource? = None
+  /// The status of the run.
+  pub status: ExperimentRunStatus? = None
+  /// Why the run did not finish. Present when status is DID_NOT_FINISH.
+  pub status_reason: ExperimentRunStatusReason? = None
+  /// Additional detail about the status: the StopExperimentRun detail, or for
+  /// RUNNER_FAILED, the AgentCore error details as one string of up to 1,000
+  /// characters.
+  pub status_detail: Str? = None
+  /// The producer that reports the run. Reported runs only.
+  pub producer: ExperimentProducer? = None
+  /// The IAM principal that started the run, without the session name.
+  pub producer_principal: Str? = None
+  /// The version of the experiment's target that the run tested, as given
+  /// when the run was started or created.
+  pub target_value: TargetConfig? = None
+  /// What the run is compared against, as given.
+  pub control: ControlSource? = None
+  /// The ID of the run this run is compared with, resolved when the run
+  /// starts: either the live control run or the earlier run.
+  pub control_run_id: Str? = None
+  /// The role of the run: TARGET, or CONTROL for a live control run.
+  pub role: RunRole? = None
+  /// For a CONTROL run, the ID of the run it is the control for.
+  pub target_run_id: Str? = None
+  /// The dataset the run tested.
+  pub dataset: ExperimentRunDataset? = None
+  /// The evaluators the run is scored with, as given to StartExperimentRun
+  /// for hosted runs or to the creating PutExperimentRunResults call for
+  /// reported runs.
+  pub evaluators: List[ExperimentEvaluator]? = None
+  /// The rule the run is checked against, as given to StartExperimentRun for
+  /// hosted runs or to the creating PutExperimentRunResults call for reported
+  /// runs. Absent when the run has no rule, in which case the run has no
+  /// verdict.
+  pub rule: ExperimentRule? = None
+  /// Key-value facts about what the run tested, as given when the run was
+  /// created.
+  pub metadata: Map[Str, Str]? = None
+  /// The description of the run, as given to StartExperimentRun for hosted
+  /// runs or to the creating PutExperimentRunResults call for reported runs.
+  /// Absent when none was given.
+  pub description: Str? = None
+  /// Statistics from the agent's spans for the run, read after the run ended.
+  /// Present once collection has started, which happens for a run that ends
+  /// while its experiment has collectTraceStats enabled. Absent otherwise,
+  /// including while the run is open.
+  pub trace_stats: RunTraceStats? = None
+  /// The progress of the hosted run's batch evaluation. Hosted runs only.
+  pub batch_evaluation: BatchEvaluationProgress? = None
+  /// Case counts and rates for the run. Updated live for reported runs; for
+  /// hosted runs, filled in when the AgentCore batch evaluation finishes.
+  pub summary: ExperimentCaseSummary? = None
+  /// Statistics for each of the run's evaluators.
+  pub metrics: List[EvaluatorMetric]? = None
+  /// The number of case records written, across every attempt and revision.
+  pub case_records_written: Int? = None
+  /// The verdict of the run. Present only for runs with a rule, once the run
+  /// has ended.
+  pub verdict: Verdict? = None
+  /// The reason for the run's verdict.
+  pub verdict_reason_code: VerdictReasonCode? = None
+  /// A readable explanation of verdictReasonCode, such as "pass rate 82%
+  /// (required 90%)".
+  pub verdict_reason: Str? = None
+  /// The result of checking each of the rule's gates.
+  pub checks: List[VerdictCheck]? = None
+  /// The time when the run was created.
+  pub created_at: Time? = None
+  /// The time when the run started. For reported runs, the declared
+  /// run.startedAt, or createdAt if none was declared. For hosted runs, the
+  /// time when the batch evaluation was created.
+  pub started_at: Time? = None
+  /// The time when the run ended.
+  pub completed_at: Time? = None
+  /// The time when the run was last updated.
+  pub updated_at: Time? = None
+}
+
+/// How a run's cases are executed.
+pub enum ExperimentRunSource: Str {
+  Reported = "REPORTED"
+  Hosted = "HOSTED"
+  Unknown(value: Str)
+}
+
+/// The status of a run. COMPLETED and DID_NOT_FINISH are terminal; STOPPING
+/// occurs only for hosted runs.
+pub enum ExperimentRunStatus: Str {
+  Running = "RUNNING"
+  Stopping = "STOPPING"
+  Completed = "COMPLETED"
+  DidNotFinish = "DID_NOT_FINISH"
+  Unknown(value: Str)
+}
+
+/// The reason a run ended as DID_NOT_FINISH. Present on every such run.
+pub enum ExperimentRunStatusReason: Str {
+  Stopped = "STOPPED"
+  RunnerFailed = "RUNNER_FAILED"
+  ResultsWriteDenied = "RESULTS_WRITE_DENIED"
+  InternalError = "INTERNAL_ERROR"
+  ResultsWriteFailed = "RESULTS_WRITE_FAILED"
+  Unknown(value: Str)
+}
+
+/// Summary of a run, as returned by ListExperimentRuns. Call
+/// GetExperimentRun for the full run.
+pub struct ExperimentRunSummary {
+  /// The ID of the run.
+  pub run_id: Str? = None
+  /// Whether the run is reported by the caller's code or hosted by the
+  /// service.
+  pub source: ExperimentRunSource? = None
+  /// The status of the run.
+  pub status: ExperimentRunStatus? = None
+  /// Why the run did not finish. Present when status is DID_NOT_FINISH.
+  pub status_reason: ExperimentRunStatusReason? = None
+  /// The kind of producer that reports the run. Reported runs only.
+  pub producer_kind: ProducerKind? = None
+  /// The version of the run's target.
+  pub target_version: Str? = None
+  /// The source of the run's dataset. FILE and OTHER datasets might have only
+  /// a name, without an ID.
+  pub dataset_source: DatasetSourceType? = None
+  /// The ID of the run's dataset.
+  pub dataset_id: Str? = None
+  /// The name of the run's dataset.
+  pub dataset_name: Str? = None
+  /// The version of the run's dataset.
+  pub dataset_version: Str? = None
+  /// The name of the run's rule.
+  pub rule_name: Str? = None
+  /// The contentHash of the run's rule. Runs with equal hashes have the same
+  /// case criteria and gates.
+  pub rule_content_hash: Str? = None
+  /// Key-value facts about what the run tested.
+  pub metadata: Map[Str, Str]? = None
+  /// The description of the run.
+  pub description: Str? = None
+  /// The trace stats of the run. Absent on an experiment's latestRun.
+  pub trace_stats: RunTraceStats? = None
+  /// The verdict of the run. Present only for runs with a rule, once the run
+  /// has ended.
+  pub verdict: Verdict? = None
+  /// The reason for the run's verdict.
+  pub verdict_reason_code: VerdictReasonCode? = None
+  /// A readable explanation of verdictReasonCode, such as "pass rate 82%
+  /// (required 90%)".
+  pub verdict_reason: Str? = None
+  /// The share of the run's cases that passed, from 0 to 1. Runs with a rule
+  /// only.
+  pub pass_rate: Float? = None
+  /// The control's pass rate under this run's caseCriteria, set when the run
+  /// ends.
+  pub control_pass_rate: Float? = None
+  /// The role of the run: TARGET, or CONTROL for a live control run.
+  pub role: RunRole? = None
+  /// The ID of the run this run is compared with.
+  pub control_run_id: Str? = None
+  /// The total number of cases in the run.
+  pub cases_total: Int? = None
+  /// The number of cases that passed.
+  pub passed: Int? = None
+  /// The time when the run was created.
+  pub created_at: Time? = None
+  /// The time when the run ended.
+  pub completed_at: Time? = None
+}
+
+/// Summary of an experiment, as returned by ListExperiments. Call
+/// GetExperiment for the full experiment.
+pub struct ExperimentSummary {
+  /// The ID of the experiment.
+  pub experiment_id: Str? = None
+  /// The ARN of the experiment.
+  pub experiment_arn: Str? = None
+  /// The name of the experiment.
+  pub name: Str? = None
+  /// What the experiment tests.
+  pub target_value: ExperimentTarget? = None
+  /// The type of the experiment.
+  pub experiment_type: ExperimentType? = None
+  /// The configuration for the experiment's type.
+  pub experiment_config: ExperimentConfig? = None
+  /// The number of runs of the experiment, including live control runs.
+  pub run_count: Int? = None
+  /// The number of runs of the experiment, excluding live control runs, which
+  /// share the number of their target run.
+  pub target_run_count: Int? = None
+  /// The most recently started run, including its verdict when it has a rule.
+  pub latest_run: ExperimentRunSummary? = None
+  /// The ID of the run chosen as the experiment's baseline with
+  /// UpdateExperiment. Always a COMPLETED target run, never a live control
+  /// run. Absent when no baseline is set; deleting that run clears it.
+  pub baseline_run_id: Str? = None
+  /// The time when the experiment was created.
+  pub created_at: Time? = None
+}
+
+/// The target that an experiment tests. Each run specifies the version of
+/// the target it tests.
+pub struct ExperimentTarget {
+  /// A display name for the target.
+  pub name: Str? = None
+  /// The service.name of the target's spans. Copied, with environment, into
+  /// every case and run record. Control characters, apostrophes and
+  /// backslashes are not allowed, because this value and environment are
+  /// matched against span attributes and interpolated into telemetry query
+  /// filters.
+  pub service_name: Str? = None
+  /// The environment the target runs in, for example beta or prod. Copied,
+  /// with serviceName, into every case and run record.
+  pub environment: Str? = None
+  /// The kind of target and its identity. Cannot be changed after the
+  /// experiment is created.
+  pub definition: TargetDefinition? = None
+}
+
+/// The type of an experiment, which determines what its runs test the
+/// target against. More types may be added in the future.
+pub enum ExperimentType: Str {
+  Dataset = "DATASET"
+  Unknown(value: Str)
+}
+
 /// A telemetry field available for use in query expressions.
 pub struct Field {
   /// The name of the field. Field names are case-sensitive and must be used
@@ -982,6 +2031,15 @@ pub struct Field {
   pub name: Str? = None
   /// Child fields nested under this field.
   pub children: List[Field]? = None
+}
+
+/// The bound a gate's metric must meet. Specify exactly one.
+pub enum GateBound {
+  Min(value: Float)
+  Max(value: Float)
+  VsControl(value: ControlBound)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
 }
 
 pub struct GetAccessGrantInput {
@@ -1084,6 +2142,28 @@ pub struct GetDomainOutput {
   pub domain: Domain? = None
 }
 
+pub struct GetExperimentInput {
+  /// The ID of the experiment.
+  pub experiment_id: Str? = None
+}
+
+pub struct GetExperimentOutput {
+  /// The details of the experiment, including its run count and latest run.
+  pub experiment: ExperimentDetails? = None
+}
+
+pub struct GetExperimentRunInput {
+  /// The ID of the experiment the run belongs to.
+  pub experiment_id: Str? = None
+  /// The ID of the run to retrieve.
+  pub run_id: Str? = None
+}
+
+pub struct GetExperimentRunOutput {
+  /// The details of the run in its current state.
+  pub run: ExperimentRunDetails? = None
+}
+
 /// The request for retrieving a single integration.
 pub struct GetIntegrationInput {
   /// Identifies the integration to return — exactly one of integrationId,
@@ -1106,6 +2186,11 @@ pub struct GetIntelligenceConfigurationInput {
 pub struct GetIntelligenceConfigurationOutput {
   /// The AWS account ID this configuration applies to.
   pub account_id: Str? = None
+  /// Whether Observations, which detects anomalies and correlates them into
+  /// observations, is enabled for the account. It is false when the account
+  /// has not enabled it. Observations is in preview release and is subject to
+  /// change.
+  pub intelligence_enabled: Bool? = None
   /// The currently active KMS key ARN for customer-managed encryption, if
   /// configured.
   pub kms_key_arn: Str? = None
@@ -1113,6 +2198,52 @@ pub struct GetIntelligenceConfigurationOutput {
   pub updated_at: Time? = None
   /// ISO-8601 timestamp of initial creation.
   pub created_at: Time? = None
+  /// The destinations Intelligence notifications are sent to. Every entry
+  /// carries its service-assigned targetId. Observations is in preview
+  /// release and is subject to change.
+  pub notification_targets: List[IntelligenceNotificationTargetEntry]? = None
+  /// The automatic-investigation entries for the account in this Region.
+  /// Absent or empty means automatic investigations are off. Observations is
+  /// in preview release and is subject to change.
+  pub auto_investigations: List[AutoInvestigationEntry]? = None
+}
+
+pub struct GetLookupDataRequest {
+  /// The id of the lookup table whose content to return.
+  pub identifier: Str? = None
+}
+
+pub struct GetLookupDataResponse {
+  /// The content of the lookup table in CSV: a header record of the column
+  /// names, then one record per row.
+  pub rows: Str? = None
+}
+
+pub struct GetLookupRequest {
+  /// The id of the lookup table to return.
+  pub identifier: Str? = None
+}
+
+pub struct GetLookupResponse {
+  /// The name of the lookup table.
+  pub name: Str? = None
+  /// The ARN of the lookup table.
+  pub arn: Str? = None
+  /// The description of the lookup table.
+  pub description: Str? = None
+  /// The column names, in header order.
+  pub columns: List[Str]? = None
+  /// The number of data rows, excluding the CSV header record.
+  pub row_count: Int? = None
+  /// The size in bytes of the CSV content the table was last written from.
+  pub size_bytes: Int? = None
+  /// The ARN of the customer managed KMS key the lookup table's content is
+  /// encrypted with, if one was supplied when the table was created.
+  pub kms_key_arn: Str? = None
+  /// The timestamp when the lookup table was created.
+  pub created_at: Time? = None
+  /// The timestamp when the lookup table's content was last written.
+  pub updated_at: Time? = None
 }
 
 pub struct GetOmniDashboardInput {
@@ -1127,11 +2258,22 @@ pub struct GetOmniDashboardOutput {
   pub omni_dashboard: OmniDashboard? = None
 }
 
+pub struct GetOmniSloInput {
+  /// The unique ID of the space that owns the SLO.
+  pub space_id: Str? = None
+  /// The identifier of the SLO to retrieve.
+  pub slo_id: Str? = None
+}
+
+pub struct GetOmniSloOutput {
+  /// The full SLO entity, including its current state.
+  pub slo: OmniSlo? = None
+}
+
 pub struct GetSpaceCredentialsForOrganizationInput {
   /// Context for credential resolution.
   pub context: SpaceCredentialRequestContext? = None
-  /// Selects which member-account credential to return. Set this to
-  /// SPACE_OPERATION.
+  /// Selects which member-account credential to return.
   pub credential_type: OrganizationCredentialType? = None
 }
 
@@ -1210,10 +2352,35 @@ pub struct GetViewResponse {
   pub arn: Str? = None
 }
 
+/// A service target reached over HTTPS.
+pub struct HttpsEndpointDefinition {
+  /// The base URL of the service. Must use https:// and cannot include
+  /// userinfo, a query, or a fragment.
+  pub base_url: Str? = None
+}
+
+/// A URL of the experiment's HTTPS service.
+pub struct HttpsEndpointTarget {
+  /// The URL of the service that the run tests. Userinfo and the query string
+  /// are removed when it is stored.
+  pub url: Str? = None
+  /// The build or release deployed at url.
+  pub version: Str? = None
+}
+
 /// Identity Center specific configuration.
 pub struct IdentityCenterConfiguration {
   /// Identity Center instance ARN
   pub identity_center_instance_arn: Str? = None
+  /// Cross-Region Identity Center access for Spaces in this domain.
+  pub cross_region_configuration: IdentityCenterCrossRegionConfiguration? = None
+}
+
+/// Cross-Region Identity Center settings for Spaces in a domain.
+pub struct IdentityCenterCrossRegionConfiguration {
+  /// Whether Spaces in this domain may use Identity Center in a different
+  /// Region.
+  pub enabled: Bool? = None
 }
 
 /// Identity provider type for a domain. Determines which identity
@@ -1307,10 +2474,108 @@ pub enum IntegrationStatus: Str {
 pub enum IntegrationType: Str {
   AwsConfigSlrec = "AWS_CONFIG_SLREC"
   AwsConfigAzureSlrec = "AWS_CONFIG_AZURE_SLREC"
+  Github = "GITHUB"
   Slack = "SLACK"
   ExternalAgent = "EXTERNAL_AGENT"
   AwsIntegration = "AWS_INTEGRATION"
+  Pagerduty = "PAGERDUTY"
+  GithubEnterprise = "GITHUB_ENTERPRISE"
   Unknown(value: Str)
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. The routing filter of a
+/// notification target, a list of services and a minimum severity. An
+/// observation reaches the target only when the service list is empty or
+/// absent or the observation names a listed service, and the minimum is
+/// absent or the observation's severity is at or above it. An absent
+/// filter, or a filter with neither member set, places no restriction on
+/// the target. Any other member is rejected.
+pub struct IntelligenceNotificationFilter {
+  /// The services whose observations reach this target. The observation
+  /// reaches the target when any of its affected service names equals a
+  /// listed name, ignoring case. An observation can name several services,
+  /// and one match is enough. An observation with no affected services
+  /// matches no list. Empty or absent means all services. Each name is 1 to
+  /// 256 characters with no leading or trailing whitespace, and two names
+  /// that differ only in case are rejected as duplicates. Names are stored as
+  /// given and are not checked against the account's services.
+  pub services: List[Str]? = None
+  /// The lowest severity that reaches this target. The observation reaches
+  /// the target when its severity, ranked LOW below MEDIUM below HIGH, is at
+  /// or above this value. Absent means all severities. LOW has the same
+  /// effect as absent.
+  pub minimum_severity: ObservationSeverity? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. A destination for
+/// Intelligence notifications.
+pub struct IntelligenceNotificationTarget {
+  /// The kind of destination.
+  pub type_value: IntelligenceNotificationTargetType? = None
+  /// For slack and pagerduty, the ARN of the connected integration, as
+  /// returned by ListIntegrations, in the account and Region of the
+  /// configuration. This is the integration ARN, not a channel or service
+  /// ARN. For sns, the ARN of a standard SNS topic in the same partition and
+  /// Region, in any account. At most 1011 characters, the AWS-wide ARN limit.
+  pub arn: Str? = None
+  /// Target-specific metadata. The accepted keys depend on type, and any
+  /// other key is rejected with ValidationException. - slack: channel
+  /// (required), the Slack channel name, and channelId (optional), the Slack
+  /// channel identifier. When a target is added, the service resolves the
+  /// channel name to its identifier and stores it as channelId, and
+  /// notifications are posted to that identifier, so renaming the channel
+  /// does not break the target. A channel the integration's app cannot see is
+  /// rejected. A channelId sent with a new target must identify the named
+  /// channel. No other key is accepted. - pagerduty: service_name (required),
+  /// the exact, case-sensitive name of the PagerDuty service or event
+  /// orchestration to page, and the optional keys serviceId (the PagerDuty
+  /// service identifier), class, group, and component. No other key is
+  /// accepted. - sns: absent or empty. No key is accepted.
+  pub metadata: Map[Str, Str]? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. One notification target
+/// stored on the Intelligence configuration, with its service-assigned
+/// identifier.
+pub struct IntelligenceNotificationTargetEntry {
+  /// The identifier the service assigns to the entry when it is first saved.
+  /// Omit it on a new entry. To keep an existing entry, echo its targetId and
+  /// its target unchanged; its filter may change. An entry whose targetId is
+  /// not stored on the configuration, or whose target differs from the stored
+  /// target for that targetId, is rejected.
+  pub target_id: Str? = None
+  /// The destination.
+  pub target_value: IntelligenceNotificationTarget? = None
+  /// The routing filter that selects which notifications reach this target.
+  /// Optional. The filter sent with an entry replaces the stored one, and an
+  /// entry sent without filter has no filter, so to keep an existing entry's
+  /// filter, send it back with the entry. Unlike target, the filter of an
+  /// existing entry may change, and a change to it is a change to
+  /// notificationTargets.
+  pub filter: IntelligenceNotificationFilter? = None
+}
+
+/// The kind of destination an Intelligence notification target sends to.
+pub enum IntelligenceNotificationTargetType: Str {
+  Sns = "sns"
+  Slack = "slack"
+  Pagerduty = "pagerduty"
+  Unknown(value: Str)
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. Time range used to
+/// scope anomaly and observation queries. The server validates that end is
+/// not before start; a ValidationException is returned if both are provided
+/// and end
+pub struct IntelligenceTimeRange {
+  /// The inclusive start of the range.
+  pub start: Time? = None
+  /// The inclusive end of the range.
+  pub end: Time? = None
 }
 
 /// An unexpected error occurred while processing the request.
@@ -1330,6 +2595,14 @@ pub struct KeyFilter {
   /// The values to match for this key, OR'ed together. Each supports exact,
   /// negation (!value), and wildcard (*value*, value*, *value) syntax.
   pub values: List[Str]? = None
+}
+
+/// A filter for the run that latestPassed selects. When empty, selects the
+/// newest PASSED target run of the experiment on any endpoint.
+pub struct LatestPassedFilter {
+  /// The ARN of an endpoint of the experiment's AgentCore runtime. Selects
+  /// only runs whose target is this endpoint (TARGET_MISMATCH otherwise).
+  pub endpoint_arn: Str? = None
 }
 
 pub struct ListAccessGrantsInput {
@@ -1402,6 +2675,45 @@ pub struct ListAlertsOutput {
   pub next_token: Str? = None
 }
 
+/// Input filters for the ListAnomalies operation.
+pub struct ListAnomaliesInput {
+  /// Time window to scope the anomaly search.
+  pub time_range: IntelligenceTimeRange? = None
+  /// Filter by service names.
+  pub services: List[Str]? = None
+  /// Filter by signal types (e.g. logs, metrics, traces).
+  pub signal_types: List[AnomalySignalType]? = None
+  /// Maximum number of anomalies to return per page.
+  pub max_results: Int? = None
+  /// Pagination token from a previous response.
+  pub next_token: Str? = None
+  /// Filter by severity level. Anomaly severities are lowercase, so send
+  /// "high", not "HIGH". One level only; there is no severity list and no
+  /// minimum-severity filter.
+  pub severity: Severity? = None
+  /// Filter by the accounts that produced the signal.
+  pub source_account_id: List[Str]? = None
+  /// Optional batch-get filter. When set, anomalies are fetched by ID under
+  /// the caller's account. Pagination still applies: maxResults bounds the
+  /// returned anomalies per page; nextToken cursors through the input ID
+  /// list. An ID that does not exist, or that the caller is not permitted to
+  /// read, is omitted from items; compare the IDs you requested against the
+  /// IDs returned across all pages to find them. anomalyIds is mutually
+  /// exclusive with the other filters (timeRange, services, signalTypes,
+  /// severity, sourceAccountId) — passing any of them alongside anomalyIds
+  /// returns a ValidationException. Use a follow-up ListAnomalies call
+  /// without anomalyIds for filtered queries.
+  pub anomaly_ids: List[Str]? = None
+}
+
+/// Output of the ListAnomalies operation.
+pub struct ListAnomaliesOutput {
+  /// The anomalies matching the request, up to maxResults.
+  pub items: List[Anomaly]? = None
+  /// Opaque cursor for fetching the next page of results.
+  pub next_token: Str? = None
+}
+
 pub struct ListDomainAccessGrantsForOrganizationInput {
   /// Filter by domain ID.
   pub domain_id: Str? = None
@@ -1444,6 +2756,48 @@ pub struct ListDomainsOutput {
   pub next_token: Str? = None
 }
 
+pub struct ListExperimentRunsInput {
+  /// The ID of the experiment to list runs for.
+  pub experiment_id: Str? = None
+  /// The maximum number of runs to return in one page, from 1 to 100.
+  /// Defaults to 50.
+  pub max_results: Int? = None
+  /// A token to retrieve the next page of results.
+  pub next_token: Str? = None
+}
+
+pub struct ListExperimentRunsOutput {
+  /// The summaries of the experiment's runs on this page, newest first.
+  pub items: List[ExperimentRunSummary]? = None
+  /// A token to retrieve the next page of results, or null if there are no
+  /// more results.
+  pub next_token: Str? = None
+}
+
+pub struct ListExperimentsInput {
+  /// The maximum number of experiments to return in one page, from 1 to 100.
+  /// Defaults to 50.
+  pub max_results: Int? = None
+  /// A token to retrieve the next page of results.
+  pub next_token: Str? = None
+  /// Filter by experiment type.
+  pub experiment_type: ExperimentType? = None
+  /// Filter by target service name.
+  pub target_service_name: Str? = None
+  /// Returns only experiments created after this time.
+  pub created_after: Time? = None
+  /// Returns only experiments created before this time.
+  pub created_before: Time? = None
+}
+
+pub struct ListExperimentsOutput {
+  /// The list of experiment summaries on this page, newest first.
+  pub items: List[ExperimentSummary]? = None
+  /// A token to retrieve the next page of results, or null if there are no
+  /// more results.
+  pub next_token: Str? = None
+}
+
 /// The request for listing the integrations in an account.
 pub struct ListIntegrationsInput {
   /// Returns only integrations of this provider type.
@@ -1467,6 +2821,51 @@ pub struct ListIntegrationsOutput {
   pub next_token: Str? = None
 }
 
+pub struct ListLookupsRequest {
+  /// The maximum number of lookup tables to return per page.
+  pub max_results: Int? = None
+  /// A token to retrieve the next page of results.
+  pub next_token: Str? = None
+}
+
+pub struct ListLookupsResponse {
+  /// The list of lookup table summaries.
+  pub items: List[LookupSummary]? = None
+  /// A token to retrieve the next page of results, or null if there are no
+  /// more results.
+  pub next_token: Str? = None
+}
+
+/// The request for listing observations.
+pub struct ListObservationsInput {
+  /// Criteria restricting which observations are returned.
+  pub filters: ObservationFilters? = None
+  /// The maximum number of observations to return in a single page. Valid
+  /// range is 1 to 100. When omitted, the service defaults to 50.
+  pub max_results: Int? = None
+  /// Pagination token from a previous response, to retrieve the next page.
+  pub next_token: Str? = None
+  /// Optional batch-get filter. When set, observations are fetched by ID
+  /// under the caller's account. Pagination still applies: maxResults bounds
+  /// the returned observations per page; nextToken cursors through the input
+  /// ID list. An ID that does not exist, or that the caller is not permitted
+  /// to read, is omitted from items; compare the IDs you requested against
+  /// the IDs returned across all pages to find them. observationIds is
+  /// mutually exclusive with filters: passing filters alongside
+  /// observationIds returns a ValidationException. Use a follow-up
+  /// ListObservations call without observationIds for filtered queries.
+  pub observation_ids: List[Str]? = None
+}
+
+/// The response containing the matching observations.
+pub struct ListObservationsOutput {
+  /// The observations matching the request, most recently updated first.
+  pub items: List[Observation]? = None
+  /// Pagination token for the next page; absent when there are no more
+  /// results.
+  pub next_token: Str? = None
+}
+
 pub struct ListOmniDashboardsInput {
   /// The unique ID of the space.
   pub space_id: Str? = None
@@ -1484,6 +2883,30 @@ pub struct ListOmniDashboardsOutput {
   /// The list of dashboard summaries.
   pub items: List[OmniDashboardSummary]? = None
   /// A token to retrieve the next page of results, or null if there are no
+  /// more results.
+  pub next_token: Str? = None
+}
+
+pub struct ListOmniSlosInput {
+  /// The unique ID of the space.
+  pub space_id: Str? = None
+  /// Filters that narrow which SLOs are returned. All members are optional;
+  /// the names, namePrefix and ids filters are mutually exclusive.
+  pub filter_criteria: SloFilterCriteria? = None
+  /// The field to sort results by. Defaults to NAME.
+  pub sort_by: SloSortField? = None
+  /// The order in which to sort results.
+  pub sort_order: SloSortOrder? = None
+  /// A token to retrieve the next page of results.
+  pub next_token: Str? = None
+  /// The maximum number of SLOs to return per page. Defaults to 50.
+  pub max_results: Int? = None
+}
+
+pub struct ListOmniSlosOutput {
+  /// The SLO summaries on this page.
+  pub items: List[OmniSloSummary]? = None
+  /// A token to retrieve the next page of results, or absent if there are no
   /// more results.
   pub next_token: Str? = None
 }
@@ -1580,11 +3003,44 @@ pub struct ListViewsResponse {
   pub next_token: Str? = None
 }
 
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. Fields specific to a
+/// log anomaly's evidence window.
+pub struct LogEvidenceDetails {
+  /// The class of HTTP status code a status-code anomaly counted: "1xx"
+  /// through "5xx". Open-ended — treat an unrecognized value as opaque
+  /// rather than failing.
+  pub status_class: Str? = None
+  /// The name of the log field the status codes were read from.
+  pub status_code_field: Str? = None
+}
+
 /// One LOGS query selector block on a node. The `attributes` map's keys are
 /// AND'd; each selects with `col = value`. Deliberately RAW/un-normalized
 /// so the selector matches the store, not the node's merged identity.
 pub struct LogMetadata {
   pub attributes: Map[Str, Str]? = None
+}
+
+/// Summary information about a lookup table. Does not include the table's
+/// content.
+pub struct LookupSummary {
+  /// The name of the lookup table.
+  pub name: Str? = None
+  /// The ARN of the lookup table.
+  pub arn: Str? = None
+  /// The description of the lookup table.
+  pub description: Str? = None
+  /// The column names, in header order.
+  pub columns: List[Str]? = None
+  /// The number of data rows, excluding the CSV header record.
+  pub row_count: Int? = None
+  /// The size in bytes of the CSV content the table was last written from.
+  pub size_bytes: Int? = None
+  /// The timestamp when the lookup table was created.
+  pub created_at: Time? = None
+  /// The timestamp when the lookup table's content was last written.
+  pub updated_at: Time? = None
 }
 
 /// Descriptive information about a context graph node or edge, as opposed
@@ -1605,6 +3061,11 @@ pub struct Metadata {
   /// on both node and edge metadata. Returned when the request sets
   /// includeMetadata.
   pub traces: List[TraceMetadata]? = None
+  /// Profile query selectors. Attributes within one block are ANDed, and
+  /// blocks are ORed. Present on nodes only. Label names and values match the
+  /// Profile query API exactly. Returned when the request sets
+  /// includeMetadata.
+  pub profiles: List[ProfileMetadata]? = None
 }
 
 /// Describes how an aggregating metric reports values over time. A delta
@@ -1615,6 +3076,33 @@ pub enum MetricAggregationTemporality: Str {
   Delta = "delta"
   Cumulative = "cumulative"
   Unknown(value: Str)
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. A metric whose event
+/// volume fell away. The observed and expected volume are in `measurement`;
+/// these are the fields specific to how the drop was judged.
+pub struct MetricCountDrop {
+  /// Buckets in the examined window that reported exactly zero, out of
+  /// `measurement.sampleCount`.
+  pub zero_count: Int? = None
+  /// Probability of seeing this many zero buckets under the learned zero
+  /// rate.
+  pub tail_probability: Float? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. Fields specific to a
+/// metric anomaly's evidence window. At most one member is present,
+/// matching the family of detector that raised the occurrence; a plain
+/// deviation carries none of them and relies on `measurement` alone.
+pub struct MetricEvidenceDetails {
+  /// Present when the metric stopped reporting.
+  pub signal_loss: MetricSignalLoss? = None
+  /// Present when the metric resumed reporting after an absence.
+  pub signal_onset: MetricSignalOnset? = None
+  /// Present when the metric's event volume fell away.
+  pub count_drop: MetricCountDrop? = None
 }
 
 /// A single metric observed on a context graph node or edge.
@@ -1651,6 +3139,11 @@ pub struct MetricMetadata {
   /// entry is a non-negative accumulation. Absent for metrics other than Sum
   /// or when the information is unavailable.
   pub monotonicity: MetricMonotonicity? = None
+  /// Names of the operations this metric measures. Each is a key in the
+  /// node's `operationDetails`, whose identifier sets select that operation
+  /// on this metric. Absent when the metric measures no operation or when the
+  /// association is unknown.
+  pub operations: List[Str]? = None
 }
 
 /// Describes whether a Sum is a non-negative accumulation. For a monotonic
@@ -1669,6 +3162,28 @@ pub struct MetricSemantics {
   pub description: Str? = None
   /// The unit the metric is reported in.
   pub unit: Str? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. A metric that stopped
+/// reporting.
+pub struct MetricSignalLoss {
+  /// When the metric last reported a value.
+  pub last_reported_at: Time? = None
+  /// Minutes with no data as of this occurrence.
+  pub missing_minutes: Int? = None
+  /// The last value reported before the gap.
+  pub last_value: Float? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. A metric that started
+/// reporting after a period of absence.
+pub struct MetricSignalOnset {
+  /// The first value reported after the gap.
+  pub first_value: Float? = None
+  /// Minutes the metric was absent before it returned.
+  pub absent_minutes: Int? = None
 }
 
 /// Configures how the alert reacts when an evaluation produces no data.
@@ -1845,6 +3360,7 @@ pub enum NotificationTargetType: Str {
   Sns = "sns"
   Slack = "slack"
   Pagerduty = "pagerduty"
+  Investigation = "investigation"
   Unknown(value: Str)
 }
 
@@ -1872,6 +3388,100 @@ pub struct OAuthCodeCredential {
   /// The OAuth 2.0 authorization code returned by the external system's
   /// authorization endpoint.
   pub auth_code: Str? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. An issue that
+/// Observations raises from correlated anomalies.
+pub struct Observation {
+  /// The unique identifier of the observation.
+  pub observation_id: Str? = None
+  /// The account the observation belongs to.
+  pub account_id: Str? = None
+  /// A short human-readable headline for the observation.
+  pub title: Str? = None
+  /// A human-readable summary of what was found.
+  pub summary: Str? = None
+  /// The severity assigned to the observation.
+  pub severity: ObservationSeverity? = None
+  /// The current status of the observation.
+  pub status: ObservationStatus? = None
+  /// The explanation of how the correlated anomalies led to this observation.
+  /// It is either plain text, or a JSON array written as a string, where each
+  /// element is an object with a statement and the anomalyIds that statement
+  /// is based on, in the order of the explanation. It is the array form only
+  /// if it parses as a JSON array of objects, each with a statement; any
+  /// other value is plain text. The value can be empty.
+  pub reasoning: Str? = None
+  /// The identifiers of the anomalies this observation correlates. At most
+  /// 100 are listed: when it correlates more, the 100 most recent.
+  pub anomalies: List[Str]? = None
+  /// The nodes this observation affects.
+  pub affected_nodes: List[ObservationNode]? = None
+  /// The changes that the observation cites as related, oldest first. A
+  /// change tied to more than one node appears once for each node, with the
+  /// same changeId. At most 50 are listed: when the observation cites more,
+  /// the 50 oldest. Absent when it cites none.
+  pub related_changes: List[RelatedChange]? = None
+  /// When the observation was created.
+  pub created_at: Time? = None
+  /// When the observation was last modified.
+  pub updated_at: Time? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. Filters for listing
+/// observations.
+pub struct ObservationFilters {
+  /// Match observations in any of these statuses.
+  pub status: List[ObservationStatus]? = None
+  /// Match observations at any of these severities.
+  pub severity: List[ObservationSeverity]? = None
+  /// Match observations affecting any of these services.
+  pub services: List[Str]? = None
+  /// Match observations whose lifetime overlaps this range — those created
+  /// at or before end and last updated at or after start.
+  pub time_range: IntelligenceTimeRange? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. A node affected by an
+/// observation.
+pub struct ObservationNode {
+  /// The display name of the affected node.
+  pub name: Str? = None
+  /// Whether the affected node is a service, a resource, or a remote service.
+  pub node_type: NodeType? = None
+  /// The account that owns the affected node.
+  pub account_id: Str? = None
+  /// Account where the signal was detected (may differ for centralized
+  /// monitoring).
+  pub source_account_id: Str? = None
+  /// The region the affected node is in.
+  pub region: Str? = None
+  /// The cloud provider hosting the affected node.
+  pub cloud_provider: Str? = None
+  /// The context graph identifier of the affected node, when the observation
+  /// resolved to a node already in the graph.
+  pub node_id: Str? = None
+}
+
+/// The severity level assigned to an observation. These values are
+/// uppercase, and anomaly severities (Severity) are lowercase.
+pub enum ObservationSeverity: Str {
+  Low = "LOW"
+  Medium = "MEDIUM"
+  High = "HIGH"
+  Unknown(value: Str)
+}
+
+/// The lifecycle status of an observation. ACTIVE and INACTIVE are
+/// reversible — an observation transitions between the two states in both
+/// directions.
+pub enum ObservationStatus: Str {
+  Active = "ACTIVE"
+  Inactive = "INACTIVE"
+  Unknown(value: Str)
 }
 
 /// A dashboard within a space, including its body.
@@ -1914,6 +3524,63 @@ pub struct OmniDashboardSummary {
   pub created_at: Time? = None
   /// The timestamp when the dashboard was last updated.
   pub updated_at: Time? = None
+}
+
+/// A service level objective: a reliability target for a service, measured
+/// over a time window, for example 99.9 percent of checkout requests
+/// succeed over a rolling 30 days.
+pub struct OmniSlo {
+  /// The display name of the SLO.
+  pub name: Str? = None
+  /// The stable identifier of the SLO, used to address it in every operation.
+  pub slo_id: Str? = None
+  /// An optional description of the SLO.
+  pub description: Str? = None
+  /// The AWS account ID that owns the SLO.
+  pub account_id: Str? = None
+  /// The ID of the space that owns the SLO.
+  pub space_id: Str? = None
+  /// The service the SLO is about. Absent when the SLO has none. Descriptive
+  /// only: never used for authorization.
+  pub service_attributes: SloServiceAttributes? = None
+  /// What the SLO measures.
+  pub sli: Sli? = None
+  /// The reliability target, the warning threshold and the window the target
+  /// is measured over.
+  pub objective: SloObjective? = None
+  /// Increments when the SLI changes, including its period length. Marks the
+  /// point at which the window totals restarted.
+  pub revision: Int? = None
+  /// The current state of the SLO. Read-only and system-managed. Absent when
+  /// the SLO has not been evaluated yet.
+  pub state: SloStateInfo? = None
+  /// The timestamp when the SLO was last updated.
+  pub updated_at: Time? = None
+  /// The Amazon Resource Name (ARN) of the SLO.
+  pub slo_arn: Str? = None
+}
+
+/// A summary of an SLO, returned by ListOmniSlos. It omits the definition;
+/// use GetOmniSlo for it.
+pub struct OmniSloSummary {
+  /// The display name of the SLO.
+  pub name: Str? = None
+  /// The stable identifier of the SLO.
+  pub slo_id: Str? = None
+  /// The ID of the space that owns the SLO.
+  pub space_id: Str? = None
+  /// The service the SLO is about. Absent when the SLO has none.
+  pub service_attributes: SloServiceAttributes? = None
+  /// The target, warning ratio and time window of the SLO, so a list page can
+  /// show them without a GetOmniSlo per item.
+  pub objective: SloObjective? = None
+  /// The current state of the SLO. Absent when the SLO has not been evaluated
+  /// yet.
+  pub state: SloStateInfo? = None
+  /// The timestamp when the SLO was last updated.
+  pub updated_at: Time? = None
+  /// The Amazon Resource Name (ARN) of the SLO.
+  pub slo_arn: Str? = None
 }
 
 /// An organization-scoped access grant.
@@ -1980,6 +3647,7 @@ pub struct OrganizationAccessGrantSummary {
 /// GetSpaceCredentialsForOrganization returns.
 pub enum OrganizationCredentialType: Str {
   SpaceOperation = "SPACE_OPERATION"
+  Provisioning = "PROVISIONING"
   Unknown(value: Str)
 }
 
@@ -2069,25 +3737,140 @@ pub enum PrincipalType: Str {
   Unknown(value: Str)
 }
 
+/// The kind of producer that reported a run. Reported runs only.
+pub enum ProducerKind: Str {
+  Sdk = "SDK"
+  Custom = "CUSTOM"
+  Unknown(value: Str)
+}
+
+/// One exact Profile query selector on a context graph node.
+pub struct ProfileMetadata {
+  pub attributes: Map[Str, Str]? = None
+}
+
+/// The provisioning role in an organization member account.
+pub struct ProvisioningRole {
+  /// The ARN of the provisioning role in the target account.
+  pub arn: Str? = None
+}
+
+pub struct PutExperimentRunResultsInput {
+  /// The ID of the experiment the run belongs to.
+  pub experiment_id: Str? = None
+  /// The ID of the run, chosen by the caller. A runId that is new to the
+  /// experiment creates a run. A call that fails validation does not create
+  /// the run.
+  pub run_id: Str? = None
+  /// Idempotency token for safe retries. Repeated requests with the same
+  /// token and identical input return the recorded response. A call that
+  /// fails validation frees the token, so the corrected batch can be resent
+  /// with the same token.
+  pub client_token: Str? = None
+  /// The details of the run. Required on the call that creates the run;
+  /// optional afterwards, and must match the run when present.
+  pub run: ReportedRunInfo? = None
+  /// The cases to report: up to 25 distinct cases, written atomically so that
+  /// all are accepted or none are. Each item is at most 256 KB as canonical
+  /// JSON.
+  pub results: List[ExperimentCaseResult]? = None
+}
+
+pub struct PutExperimentRunResultsOutput {
+  /// The ID of the experiment the run belongs to.
+  pub experiment_id: Str? = None
+  /// The ID of the run the cases were reported for.
+  pub run_id: Str? = None
+  /// One entry for each reported case, with the status the service derived
+  /// from its scores and the run's rule.
+  pub case_writes: List[CaseWriteResult]? = None
+  /// Whether this call created the run.
+  pub run_created: Bool? = None
+}
+
 /// The request for updating the intelligence configuration of the calling
 /// account.
 pub struct PutIntelligenceConfigurationInput {
+  /// Whether to enable Observations, which detects anomalies and correlates
+  /// them into observations, for the calling account. Set it to true to
+  /// enable and to false to disable. Observations is in preview release and
+  /// is subject to change.
+  pub intelligence_enabled: Bool? = None
   /// Optional KMS key ARN to configure customer-managed encryption for
-  /// anomaly data.
+  /// anomaly data. The key must be in the calling account and in the current
+  /// Region. A key in another account or another Region fails with
+  /// ValidationException and nothing is saved.
   pub kms_key_arn: Str? = None
   /// Set to true to disassociate the configured KMS key. Mutually exclusive
   /// with kmsKeyArn; the service returns ValidationException if both are
   /// provided.
   pub remove_kms_key: Bool? = None
-  /// Idempotency token for safe retries. Repeating a request with the same
-  /// token applies the update at most once instead of reprocessing it.
+  /// A token that identifies the request: 1 to 64 printable ASCII characters,
+  /// with no spaces. For this operation, the token does not make a retry
+  /// safe: the service checks only its format, and does not store the token
+  /// or compare it with earlier requests, so a request sent again with the
+  /// same token is processed again as a new request, not answered with the
+  /// first result. Sending the same settings again saves them again, and a
+  /// notification target sent without a targetId is added again with a new
+  /// targetId. A retry fails with ConflictException only if another update of
+  /// the configuration is saved while the retry is being processed. To find
+  /// out whether an earlier attempt was saved, call
+  /// GetIntelligenceConfiguration.
   pub client_token: Str? = None
+  /// The destinations Intelligence notifications are sent to. Omit it to
+  /// leave the stored targets unchanged, send an empty list to remove all
+  /// targets, and send any other list to replace the stored list in full.
+  /// Send a new entry without a targetId; the service assigns one. For an
+  /// existing entry, echo its targetId and its target, including metadata,
+  /// unchanged; its filter may change. Every write that changes the list
+  /// re-validates all of its targets, and if any target fails, the request
+  /// fails with ValidationException and nothing is stored. A save that adds a
+  /// target, or changes the filter of a stored target, needs Intelligence
+  /// already enabled on the account and not turned off by the same request,
+  /// permission to view observations (cloudwatch:ListObservations), and
+  /// kms:Decrypt on the configuration's customer managed key when one is set.
+  /// A save that adds a slack or pagerduty target, or changes its filter,
+  /// also needs cloudwatch:InvokeIntegration on its integration. A save that
+  /// adds an sns target also needs sns:GetTopicAttributes on its topic.
+  /// Removing targets and sending an empty list need none of these. The list
+  /// replaces the targets stored when the service reads the configuration for
+  /// this request, so of two requests that change the targets one after the
+  /// other, the later one replaces the list the earlier one saved. If the
+  /// stored targets change while the request is being saved, the request
+  /// fails with ConflictException and nothing is stored, so the caller reads
+  /// the configuration again and retries. There is no version member to send
+  /// for the targets: the service compares against the targets it read for
+  /// this request. Observations is in preview release and is subject to
+  /// change.
+  pub notification_targets: List[IntelligenceNotificationTargetEntry]? = None
+  /// The automatic-investigation entries for the account in this Region. Omit
+  /// it to leave the stored entries unchanged, send an empty list to turn
+  /// automatic investigations off, and send any other list to replace the
+  /// stored entries in full. An entry for the stored integration sent without
+  /// minimumSeverity keeps the stored minimumSeverity. Each entry names the
+  /// ARN of an active AWS DevOps Agent integration in the account and Region.
+  /// For each entry that the request adds, or whose integration or effective
+  /// minimumSeverity it changes, the caller needs permission to view and to
+  /// invoke that integration. At most one entry is accepted, and it covers
+  /// the entire account. If any check fails, the request fails and nothing is
+  /// stored. If the stored entries change while the request is being saved,
+  /// the request fails with ConflictException and nothing is stored, so the
+  /// caller reads the configuration again and retries. There is no version
+  /// member to send for these entries: the service compares against the
+  /// entries it read for this request. Observations is in preview release and
+  /// is subject to change.
+  pub auto_investigations: List[AutoInvestigationEntry]? = None
 }
 
 /// The intelligence configuration for the calling account after the update.
 pub struct PutIntelligenceConfigurationOutput {
   /// The AWS account ID this configuration applies to.
   pub account_id: Str? = None
+  /// Whether Observations, which detects anomalies and correlates them into
+  /// observations, is enabled for the account. It is false when the account
+  /// has not enabled it. Observations is in preview release and is subject to
+  /// change.
+  pub intelligence_enabled: Bool? = None
   /// The currently active KMS key ARN for customer-managed encryption, if
   /// configured.
   pub kms_key_arn: Str? = None
@@ -2095,6 +3878,14 @@ pub struct PutIntelligenceConfigurationOutput {
   pub updated_at: Time? = None
   /// ISO-8601 timestamp of initial creation.
   pub created_at: Time? = None
+  /// The destinations Intelligence notifications are sent to. Every entry
+  /// carries its service-assigned targetId. Observations is in preview
+  /// release and is subject to change.
+  pub notification_targets: List[IntelligenceNotificationTargetEntry]? = None
+  /// The automatic-investigation entries for the account in this Region.
+  /// Absent or empty means automatic investigations are off. Observations is
+  /// in preview release and is subject to change.
+  pub auto_investigations: List[AutoInvestigationEntry]? = None
 }
 
 /// Query language for an alert rule expression.
@@ -2125,6 +3916,76 @@ pub enum QueryStatus: Str {
   Complete = "Complete"
   Cancelled = "Cancelled"
   Unknown(value: Str)
+}
+
+/// The kind of result an evaluator produces.
+pub enum RatingScale: Str {
+  Numeric = "NUMERIC"
+  Categorical = "CATEGORICAL"
+  Unknown(value: Str)
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. A change that an
+/// observation cites as related.
+pub struct RelatedChange {
+  /// The identifier of the change.
+  pub change_id: Str? = None
+  /// When the change happened at its source.
+  pub changed_at: Time? = None
+  /// The kind of change.
+  pub type_value: RelatedChangeType? = None
+  /// The system that reported the change.
+  pub source: Str? = None
+  /// One line on what the change did.
+  pub summary: Str? = None
+  /// The node where the change happened, in the same shape as an affected
+  /// node.
+  pub node: ObservationNode? = None
+}
+
+/// The kind of a related change.
+pub enum RelatedChangeType: Str {
+  Deploy = "DEPLOY"
+  ConfigChange = "CONFIG_CHANGE"
+  Unknown(value: Str)
+}
+
+/// The definition of a reported run. Required on the
+/// PutExperimentRunResults call that creates the run; optional on later
+/// calls, where it must match (RUN_DEFINITION_MISMATCH).
+pub struct ReportedRunInfo {
+  /// The tool or system that runs the cases and reports their results.
+  pub producer: ExperimentProducer? = None
+  /// The rule to check the run against. Optional; with a rule, the run gets a
+  /// verdict when it completes.
+  pub rule: ExperimentRule? = None
+  /// An earlier run to compare this run with. Only runId or latestPassed is
+  /// supported (CONTROL_TARGET_UNSUPPORTED for target). Required by rules
+  /// that use vsControl bounds or paired metrics.
+  pub control: ControlSource? = None
+  /// The evaluators the run is scored with, from 1 to 20. Required on the
+  /// creating call. The rule and every reported case can name only these
+  /// evaluators. Later calls must repeat it exactly or omit the run block
+  /// (RUN_DEFINITION_MISMATCH).
+  pub evaluators: List[ExperimentEvaluator]? = None
+  /// The version of the experiment's target that the run tested. Must be the
+  /// same kind as the experiment's target.
+  pub target_value: TargetConfig? = None
+  /// The dataset the run tested. Required on the creating call, with its
+  /// identity and caseCount. Later calls must repeat it exactly or omit the
+  /// run block (RUN_DEFINITION_MISMATCH).
+  pub dataset: ExperimentRunDataset? = None
+  /// Key-value facts about what the run tested, beyond the target and dataset
+  /// versions.
+  pub metadata: Map[Str, Str]? = None
+  /// A description of what the run is for, up to 1024 characters with no
+  /// control characters. Later calls must repeat it exactly or omit the run
+  /// block (RUN_DEFINITION_MISMATCH).
+  pub description: Str? = None
+  /// The time when the producer started the run, if it began before the first
+  /// PutExperimentRunResults call.
+  pub started_at: Time? = None
 }
 
 /// The specified resource does not exist.
@@ -2182,14 +4043,97 @@ pub enum RowScopeOperator: Str {
   Unknown(value: Str)
 }
 
-/// Top-level rule definition. {@code telemetryRule} members are optional at
-/// the Smithy level to support PATCH semantics on UpdateAlert (send only
-/// the sub-blocks you want to change). On CreateAlert, presence is enforced
-/// by the service-side validator.
+/// Top-level rule definition. Exactly one member is set. Rule members are
+/// optional at the Smithy level to support PATCH semantics on UpdateAlert.
+/// Both rule kinds apply only the sub-blocks supplied; a present block
+/// replaces that block whole. CreateAlert requires a complete rule through
+/// service-side validation.
 pub enum Rule {
   TelemetryRule(value: TelemetryRule)
+  SloRule(value: SloRule)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
+}
+
+/// The origin of a rule. Informational only; the rule's caseCriteria and
+/// gates apply regardless of source.
+pub enum RuleSource: Str {
+  File = "FILE"
+  Inline = "INLINE"
+  Unknown(value: Str)
+}
+
+/// The pass threshold for an evaluator. Specify exactly one of minScore,
+/// for a numeric evaluator whose scoreDirection is HIGHER_IS_BETTER,
+/// maxScore, for a numeric evaluator whose scoreDirection is
+/// LOWER_IS_BETTER, or passLabels, for a categorical evaluator.
+pub enum RuleThreshold {
+  MinScore(value: Float)
+  MaxScore(value: Float)
+  PassLabels(value: List[Str])
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// A run-level check, made of a metric and the bound it must meet.
+pub struct RunGate {
+  /// The metric the gate measures over the run's cases.
+  pub metric: RunMetric? = None
+  /// The bound the metric must meet for the gate to hold. Required for every
+  /// metric except regressedScores, which takes no bound (RULE_BOUND_INVALID
+  /// if it has one, FIELD_REQUIRED if another metric has none).
+  pub bound: GateBound? = None
+}
+
+/// A metric that a gate measures over the run's cases.
+pub enum RunMetric {
+  PassRate
+  NotScoredRate
+  EvaluatorAverage(value: EvaluatorRef)
+  RegressedCases
+  FixedCases
+  RegressedScores
+  UnpairedCaseRate
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// Whether a run is the run under test or a live control run started for
+/// it.
+pub enum RunRole: Str {
+  Target = "TARGET"
+  Control = "CONTROL"
+  Unknown(value: Str)
+}
+
+/// Statistics from the agent's spans for a run's cases, read after the run
+/// ended. Informational only; it is never used for the verdict or for
+/// access control. Only spans from the service of the experiment's target
+/// are read, and for reported runs, only from its environment.
+pub struct RunTraceStats {
+  /// The status of the stats. PENDING from the end of the run until they are
+  /// computed, usually a minute or two and up to about 15 minutes while the
+  /// run's spans are still arriving.
+  pub status: TraceStatsStatus? = None
+  /// Why the stats are UNAVAILABLE. Absent otherwise.
+  pub status_reason: TraceStatsStatusReason? = None
+  /// The number of cases with a traced turn that were read. All such cases,
+  /// up to 1,000; beyond that, the 1,000 whose caseId has the smallest
+  /// SHA-256 hash, or fewer when their turns exceed 10,000 traces.
+  pub cases_read: Int? = None
+  /// Whether the run had more cases with a traced turn than casesRead.
+  pub sampled: Bool? = None
+  /// The number of cases read that had at least one of the agent's spans.
+  /// Every value in attributes and metrics is computed over these cases.
+  pub cases_with_spans: Int? = None
+  /// The values each span attribute took across the cases with spans, up to
+  /// 20 attributes.
+  pub attributes: List[TraceAttributeStats]? = None
+  /// Per-case metrics, with their statistics across the cases with spans, up
+  /// to 20 metrics.
+  pub metrics: List[TraceMetricStats]? = None
+  /// The time when the stats were computed.
+  pub computed_at: Time? = None
 }
 
 /// Whether an integration is account-scoped (customer-created) or
@@ -2213,6 +4157,28 @@ pub struct ScopedActions {
   /// Optional context conditions for fine-grained access control on these
   /// actions.
   pub context_conditions: Map[Str, List[Str]]? = None
+}
+
+/// Whether a higher or a lower score is better for an evaluator.
+pub enum ScoreDirection: Str {
+  HigherIsBetter = "HIGHER_IS_BETTER"
+  LowerIsBetter = "LOWER_IS_BETTER"
+  Unknown(value: Str)
+}
+
+/// Why an evaluator produced no result for a case.
+pub struct ScoringError {
+  /// The reason the evaluator produced no result.
+  pub code: ScoringErrorCode? = None
+}
+
+/// Why an evaluator produced no result for a case.
+pub enum ScoringErrorCode: Str {
+  ScoringThrottled = "SCORING_THROTTLED"
+  ScoringError = "SCORING_ERROR"
+  EvaluatorError = "EVALUATOR_ERROR"
+  SpansMissing = "SPANS_MISSING"
+  Unknown(value: Str)
 }
 
 pub struct SearchPrincipalsInput {
@@ -2256,6 +4222,18 @@ pub struct SessionSummary {
   pub session_name: Str? = None
 }
 
+/// Severity levels for detected anomalies. These values are lowercase, and
+/// observation severities (ObservationSeverity) are uppercase. Anomalies
+/// also carry an info level, which observations do not.
+pub enum Severity: Str {
+  Info = "info"
+  Low = "low"
+  Medium = "medium"
+  High = "high"
+  Critical = "critical"
+  Unknown(value: Str)
+}
+
 /// Signal enum for context graph queries.
 pub enum Signal: Str {
   Logs = "LOGS"
@@ -2263,6 +4241,7 @@ pub enum Signal: Str {
   Traces = "TRACES"
   Config = "CONFIG"
   Unknown = "UNKNOWN"
+  Profiles = "PROFILES"
   UnknownValue(value: Str)
 }
 
@@ -2270,6 +4249,365 @@ pub enum Signal: Str {
 pub enum SignalType: Str {
   Logs = "LOGS"
   Traces = "TRACES"
+  Unknown(value: Str)
+}
+
+/// What an SLO measures. Exactly one member is set.
+pub enum Sli {
+  Events(value: SliEvents)
+  Periods(value: SliPeriods)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// A request-based SLI. Provide total and exactly one of bad or good. When
+/// good is provided, bad is derived as total minus good. Each query must
+/// aggregate to a single series and count events over whatever range it is
+/// given, because the service chooses the range it substitutes for the
+/// interval placeholder.
+pub struct SliEvents {
+  /// Query counting bad events over the given range.
+  pub bad: AlertRuleQuery? = None
+  /// Query counting good events over the given range.
+  pub good: AlertRuleQuery? = None
+  /// Query counting all events over the given range.
+  pub total: AlertRuleQuery? = None
+}
+
+/// The comparison that judges one period of a time-slice SLI.
+pub struct SliPeriodCondition {
+  /// The comparison applied to the period's value.
+  pub comparator: Comparator? = None
+  /// The value the period's result is compared against.
+  pub threshold: Float? = None
+}
+
+/// A time-slice SLI. The query produces one value per period, and each
+/// period is judged good or bad against a threshold. Provide exactly one of
+/// good or bad. A period whose query returns no data is held for up to an
+/// hour in case its data arrives late. If it is still empty after that, it
+/// counts as good and is added to the total. Periods that are never
+/// evaluated, because evaluation stopped for longer than the catch-up
+/// limit, count as neither good nor bad.
+pub struct SliPeriods {
+  /// The length of each period in minutes, aligned to the clock: 1 or 5.
+  /// Defaults to 1. The error budget is counted in periods.
+  pub period_minutes: Int? = None
+  /// Query for the per-period value, such as a p99 latency or a success
+  /// ratio, evaluated once per period over that period's data only.
+  pub query: AlertRuleQuery? = None
+  /// A period is good when its value meets this condition.
+  pub good: SliPeriodCondition? = None
+  /// A period is bad when its value meets this condition.
+  pub bad: SliPeriodCondition? = None
+}
+
+/// The condition of an SLO alert. Exactly one member is set.
+pub enum SloAlertCondition {
+  BurnRate(value: SloBurnRateCondition)
+  ErrorBudget(value: SloErrorBudgetCondition)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// The unit an error budget is counted in.
+pub enum SloBudgetUnit: Str {
+  Events = "EVENTS"
+  Periods = "PERIODS"
+  Unknown(value: Str)
+}
+
+/// A burn-rate condition. With a single window, the burn rate over
+/// windowMinutes is compared with the thresholds. With a short window as
+/// well, the lower of the two burn rates is compared, so the alert fires
+/// only when both windows breach. At least one threshold is required; each
+/// is breached at or above its value. CRITICAL takes precedence over
+/// WARNING.
+pub struct SloBurnRateCondition {
+  /// The burn-rate window in multiples of 5 minutes, from 5 through 10080 (7
+  /// days).
+  pub window_minutes: Int? = None
+  /// The short window of a pair, in multiples of 5 minutes from 5 through
+  /// 10080 and shorter than windowMinutes. Omit for a single window.
+  /// Recommended pairs are 60/5, 360/30, 1440/60 and 4320/360.
+  pub short_window_minutes: Int? = None
+  /// The alert is WARNING when the burn rate reaches or exceeds this multiple
+  /// of the sustainable rate. Greater than 0.
+  pub warning_threshold: Float? = None
+  /// The alert is CRITICAL when the burn rate reaches or exceeds this
+  /// multiple of the sustainable rate. Greater than 0, and greater than
+  /// warningThreshold when both are set.
+  pub critical_threshold: Float? = None
+}
+
+/// The calendar unit of an SLO window.
+pub enum SloCalendarUnit: Str {
+  Week = "WEEK"
+  Month = "MONTH"
+  Unknown(value: Str)
+}
+
+/// A calendar window that restarts at each week or month boundary.
+pub struct SloCalendarWindow {
+  /// The calendar unit of the window.
+  pub unit: SloCalendarUnit? = None
+  /// The day a week starts on. Allowed only when the unit is WEEK. Defaults
+  /// to MONDAY.
+  pub week_start_day: SloWeekDay? = None
+  /// The IANA time zone that defines the period boundaries, such as
+  /// Europe/London. Defaults to UTC.
+  pub time_zone: Str? = None
+}
+
+/// The error budget of an SLO over its window so far.
+pub struct SloErrorBudget {
+  /// Whether the budget is counted in events or in periods.
+  pub unit: SloBudgetUnit? = None
+  /// The budget allowed in the window so far.
+  pub total: Float? = None
+  /// The budget spent in the window so far.
+  pub consumed: Float? = None
+}
+
+/// An error-budget condition on the share of the error budget consumed over
+/// the SLO's window, from 0 to 1. At least one threshold is required; each
+/// is breached at or above its value. A criticalThreshold of 1 fires when
+/// the SLO itself misses its target.
+pub struct SloErrorBudgetCondition {
+  /// The alert is WARNING when the consumed ratio reaches or exceeds this
+  /// value. Greater than 0 and at most 1.
+  pub warning_threshold: Float? = None
+  /// The alert is CRITICAL when the consumed ratio reaches or exceeds this
+  /// value. Greater than 0 and at most 1, and greater than warningThreshold
+  /// when both are set.
+  pub critical_threshold: Float? = None
+}
+
+/// Filters for ListOmniSlos. All members are optional, and each omitted
+/// member is unconstrained. At most one of names, namePrefix and ids may be
+/// provided. The remaining members combine with AND.
+pub struct SloFilterCriteria {
+  /// SLOs whose name starts with this prefix. Mutually exclusive with names
+  /// and ids.
+  pub name_prefix: Str? = None
+  /// SLOs whose name exactly matches any entry. Mutually exclusive with
+  /// namePrefix and ids.
+  pub names: List[Str]? = None
+  /// SLOs whose sloId exactly matches any entry. Mutually exclusive with
+  /// names and namePrefix.
+  pub ids: List[Str]? = None
+  /// SLOs currently in any of these states.
+  pub state_value: List[SloState]? = None
+}
+
+/// The reliability target of an SLO.
+pub struct SloObjective {
+  /// The target attainment as a percentage, greater than 0 and less than 100,
+  /// with at most three decimal places. For example, 99.9.
+  pub target_value: Float? = None
+  /// The share of the error budget consumed at which the SLO enters the
+  /// WARNING state, greater than 0 and less than 1. There is no default: when
+  /// absent, the SLO is never WARNING.
+  pub warning_budget_consumed_ratio: Float? = None
+  /// The window the target is measured over. Together with the target it
+  /// defines the error budget.
+  pub time_window: SloTimeWindow? = None
+}
+
+/// The current measurements of one SLO. The figures are absent when the SLO
+/// is in the NODATA state, when nothing was counted in its window, or when
+/// its figures are not fresh; the state and measuredAt are always present.
+pub struct SloReport {
+  /// The identifier of the SLO, as requested.
+  pub slo_id: Str? = None
+  /// The current state of the SLO.
+  pub state: SloReportState? = None
+  /// The time the report was computed. The same for every report in a
+  /// response. The figures reflect readings published shortly before this
+  /// time; a reading too old to use leaves the figures absent rather than
+  /// reporting a stale value.
+  pub measured_at: Time? = None
+  /// The percentage of good events or good periods over the SLO's own window,
+  /// from 0 to 100.
+  pub attainment: Float? = None
+  /// The share of the error budget consumed over the window: 0 means
+  /// untouched, 1 means used up, and above 1 means overspent.
+  pub error_budget_consumed_ratio: Float? = None
+  /// The burn rate over the requested window.
+  pub burn_rate: SloReportBurnRate? = None
+}
+
+/// The rate at which an SLO is spending its error budget over a recent
+/// window.
+pub struct SloReportBurnRate {
+  /// The window actually used, in minutes: the requested window, shortened to
+  /// the time the SLO's current SLI took effect when it reaches back before
+  /// it.
+  pub window_minutes: Int? = None
+  /// The rate of budget spend over the window. 1 means on pace to use exactly
+  /// the budget over the SLO's window. Absent when there was no traffic in
+  /// it.
+  pub value: Float? = None
+  /// When the error budget runs out if this burn rate continues. A
+  /// projection, not a guarantee. Absent when the budget is used up or the
+  /// rate does not exhaust it before the window ends.
+  pub estimated_exhaustion_time: Time? = None
+}
+
+/// The burn-rate window a BatchGetOmniSloReport request asks for.
+pub struct SloReportBurnRateInput {
+  /// The window in minutes: 10 to 10080 (7 days), a multiple of 5. Defaults
+  /// to 60.
+  pub window_minutes: Int? = None
+}
+
+/// An SLO a BatchGetOmniSloReport request could not report on.
+pub struct SloReportError {
+  /// The identifier of the SLO, as requested.
+  pub slo_id: Str? = None
+  /// Why the SLO could not be reported on.
+  pub error_code: SloReportErrorCode? = None
+  /// A description of the error.
+  pub message: Str? = None
+}
+
+/// Why BatchGetOmniSloReport could not report on an SLO.
+pub enum SloReportErrorCode: Str {
+  NotFound = "NOT_FOUND"
+  Unknown(value: Str)
+}
+
+/// The current state of an SLO, without the measurement at its last change.
+pub struct SloReportState {
+  /// The current state of the SLO.
+  pub value: SloState? = None
+  /// Why the SLO cannot be measured. Set only when the state is NODATA.
+  pub no_data_reason: Str? = None
+  /// When the state last changed. Absent when the SLO has not been evaluated
+  /// yet.
+  pub transitioned_at: Time? = None
+}
+
+/// A rolling window covering the most recent days.
+pub struct SloRollingWindow {
+  /// The length of the window in days: 1, 7, 28 or 30.
+  pub days: Int? = None
+}
+
+/// An alert built on a service level objective (SLO). The service evaluates
+/// the SLO's published burn rates and error budget on the alert's behalf
+/// and GetAlert returns the rule as written. CreateAlert requires sloId,
+/// condition and evaluation. UpdateAlert applies each supplied member
+/// independently and preserves omitted members.
+pub struct SloRule {
+  /// The SLO the alert is built on. It must be in the same space as the
+  /// alert, and the caller must be allowed to read it. Required on create;
+  /// omit on update to keep the current SLO.
+  pub slo_id: Str? = None
+  /// What makes the alert fire. Exactly one member is set. Required on
+  /// create; omit on update to keep the current condition. When supplied on
+  /// update, the condition block is replaced whole.
+  pub condition: SloAlertCondition? = None
+  /// The evaluation cadence and durations. Required on create; omit on update
+  /// to keep the current evaluation settings. When supplied on update, the
+  /// evaluation block is replaced whole.
+  pub evaluation: AlertEvaluation? = None
+  /// How the alert behaves when no fresh SLO measurement is available. Omit
+  /// on create to use NODATA. Omit on update to keep the current behavior.
+  /// When supplied on update, the noData block is replaced whole.
+  pub no_data: NoData? = None
+}
+
+/// The service an SLO is about, as OpenTelemetry resource attributes. Only
+/// serviceName is required; set the other members to tell apart services
+/// that share a name.
+pub struct SloServiceAttributes {
+  /// The name of the service, the OpenTelemetry service.name attribute.
+  pub service_name: Str? = None
+  /// The namespace of the service, the OpenTelemetry service.namespace
+  /// attribute.
+  pub service_namespace: Str? = None
+  /// The cloud provider the service runs on, the OpenTelemetry cloud.provider
+  /// attribute, such as aws.
+  pub cloud_provider: Str? = None
+  /// The cloud account the service runs in, the OpenTelemetry
+  /// cloud.account.id attribute.
+  pub cloud_account_id: Str? = None
+  /// The cloud region the service runs in, the OpenTelemetry cloud.region
+  /// attribute, such as us-east-1.
+  pub cloud_region: Str? = None
+  /// The deployment environment of the service, the OpenTelemetry
+  /// deployment.environment.name attribute, such as prod.
+  pub deployment_environment_name: Str? = None
+}
+
+/// The field ListOmniSlos sorts by.
+pub enum SloSortField: Str {
+  Name = "NAME"
+  State = "STATE"
+  Unknown(value: Str)
+}
+
+/// The order ListOmniSlos sorts in.
+pub enum SloSortOrder: Str {
+  Asc = "ASC"
+  Desc = "DESC"
+  Unknown(value: Str)
+}
+
+/// The state of an SLO.
+pub enum SloState: Str {
+  Ok = "OK"
+  Warning = "WARNING"
+  Critical = "CRITICAL"
+  Nodata = "NODATA"
+  Unknown(value: Str)
+}
+
+/// The current state of an SLO, with the measurement taken when the state
+/// last changed.
+pub struct SloStateInfo {
+  /// The current state of the SLO.
+  pub value: SloState? = None
+  /// Why the SLO cannot be measured. Set only when the state is NODATA.
+  pub no_data_reason: Str? = None
+  /// When the state last changed.
+  pub transitioned_at: Time? = None
+  /// The measurement at the time the state last changed. Not a live figure.
+  pub state_transition_measurement: SloStateTransitionMeasurement? = None
+}
+
+/// The attainment and error budget of an SLO at the time its state last
+/// changed.
+pub struct SloStateTransitionMeasurement {
+  /// The percentage of good events or good periods over the window, from 0 to
+  /// 100.
+  pub attainment: Float? = None
+  /// The share of the error budget consumed. Greater than 1 when the state is
+  /// CRITICAL.
+  pub error_budget_consumed_ratio: Float? = None
+  /// The error budget allowed and consumed over the window so far.
+  pub error_budget: SloErrorBudget? = None
+}
+
+/// The window an SLO's objective is measured over. Exactly one member is
+/// set.
+pub enum SloTimeWindow {
+  Rolling(value: SloRollingWindow)
+  Calendar(value: SloCalendarWindow)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// A day of the week.
+pub enum SloWeekDay: Str {
+  Monday = "MONDAY"
+  Tuesday = "TUESDAY"
+  Wednesday = "WEDNESDAY"
+  Thursday = "THURSDAY"
+  Friday = "FRIDAY"
+  Saturday = "SATURDAY"
+  Sunday = "SUNDAY"
   Unknown(value: Str)
 }
 
@@ -2304,6 +4642,8 @@ pub struct Space {
   pub domain_arn: Str? = None
   /// The region where this space was created.
   pub region: Str? = None
+  /// Identity Center settings for this space. Absent for IAM-only spaces.
+  pub identity_center_configuration: SpaceIdentityCenterConfiguration? = None
   /// AWS account ID that owns this space.
   pub owner_account_id: Str? = None
   /// The ARN of the IAM role used for data access.
@@ -2336,6 +4676,34 @@ pub struct SpaceCredentialRequestContext {
   pub domain_id: Str? = None
   /// The ID of the target member account. Required when domainId is set.
   pub target_account_id: Str? = None
+}
+
+/// The space data access role in an organization member account.
+pub struct SpaceDataAccessRole {
+  /// The ARN of the space data access role in the target account.
+  pub arn: Str? = None
+}
+
+/// Settings for the space data access role created by
+/// CreateProvisioningRolesForOrganization.
+pub struct SpaceDataAccessRoleConfiguration {
+  /// Optional AWS managed policies to attach to the space data access role.
+  /// Omit or leave empty for none.
+  pub include_policies: List[SpaceDataAccessRoleManagedPolicy]? = None
+}
+
+/// An optional AWS managed policy to attach to the space data access role.
+pub enum SpaceDataAccessRoleManagedPolicy: Str {
+  ModelInference = "MODEL_INFERENCE"
+  DevopsAgent = "DEVOPS_AGENT"
+  AwsIntegration = "AWS_INTEGRATION"
+  Unknown(value: Str)
+}
+
+/// Identity Center settings for a space.
+pub struct SpaceIdentityCenterConfiguration {
+  /// The Region where this space sends Identity Center requests.
+  pub region: Str? = None
 }
 
 /// Status of a space.
@@ -2372,6 +4740,43 @@ pub struct SpaceSummary {
   pub updated_at: Time? = None
 }
 
+pub struct StartExperimentRunInput {
+  /// The ID of the experiment to start the run in.
+  pub experiment_id: Str? = None
+  /// Idempotency token for safe retries. Repeated requests with the same
+  /// token return the original run instead of starting another.
+  pub client_token: Str? = None
+  /// An optional rule. When present, the run gets a verdict when it ends.
+  pub rule: ExperimentRule? = None
+  /// The evaluators to score the run with, from 1 to 10 for a hosted run. The
+  /// run's rule can reference only these evaluators.
+  pub evaluators: List[ExperimentEvaluator]? = None
+  /// The version of the experiment's target to run. Hosted runs support only
+  /// agentCoreRuntime.
+  pub target_value: TargetConfig? = None
+  /// The dataset to run, with source AGENTCORE, an id and a published
+  /// version. Fails with FIELD_REQUIRED without a version, and the version
+  /// cannot be DRAFT. Omit caseCount and contentHash.
+  pub dataset: ExperimentRunDataset? = None
+  /// An optional control to compare the run with. A target control starts a
+  /// second run on the same dataset alongside this one, which uses a second
+  /// AgentCore batch evaluation and counts toward the experiment's run quota.
+  /// Required by rules that use vsControl or paired metrics
+  /// (RULE_CONTROL_REQUIRED).
+  pub control: ControlSource? = None
+  /// Additional details about what the run tested, beyond the target and
+  /// dataset versions.
+  pub metadata: Map[Str, Str]? = None
+  /// An optional description of the run, up to 1024 characters with no
+  /// control characters. Cannot be changed after the run starts.
+  pub description: Str? = None
+}
+
+pub struct StartExperimentRunOutput {
+  /// The details of the started run, including its service-generated runId.
+  pub run: ExperimentRunDetails? = None
+}
+
 pub struct StartTelemetryQueryRequest {
   /// The query string to execute.
   pub query_string: Str? = None
@@ -2397,6 +4802,22 @@ pub struct StartTelemetryQuerySessionResponse {
   pub session_id: Str? = None
 }
 
+pub struct StopExperimentRunInput {
+  /// The ID of the experiment the run belongs to.
+  pub experiment_id: Str? = None
+  /// The ID of the run to stop.
+  pub run_id: Str? = None
+  /// An optional reason for stopping the run, stored as the run's
+  /// statusDetail. For example, "agent unreachable after 5 consecutive
+  /// errors".
+  pub detail: Str? = None
+}
+
+pub struct StopExperimentRunOutput {
+  /// The details of the run after the stop request.
+  pub run: ExperimentRunDetails? = None
+}
+
 pub struct StopTelemetryQueryRequest {
   /// The unique ID of the query.
   pub query_id: Str? = None
@@ -2413,6 +4834,38 @@ pub struct StopTelemetryQuerySessionRequest {
 pub struct StopTelemetryQuerySessionResponse {
 }
 
+pub struct SubmitFeedbackInput {
+  /// The feedback to record, as free text — what was helpful, wrong, or
+  /// missing. A request that omits it, or whose value is only whitespace,
+  /// returns a ValidationException.
+  pub text: Str? = None
+}
+
+/// SubmitFeedback returns no body: feedback is opaque to the caller once
+/// sent (there is no retrieval path), so the server-minted id is not
+/// surfaced.
+pub struct SubmitFeedbackOutput {
+}
+
+/// The version of the experiment's target that a run tests. The member must
+/// match the experiment's target definition.
+pub enum TargetConfig {
+  AgentCoreRuntime(value: AgentCoreRuntimeTarget)
+  HttpsEndpoint(value: HttpsEndpointTarget)
+  Custom(value: CustomTarget)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// The kind of target, with its identity.
+pub enum TargetDefinition {
+  AgentCoreRuntime(value: AgentCoreRuntimeDefinition)
+  HttpsEndpoint(value: HttpsEndpointDefinition)
+  Custom
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
 /// Telemetry-based rule: what to query, how to evaluate the result, what
 /// condition makes it fire, and what to do on missing data.
 pub struct TelemetryRule {
@@ -2424,6 +4877,22 @@ pub struct TelemetryRule {
   pub evaluation: AlertEvaluation? = None
   /// How the alert behaves when a query produces no data.
   pub no_data: NoData? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. One sample from a
+/// telemetry stream attached to an anomaly. For a log anomaly this is a
+/// real log line of the matched pattern. The structure is reused for other
+/// anomaly sample types; when a sample type records its own time it
+/// populates `recordedAt`, and when it does not (log lines today) the
+/// member is absent.
+pub struct TelemetrySample {
+  /// Time the sample was recorded. Absent for log samples — the service
+  /// does not store a per-line time, so the member is omitted. Present when a
+  /// sample type records one.
+  pub recorded_at: Time? = None
+  /// The sample text, as it was recorded.
+  pub message: Str? = None
 }
 
 /// The type of telemetry data.
@@ -2448,9 +4917,130 @@ pub struct ThrottlingException {
   pub retry_after_seconds: Int? = None
 }
 
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. One contributor to the
+/// anomalous excess in an evidence window, and the share of that excess it
+/// accounts for.
+pub struct TopContributor {
+  /// The dimension this contributor is a value of.
+  pub dimension: Str? = None
+  /// The contributor's name.
+  pub name: Str? = None
+  /// Share attributed to this contributor, from 0.0 to 1.0. The basis differs
+  /// by dimension: a tool share is a share of the anomalous excess, while an
+  /// error-class or status-code share is a share of the total. The total is
+  /// not on the response, so the bases cannot be reconciled — compare
+  /// shares within a dimension, and do not sum across dimensions.
+  pub share: Float? = None
+}
+
+/// A span attribute that trace stats report.
+pub enum TraceAttributeName: Str {
+  Model = "MODEL"
+  ToolName = "TOOL_NAME"
+  SystemInstructions = "SYSTEM_INSTRUCTIONS"
+  Unknown(value: Str)
+}
+
+/// The values one span attribute took across the cases with spans.
+pub struct TraceAttributeStats {
+  /// The span attribute these values are for.
+  pub name: TraceAttributeName? = None
+  /// The version of the attribute's definition. Two runs' stats are
+  /// comparable only at equal versions.
+  pub version: Int? = None
+  /// The number of distinct values across the cases.
+  pub distinct: Int? = None
+  /// A SHA-256 hash of the sorted distinct values, one per line, in the form
+  /// sha256: . Equal sets of values have equal hashes, even when values is
+  /// truncated.
+  pub values_hash: Str? = None
+  /// The most common values, up to 10, ordered by number of cases (most
+  /// first) and then by value.
+  pub values: List[TraceAttributeValue]? = None
+}
+
+/// One value of a span attribute and the number of cases it appeared in.
+pub struct TraceAttributeValue {
+  /// The value, as the spans carry it.
+  pub value: Str? = None
+  /// The number of cases with spans that had this value.
+  pub cases: Int? = None
+}
+
+/// This data type is part of Observations, which is in preview release for
+/// Amazon CloudWatch Omni and is subject to change. Fields specific to a
+/// trace anomaly's evidence window.
+pub struct TraceEvidenceDetails {
+  /// Failed calls in this window — the exact numerator behind an error-rate
+  /// measurement. Kept rather than derived because reconstructing it from a
+  /// rounded rate loses precision at high call volumes.
+  pub error_count: Int? = None
+  /// Tools that also crossed their own threshold in this window. See
+  /// topContributors for what accounted for the excess.
+  pub alarmed_tools: List[Str]? = None
+  /// Tools that also alarmed beyond those listed in alarmedTools.
+  pub alarmed_tools_omitted: Int? = None
+}
+
 /// One TRACES query selector block on a node/edge (see LogMetadata).
 pub struct TraceMetadata {
   pub attributes: Map[Str, Str]? = None
+}
+
+/// A per-case metric that trace stats report.
+pub enum TraceMetricName: Str {
+  ModelCalls = "MODEL_CALLS"
+  ToolCalls = "TOOL_CALLS"
+  InputTokens = "INPUT_TOKENS"
+  OutputTokens = "OUTPUT_TOKENS"
+  TurnLatencyMs = "TURN_LATENCY_MS"
+  Failed = "FAILED"
+  Unknown(value: Str)
+}
+
+/// A per-case metric, with its statistics across the cases with spans.
+pub struct TraceMetricStats {
+  /// The metric these statistics are for.
+  pub name: TraceMetricName? = None
+  /// The version of the metric's definition. Two runs' stats are comparable
+  /// only at equal versions.
+  pub version: Int? = None
+  /// The number of cases with spans that had a value. The statistics are
+  /// computed over these cases.
+  pub count: Int? = None
+  /// The mean across the cases. Absent when count is 0.
+  pub mean: Float? = None
+  /// The median across the cases. Absent when count is 0.
+  pub p50: Float? = None
+  /// The 90th percentile across the cases. Absent when count is 0.
+  pub p90: Float? = None
+}
+
+/// The status of a run's trace stats.
+pub enum TraceStatsStatus: Str {
+  Pending = "PENDING"
+  Available = "AVAILABLE"
+  Unavailable = "UNAVAILABLE"
+  Unknown(value: Str)
+}
+
+/// The reason a run's trace stats are UNAVAILABLE.
+pub enum TraceStatsStatusReason: Str {
+  NoTraces = "NO_TRACES"
+  SpansNotFound = "SPANS_NOT_FOUND"
+  AccessDenied = "ACCESS_DENIED"
+  ScanLimit = "SCAN_LIMIT"
+  QueryFailed = "QUERY_FAILED"
+  InternalError = "INTERNAL_ERROR"
+  Unknown(value: Str)
+}
+
+/// A turn field that was truncated.
+pub enum TruncatedField: Str {
+  Input = "input"
+  Output = "output"
+  Unknown(value: Str)
 }
 
 pub struct UpdateAccessProfileInput {
@@ -2483,12 +5073,16 @@ pub struct UpdateAlertInput {
   /// A new description of the alert. Omit to leave unchanged.
   pub description: Str? = None
   /// The rule that defines how the alert is evaluated. Omit to leave
-  /// unchanged. Each sub-block is replaced whole when present: {@code query},
-  /// {@code condition}, {@code evaluation} and {@code noData} are applied
-  /// only when supplied, and within a supplied block an omitted optional
-  /// member is cleared to unset (null/absent) rather than preserved from the
-  /// stored alert or defaulted. See {@link AlertCondition} and {@link
-  /// AlertEvaluation}.
+  /// unchanged. For a telemetryRule, each of {@code query}, {@code
+  /// condition}, {@code evaluation} and {@code noData} is replaced whole when
+  /// present. For an sloRule, each of {@code sloId}, {@code condition},
+  /// {@code evaluation} and {@code noData} is applied only when supplied;
+  /// omitted members keep their stored value, and a supplied block is
+  /// replaced whole. Within any supplied block, an omitted optional member is
+  /// cleared to unset (null/absent), not preserved from the stored alert or
+  /// defaulted. The rule kind cannot change: supplying a sloRule for a
+  /// telemetry alert, or a telemetryRule for an SLO alert, is a validation
+  /// error.
   pub rule: Rule? = None
   /// Whether actions (notifications) are enabled for this alert. Omitted =
   /// leave existing value unchanged.
@@ -2539,6 +5133,36 @@ pub struct UpdateDomainOutput {
   pub domain: Domain? = None
 }
 
+pub struct UpdateExperimentInput {
+  /// The ID of the experiment to update.
+  pub experiment_id: Str? = None
+  /// A new name for the experiment. Omit to leave unchanged.
+  pub name: Str? = None
+  /// A new description of the experiment. Omit to leave unchanged; an empty
+  /// string clears it.
+  pub description: Str? = None
+  /// A new configuration for the experiment. Omit to leave unchanged.
+  /// Replaces the configuration in full, and its member must match the
+  /// experiment's type: a DATASET experiment takes only
+  /// experimentConfig.dataset. The configuration is validated as in
+  /// CreateExperiment: a new execution role requires iam:PassRole, the role
+  /// must be assumable, and the results log group must exist and use the
+  /// Standard log class. Applies to runs started after the update.
+  pub experiment_config: ExperimentConfig? = None
+  /// The ID of the run to make the experiment's baseline. Omit to leave
+  /// unchanged; an empty string clears it. The run must be a COMPLETED target
+  /// run of this experiment. A live control's run is rejected whether or not
+  /// it has ended, but a run used as another run's historical control is a
+  /// target run and is accepted. Otherwise fails with a ValidationException.
+  /// Deleting the baseline run clears the baseline.
+  pub baseline_run_id: Str? = None
+}
+
+pub struct UpdateExperimentOutput {
+  /// The updated details of the experiment.
+  pub experiment: ExperimentDetails? = None
+}
+
 /// The request for updating an existing integration.
 pub struct UpdateIntegrationInput {
   /// Identifies the integration to update — exactly one of integrationId,
@@ -2562,6 +5186,31 @@ pub struct UpdateIntegrationOutput {
   pub integration: Integration? = None
 }
 
+pub struct UpdateLookupRequest {
+  /// The id of the lookup table to update.
+  pub identifier: Str? = None
+  /// The new description of the lookup table. Omit to leave the description
+  /// unchanged, or supply an empty string to remove it, leaving the table
+  /// with no description.
+  pub description: Str? = None
+  /// The replacement CSV content of the lookup table. Omit to leave the
+  /// content unchanged. At most one of body and queryId may be specified.
+  pub body: Str? = None
+  /// The identifier of a query whose results become the lookup table's
+  /// content.
+  pub query_id: Str? = None
+  /// The ARN of a customer managed KMS key used to encrypt the lookup table's
+  /// content.
+  pub kms_key_arn: Str? = None
+}
+
+pub struct UpdateLookupResponse {
+  /// The ARN of the lookup table.
+  pub arn: Str? = None
+  /// The timestamp when the lookup table's content was last written.
+  pub updated_at: Time? = None
+}
+
 pub struct UpdateOmniDashboardInput {
   /// The unique ID of the space.
   pub space_id: Str? = None
@@ -2581,9 +5230,35 @@ pub struct UpdateOmniDashboardOutput {
   pub omni_dashboard: OmniDashboard? = None
 }
 
+pub struct UpdateOmniSloInput {
+  /// The unique ID of the space that owns the SLO.
+  pub space_id: Str? = None
+  /// The SLO to update.
+  pub slo_id: Str? = None
+  /// A new display name. Renaming never changes the sloId or the ARN.
+  pub name: Str? = None
+  /// A new description.
+  pub description: Str? = None
+  /// Replaces the whole service attributes block, so resend every member to
+  /// keep. Omit it to leave the stored attributes unchanged.
+  pub service_attributes: SloServiceAttributes? = None
+  /// Replaces the whole SLI. Starts a new revision.
+  pub sli: Sli? = None
+  /// Replaces the whole objective, including the time window, so resend every
+  /// member to keep. The error budget is recomputed from the stored window
+  /// totals; no new revision starts.
+  pub objective: SloObjective? = None
+}
+
+pub struct UpdateOmniSloOutput {
+}
+
 pub struct UpdateSpaceInput {
   /// The unique ID of the space to update.
   pub space_id: Str? = None
+  /// Identity Center settings for this space. Omit to leave the configuration
+  /// unchanged.
+  pub identity_center_configuration: SpaceIdentityCenterConfiguration? = None
   /// A new name for the space. Omit to leave unchanged. Must be 3-64
   /// characters: lowercase letters, numbers, and hyphens. It must begin and
   /// end with a letter or number and cannot contain consecutive hyphens.
@@ -2634,6 +5309,60 @@ pub struct ValidationException {
   pub message: Str? = None
   /// The error code associated with the validation failure.
   pub error_code: Str? = None
+}
+
+/// The outcome of checking a run against its rule. Runs with a rule only.
+pub enum Verdict: Str {
+  Passed = "PASSED"
+  Failed = "FAILED"
+  DidNotFinish = "DID_NOT_FINISH"
+  Unknown(value: Str)
+}
+
+/// The result of checking one of the rule's gates when the run ended.
+pub struct VerdictCheck {
+  /// The gate's metric.
+  pub metric: RunMetric? = None
+  /// The gate's bound. Absent for regressedScores, which takes none.
+  pub bound: GateBound? = None
+  /// The metric's value for this run.
+  pub observed: Float? = None
+  /// The control's value of the metric. Present for vsControl checks.
+  pub control_observed: Float? = None
+  /// The change from the control, in the bound's mode, signed so that
+  /// positive is better. Absent when the change is not finite, such as in
+  /// RATIO mode against a control value of 0.
+  pub delta: Float? = None
+  /// Whether the gate held.
+  pub passed: Bool? = None
+  /// Whether this check decided a FAILED verdict.
+  pub decisive: Bool? = None
+  /// The regressed scores for each evaluator: one entry for each evaluator
+  /// both runs have on which the target scored at least one case worse than
+  /// the control. Present only on a regressedScores check, where it's empty
+  /// when nothing regressed.
+  pub observed_by_evaluator: List[EvaluatorCount]? = None
+}
+
+/// The reason for a run's verdict.
+pub enum VerdictReasonCode: Str {
+  Passed = "PASSED"
+  NotScoredRateAboveMax = "NOT_SCORED_RATE_ABOVE_MAX"
+  PassRateBelowMin = "PASS_RATE_BELOW_MIN"
+  AverageBelowMin = "AVERAGE_BELOW_MIN"
+  AverageAboveMax = "AVERAGE_ABOVE_MAX"
+  Stopped = "STOPPED"
+  RunnerFailed = "RUNNER_FAILED"
+  ResultsWriteDenied = "RESULTS_WRITE_DENIED"
+  InternalError = "INTERNAL_ERROR"
+  BelowControl = "BELOW_CONTROL"
+  RegressedCasesAboveMax = "REGRESSED_CASES_ABOVE_MAX"
+  FixedCasesBelowMin = "FIXED_CASES_BELOW_MIN"
+  UnpairedCaseRateAboveMax = "UNPAIRED_CASE_RATE_ABOVE_MAX"
+  ScoreRegressed = "SCORE_REGRESSED"
+  ControlDidNotFinish = "CONTROL_DID_NOT_FINISH"
+  ResultsWriteFailed = "RESULTS_WRITE_FAILED"
+  Unknown(value: Str)
 }
 
 /// Summary information about a view. Does not include the view definition.

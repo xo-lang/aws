@@ -8,6 +8,1282 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn endpoint_params_put_table_bucket_logging(base: EndpointParameters, input: PutTableBucketLoggingRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTableBucketLogging.
+pub fn serialize_put_table_bucket_logging(ep: rest.Endpoint, input: PutTableBucketLoggingRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_table_bucket_arn = match input.table_bucket_arn {
+    Some(v) => v
+    None => return Err("input member tableBucketARN is required")
+  }
+  if label_table_bucket_arn == "" {
+    return Err("input member tableBucketARN must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.table_bucket_logging_status {
+    fs.push(("tableBucketLoggingStatus", json_of_table_bucket_logging_status(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/buckets/${rest.escape(label_table_bucket_arn, false)}/logging"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_bucket_logging(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of PutTableBucketLogging.
+pub enum PutTableBucketLoggingErr {
+  BadRequestException(e: BadRequestException)
+  ConflictException(e: ConflictException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutTableBucketLoggingErr) display() -> Str {
+  match e {
+    BadRequestException(x) => "BadRequestException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalServerErrorException(x) => "InternalServerErrorException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_table_bucket_logging_error(resp: http.Response) -> PutTableBucketLoggingErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BadRequestException" => match read_error_bad_request_exception(resp, body) {
+      Ok(x) => return PutTableBucketLoggingErr.BadRequestException(x)
+      Err(msg) => return PutTableBucketLoggingErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return PutTableBucketLoggingErr.ConflictException(x)
+      Err(msg) => return PutTableBucketLoggingErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return PutTableBucketLoggingErr.ForbiddenException(x)
+      Err(msg) => return PutTableBucketLoggingErr.Deserialize(msg)
+    }
+    "InternalServerErrorException" => match read_error_internal_server_error_exception(resp, body) {
+      Ok(x) => return PutTableBucketLoggingErr.InternalServerErrorException(x)
+      Err(msg) => return PutTableBucketLoggingErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return PutTableBucketLoggingErr.NotFoundException(x)
+      Err(msg) => return PutTableBucketLoggingErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return PutTableBucketLoggingErr.TooManyRequestsException(x)
+      Err(msg) => return PutTableBucketLoggingErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutTableBucketLoggingErr.Api(restjson.api_error(resp, body))
+}
+
+/// Sets, updates, or removes the server access logging configuration for a
+/// table bucket. When logging is enabled, Amazon S3 delivers a record of
+/// the requests made to the table bucket and its tables to the target
+/// general purpose bucket that you specify. To disable logging, call this
+/// operation with an empty tableBucketLoggingStatus . For more information,
+/// see Server access logging for table buckets in the Amazon Simple Storage
+/// Service User Guide . Permissions You must have the
+/// s3tables:PutTableBucketLogging permission to use this operation.
+pub fn (c: Client) put_table_bucket_logging(input: PutTableBucketLoggingRequest) -> () ! PutTableBucketLoggingErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_table_bucket_logging(c.params, input)) ?? e => return Err(PutTableBucketLoggingErr.InvalidInput(e))
+  var req = serialize_put_table_bucket_logging(ep, input, "") ?? e => return Err(PutTableBucketLoggingErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTableBucketLoggingErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_table_bucket_logging_error(resp))
+  }
+  deserialize_put_table_bucket_logging(resp) ?? e => Err(PutTableBucketLoggingErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_table_bucket_maintenance_configuration(base: EndpointParameters, input: PutTableBucketMaintenanceConfigurationRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTableBucketMaintenanceConfiguration.
+pub fn serialize_put_table_bucket_maintenance_configuration(ep: rest.Endpoint, input: PutTableBucketMaintenanceConfigurationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_table_bucket_arn = match input.table_bucket_arn {
+    Some(v) => v
+    None => return Err("input member tableBucketARN is required")
+  }
+  if label_table_bucket_arn == "" {
+    return Err("input member tableBucketARN must not be empty")
+  }
+  let label_type_value = match input.type_value {
+    Some(v) => v.value()
+    None => return Err("input member type is required")
+  }
+  if label_type_value == "" {
+    return Err("input member type must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.value {
+    fs.push(("value", json_of_table_bucket_maintenance_configuration_value(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/buckets/${rest.escape(label_table_bucket_arn, false)}/maintenance/${rest.escape(label_type_value, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_bucket_maintenance_configuration(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of PutTableBucketMaintenanceConfiguration.
+pub enum PutTableBucketMaintenanceConfigurationErr {
+  BadRequestException(e: BadRequestException)
+  ConflictException(e: ConflictException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutTableBucketMaintenanceConfigurationErr) display() -> Str {
+  match e {
+    BadRequestException(x) => "BadRequestException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalServerErrorException(x) => "InternalServerErrorException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_table_bucket_maintenance_configuration_error(resp: http.Response) -> PutTableBucketMaintenanceConfigurationErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BadRequestException" => match read_error_bad_request_exception(resp, body) {
+      Ok(x) => return PutTableBucketMaintenanceConfigurationErr.BadRequestException(x)
+      Err(msg) => return PutTableBucketMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return PutTableBucketMaintenanceConfigurationErr.ConflictException(x)
+      Err(msg) => return PutTableBucketMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return PutTableBucketMaintenanceConfigurationErr.ForbiddenException(x)
+      Err(msg) => return PutTableBucketMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "InternalServerErrorException" => match read_error_internal_server_error_exception(resp, body) {
+      Ok(x) => return PutTableBucketMaintenanceConfigurationErr.InternalServerErrorException(x)
+      Err(msg) => return PutTableBucketMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return PutTableBucketMaintenanceConfigurationErr.NotFoundException(x)
+      Err(msg) => return PutTableBucketMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return PutTableBucketMaintenanceConfigurationErr.TooManyRequestsException(x)
+      Err(msg) => return PutTableBucketMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutTableBucketMaintenanceConfigurationErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates a new maintenance configuration or replaces an existing
+/// maintenance configuration for a table bucket. For more information, see
+/// Amazon S3 table bucket maintenance in the Amazon Simple Storage Service
+/// User Guide . Permissions You must have the
+/// s3tables:PutTableBucketMaintenanceConfiguration permission to use this
+/// operation.
+pub fn (c: Client) put_table_bucket_maintenance_configuration(input: PutTableBucketMaintenanceConfigurationRequest) -> () ! PutTableBucketMaintenanceConfigurationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_table_bucket_maintenance_configuration(c.params, input)) ?? e => return Err(PutTableBucketMaintenanceConfigurationErr.InvalidInput(e))
+  var req = serialize_put_table_bucket_maintenance_configuration(ep, input, "") ?? e => return Err(PutTableBucketMaintenanceConfigurationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTableBucketMaintenanceConfigurationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_table_bucket_maintenance_configuration_error(resp))
+  }
+  deserialize_put_table_bucket_maintenance_configuration(resp) ?? e => Err(PutTableBucketMaintenanceConfigurationErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_table_bucket_metrics_configuration(base: EndpointParameters, input: PutTableBucketMetricsConfigurationRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTableBucketMetricsConfiguration.
+pub fn serialize_put_table_bucket_metrics_configuration(ep: rest.Endpoint, input: PutTableBucketMetricsConfigurationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_table_bucket_arn = match input.table_bucket_arn {
+    Some(v) => v
+    None => return Err("input member tableBucketARN is required")
+  }
+  if label_table_bucket_arn == "" {
+    return Err("input member tableBucketARN must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/buckets/${rest.escape(label_table_bucket_arn, false)}/metrics"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_bucket_metrics_configuration(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of PutTableBucketMetricsConfiguration.
+pub enum PutTableBucketMetricsConfigurationErr {
+  BadRequestException(e: BadRequestException)
+  ConflictException(e: ConflictException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutTableBucketMetricsConfigurationErr) display() -> Str {
+  match e {
+    BadRequestException(x) => "BadRequestException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalServerErrorException(x) => "InternalServerErrorException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_table_bucket_metrics_configuration_error(resp: http.Response) -> PutTableBucketMetricsConfigurationErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BadRequestException" => match read_error_bad_request_exception(resp, body) {
+      Ok(x) => return PutTableBucketMetricsConfigurationErr.BadRequestException(x)
+      Err(msg) => return PutTableBucketMetricsConfigurationErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return PutTableBucketMetricsConfigurationErr.ConflictException(x)
+      Err(msg) => return PutTableBucketMetricsConfigurationErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return PutTableBucketMetricsConfigurationErr.ForbiddenException(x)
+      Err(msg) => return PutTableBucketMetricsConfigurationErr.Deserialize(msg)
+    }
+    "InternalServerErrorException" => match read_error_internal_server_error_exception(resp, body) {
+      Ok(x) => return PutTableBucketMetricsConfigurationErr.InternalServerErrorException(x)
+      Err(msg) => return PutTableBucketMetricsConfigurationErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return PutTableBucketMetricsConfigurationErr.NotFoundException(x)
+      Err(msg) => return PutTableBucketMetricsConfigurationErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return PutTableBucketMetricsConfigurationErr.TooManyRequestsException(x)
+      Err(msg) => return PutTableBucketMetricsConfigurationErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutTableBucketMetricsConfigurationErr.Api(restjson.api_error(resp, body))
+}
+
+/// Sets the metrics configuration for a table bucket. Permissions You must
+/// have the s3tables:PutTableBucketMetricsConfiguration permission to use
+/// this operation.
+pub fn (c: Client) put_table_bucket_metrics_configuration(input: PutTableBucketMetricsConfigurationRequest) -> () ! PutTableBucketMetricsConfigurationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_table_bucket_metrics_configuration(c.params, input)) ?? e => return Err(PutTableBucketMetricsConfigurationErr.InvalidInput(e))
+  var req = serialize_put_table_bucket_metrics_configuration(ep, input, "") ?? e => return Err(PutTableBucketMetricsConfigurationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTableBucketMetricsConfigurationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_table_bucket_metrics_configuration_error(resp))
+  }
+  deserialize_put_table_bucket_metrics_configuration(resp) ?? e => Err(PutTableBucketMetricsConfigurationErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_table_bucket_policy(base: EndpointParameters, input: PutTableBucketPolicyRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTableBucketPolicy.
+pub fn serialize_put_table_bucket_policy(ep: rest.Endpoint, input: PutTableBucketPolicyRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_table_bucket_arn = match input.table_bucket_arn {
+    Some(v) => v
+    None => return Err("input member tableBucketARN is required")
+  }
+  if label_table_bucket_arn == "" {
+    return Err("input member tableBucketARN must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.resource_policy {
+    fs.push(("resourcePolicy", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/buckets/${rest.escape(label_table_bucket_arn, false)}/policy"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_bucket_policy(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of PutTableBucketPolicy.
+pub enum PutTableBucketPolicyErr {
+  BadRequestException(e: BadRequestException)
+  ConflictException(e: ConflictException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutTableBucketPolicyErr) display() -> Str {
+  match e {
+    BadRequestException(x) => "BadRequestException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalServerErrorException(x) => "InternalServerErrorException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_table_bucket_policy_error(resp: http.Response) -> PutTableBucketPolicyErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BadRequestException" => match read_error_bad_request_exception(resp, body) {
+      Ok(x) => return PutTableBucketPolicyErr.BadRequestException(x)
+      Err(msg) => return PutTableBucketPolicyErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return PutTableBucketPolicyErr.ConflictException(x)
+      Err(msg) => return PutTableBucketPolicyErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return PutTableBucketPolicyErr.ForbiddenException(x)
+      Err(msg) => return PutTableBucketPolicyErr.Deserialize(msg)
+    }
+    "InternalServerErrorException" => match read_error_internal_server_error_exception(resp, body) {
+      Ok(x) => return PutTableBucketPolicyErr.InternalServerErrorException(x)
+      Err(msg) => return PutTableBucketPolicyErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return PutTableBucketPolicyErr.NotFoundException(x)
+      Err(msg) => return PutTableBucketPolicyErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return PutTableBucketPolicyErr.TooManyRequestsException(x)
+      Err(msg) => return PutTableBucketPolicyErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutTableBucketPolicyErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates a new table bucket policy or replaces an existing table bucket
+/// policy for a table bucket. For more information, see Adding a table
+/// bucket policy in the Amazon Simple Storage Service User Guide .
+/// Permissions You must have the s3tables:PutTableBucketPolicy permission
+/// to use this operation.
+pub fn (c: Client) put_table_bucket_policy(input: PutTableBucketPolicyRequest) -> () ! PutTableBucketPolicyErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_table_bucket_policy(c.params, input)) ?? e => return Err(PutTableBucketPolicyErr.InvalidInput(e))
+  var req = serialize_put_table_bucket_policy(ep, input, "") ?? e => return Err(PutTableBucketPolicyErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTableBucketPolicyErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_table_bucket_policy_error(resp))
+  }
+  deserialize_put_table_bucket_policy(resp) ?? e => Err(PutTableBucketPolicyErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_table_bucket_replication(base: EndpointParameters, input: PutTableBucketReplicationRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTableBucketReplication.
+pub fn serialize_put_table_bucket_replication(ep: rest.Endpoint, input: PutTableBucketReplicationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  if let Some(v) = input.table_bucket_arn {
+    qs.push(("tableBucketARN", v))
+  }
+  if let Some(v) = input.version_token {
+    qs.push(("versionToken", v))
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.configuration {
+    fs.push(("configuration", json_of_table_bucket_replication_configuration(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/table-bucket-replication"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_bucket_replication(resp: http.Response) -> PutTableBucketReplicationResponse ! Str {
+  var out = PutTableBucketReplicationResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "versionToken" => out.version_token = jsonv.read_str(fv)?
+      "status" => out.status = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of PutTableBucketReplication.
+pub enum PutTableBucketReplicationErr {
+  AccessDeniedException(e: AccessDeniedException)
+  BadRequestException(e: BadRequestException)
+  ConflictException(e: ConflictException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutTableBucketReplicationErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    BadRequestException(x) => "BadRequestException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalServerErrorException(x) => "InternalServerErrorException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_table_bucket_replication_error(resp: http.Response) -> PutTableBucketReplicationErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return PutTableBucketReplicationErr.AccessDeniedException(x)
+      Err(msg) => return PutTableBucketReplicationErr.Deserialize(msg)
+    }
+    "BadRequestException" => match read_error_bad_request_exception(resp, body) {
+      Ok(x) => return PutTableBucketReplicationErr.BadRequestException(x)
+      Err(msg) => return PutTableBucketReplicationErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return PutTableBucketReplicationErr.ConflictException(x)
+      Err(msg) => return PutTableBucketReplicationErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return PutTableBucketReplicationErr.ForbiddenException(x)
+      Err(msg) => return PutTableBucketReplicationErr.Deserialize(msg)
+    }
+    "InternalServerErrorException" => match read_error_internal_server_error_exception(resp, body) {
+      Ok(x) => return PutTableBucketReplicationErr.InternalServerErrorException(x)
+      Err(msg) => return PutTableBucketReplicationErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return PutTableBucketReplicationErr.NotFoundException(x)
+      Err(msg) => return PutTableBucketReplicationErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return PutTableBucketReplicationErr.TooManyRequestsException(x)
+      Err(msg) => return PutTableBucketReplicationErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutTableBucketReplicationErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates or updates the replication configuration for a table bucket.
+/// This operation defines how tables in the source bucket are replicated to
+/// destination buckets. Replication helps ensure data availability and
+/// disaster recovery across regions or accounts. Permissions You must have
+/// the s3tables:PutTableBucketReplication permission to use this operation.
+/// The IAM role specified in the configuration must have permissions to
+/// read from the source bucket and write permissions to all destination
+/// buckets. You must also have the following permissions: s3tables:GetTable
+/// permission on the source table. s3tables:ListTables permission on the
+/// bucket containing the table. s3tables:CreateTable permission for the
+/// destination. s3tables:CreateNamespace permission for the destination.
+/// s3tables:GetTableMaintenanceConfig permission for the source bucket.
+/// s3tables:PutTableMaintenanceConfig permission for the destination
+/// bucket. You must have iam:PassRole permission with condition allowing
+/// roles to be passed to replication.s3tables.amazonaws.com .
+pub fn (c: Client) put_table_bucket_replication(input: PutTableBucketReplicationRequest) -> PutTableBucketReplicationResponse ! PutTableBucketReplicationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_table_bucket_replication(c.params, input)) ?? e => return Err(PutTableBucketReplicationErr.InvalidInput(e))
+  var req = serialize_put_table_bucket_replication(ep, input, "") ?? e => return Err(PutTableBucketReplicationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTableBucketReplicationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_table_bucket_replication_error(resp))
+  }
+  deserialize_put_table_bucket_replication(resp) ?? e => Err(PutTableBucketReplicationErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_table_bucket_storage_class(base: EndpointParameters, input: PutTableBucketStorageClassRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTableBucketStorageClass.
+pub fn serialize_put_table_bucket_storage_class(ep: rest.Endpoint, input: PutTableBucketStorageClassRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_table_bucket_arn = match input.table_bucket_arn {
+    Some(v) => v
+    None => return Err("input member tableBucketARN is required")
+  }
+  if label_table_bucket_arn == "" {
+    return Err("input member tableBucketARN must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.storage_class_configuration {
+    fs.push(("storageClassConfiguration", json_of_storage_class_configuration(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/buckets/${rest.escape(label_table_bucket_arn, false)}/storage-class"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_bucket_storage_class(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of PutTableBucketStorageClass.
+pub enum PutTableBucketStorageClassErr {
+  BadRequestException(e: BadRequestException)
+  ConflictException(e: ConflictException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutTableBucketStorageClassErr) display() -> Str {
+  match e {
+    BadRequestException(x) => "BadRequestException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalServerErrorException(x) => "InternalServerErrorException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_table_bucket_storage_class_error(resp: http.Response) -> PutTableBucketStorageClassErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BadRequestException" => match read_error_bad_request_exception(resp, body) {
+      Ok(x) => return PutTableBucketStorageClassErr.BadRequestException(x)
+      Err(msg) => return PutTableBucketStorageClassErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return PutTableBucketStorageClassErr.ConflictException(x)
+      Err(msg) => return PutTableBucketStorageClassErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return PutTableBucketStorageClassErr.ForbiddenException(x)
+      Err(msg) => return PutTableBucketStorageClassErr.Deserialize(msg)
+    }
+    "InternalServerErrorException" => match read_error_internal_server_error_exception(resp, body) {
+      Ok(x) => return PutTableBucketStorageClassErr.InternalServerErrorException(x)
+      Err(msg) => return PutTableBucketStorageClassErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return PutTableBucketStorageClassErr.NotFoundException(x)
+      Err(msg) => return PutTableBucketStorageClassErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return PutTableBucketStorageClassErr.TooManyRequestsException(x)
+      Err(msg) => return PutTableBucketStorageClassErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutTableBucketStorageClassErr.Api(restjson.api_error(resp, body))
+}
+
+/// Sets or updates the storage class configuration for a table bucket. This
+/// configuration serves as the default storage class for all new tables
+/// created in the bucket, allowing you to optimize storage costs at the
+/// bucket level. Permissions You must have the
+/// s3tables:PutTableBucketStorageClass permission to use this operation.
+pub fn (c: Client) put_table_bucket_storage_class(input: PutTableBucketStorageClassRequest) -> () ! PutTableBucketStorageClassErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_table_bucket_storage_class(c.params, input)) ?? e => return Err(PutTableBucketStorageClassErr.InvalidInput(e))
+  var req = serialize_put_table_bucket_storage_class(ep, input, "") ?? e => return Err(PutTableBucketStorageClassErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTableBucketStorageClassErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_table_bucket_storage_class_error(resp))
+  }
+  deserialize_put_table_bucket_storage_class(resp) ?? e => Err(PutTableBucketStorageClassErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_table_maintenance_configuration(base: EndpointParameters, input: PutTableMaintenanceConfigurationRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTableMaintenanceConfiguration.
+pub fn serialize_put_table_maintenance_configuration(ep: rest.Endpoint, input: PutTableMaintenanceConfigurationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_table_bucket_arn = match input.table_bucket_arn {
+    Some(v) => v
+    None => return Err("input member tableBucketARN is required")
+  }
+  if label_table_bucket_arn == "" {
+    return Err("input member tableBucketARN must not be empty")
+  }
+  let label_namespace = match input.namespace {
+    Some(v) => v
+    None => return Err("input member namespace is required")
+  }
+  if label_namespace == "" {
+    return Err("input member namespace must not be empty")
+  }
+  let label_name = match input.name {
+    Some(v) => v
+    None => return Err("input member name is required")
+  }
+  if label_name == "" {
+    return Err("input member name must not be empty")
+  }
+  let label_type_value = match input.type_value {
+    Some(v) => v.value()
+    None => return Err("input member type is required")
+  }
+  if label_type_value == "" {
+    return Err("input member type must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.value {
+    fs.push(("value", json_of_table_maintenance_configuration_value(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/tables/${rest.escape(label_table_bucket_arn, false)}/${rest.escape(label_namespace, false)}/${rest.escape(label_name, false)}/maintenance/${rest.escape(label_type_value, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_maintenance_configuration(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of PutTableMaintenanceConfiguration.
+pub enum PutTableMaintenanceConfigurationErr {
+  BadRequestException(e: BadRequestException)
+  ConflictException(e: ConflictException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutTableMaintenanceConfigurationErr) display() -> Str {
+  match e {
+    BadRequestException(x) => "BadRequestException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalServerErrorException(x) => "InternalServerErrorException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_table_maintenance_configuration_error(resp: http.Response) -> PutTableMaintenanceConfigurationErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BadRequestException" => match read_error_bad_request_exception(resp, body) {
+      Ok(x) => return PutTableMaintenanceConfigurationErr.BadRequestException(x)
+      Err(msg) => return PutTableMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return PutTableMaintenanceConfigurationErr.ConflictException(x)
+      Err(msg) => return PutTableMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return PutTableMaintenanceConfigurationErr.ForbiddenException(x)
+      Err(msg) => return PutTableMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "InternalServerErrorException" => match read_error_internal_server_error_exception(resp, body) {
+      Ok(x) => return PutTableMaintenanceConfigurationErr.InternalServerErrorException(x)
+      Err(msg) => return PutTableMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return PutTableMaintenanceConfigurationErr.NotFoundException(x)
+      Err(msg) => return PutTableMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return PutTableMaintenanceConfigurationErr.TooManyRequestsException(x)
+      Err(msg) => return PutTableMaintenanceConfigurationErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutTableMaintenanceConfigurationErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates a new maintenance configuration or replaces an existing
+/// maintenance configuration for a table. For more information, see S3
+/// Tables maintenance in the Amazon Simple Storage Service User Guide .
+/// Permissions You must have the s3tables:PutTableMaintenanceConfiguration
+/// permission to use this operation.
+pub fn (c: Client) put_table_maintenance_configuration(input: PutTableMaintenanceConfigurationRequest) -> () ! PutTableMaintenanceConfigurationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_table_maintenance_configuration(c.params, input)) ?? e => return Err(PutTableMaintenanceConfigurationErr.InvalidInput(e))
+  var req = serialize_put_table_maintenance_configuration(ep, input, "") ?? e => return Err(PutTableMaintenanceConfigurationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTableMaintenanceConfigurationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_table_maintenance_configuration_error(resp))
+  }
+  deserialize_put_table_maintenance_configuration(resp) ?? e => Err(PutTableMaintenanceConfigurationErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_table_policy(base: EndpointParameters, input: PutTablePolicyRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTablePolicy.
+pub fn serialize_put_table_policy(ep: rest.Endpoint, input: PutTablePolicyRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_table_bucket_arn = match input.table_bucket_arn {
+    Some(v) => v
+    None => return Err("input member tableBucketARN is required")
+  }
+  if label_table_bucket_arn == "" {
+    return Err("input member tableBucketARN must not be empty")
+  }
+  let label_namespace = match input.namespace {
+    Some(v) => v
+    None => return Err("input member namespace is required")
+  }
+  if label_namespace == "" {
+    return Err("input member namespace must not be empty")
+  }
+  let label_name = match input.name {
+    Some(v) => v
+    None => return Err("input member name is required")
+  }
+  if label_name == "" {
+    return Err("input member name must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.resource_policy {
+    fs.push(("resourcePolicy", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/tables/${rest.escape(label_table_bucket_arn, false)}/${rest.escape(label_namespace, false)}/${rest.escape(label_name, false)}/policy"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_policy(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of PutTablePolicy.
+pub enum PutTablePolicyErr {
+  BadRequestException(e: BadRequestException)
+  ConflictException(e: ConflictException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutTablePolicyErr) display() -> Str {
+  match e {
+    BadRequestException(x) => "BadRequestException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalServerErrorException(x) => "InternalServerErrorException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_table_policy_error(resp: http.Response) -> PutTablePolicyErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BadRequestException" => match read_error_bad_request_exception(resp, body) {
+      Ok(x) => return PutTablePolicyErr.BadRequestException(x)
+      Err(msg) => return PutTablePolicyErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return PutTablePolicyErr.ConflictException(x)
+      Err(msg) => return PutTablePolicyErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return PutTablePolicyErr.ForbiddenException(x)
+      Err(msg) => return PutTablePolicyErr.Deserialize(msg)
+    }
+    "InternalServerErrorException" => match read_error_internal_server_error_exception(resp, body) {
+      Ok(x) => return PutTablePolicyErr.InternalServerErrorException(x)
+      Err(msg) => return PutTablePolicyErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return PutTablePolicyErr.NotFoundException(x)
+      Err(msg) => return PutTablePolicyErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return PutTablePolicyErr.TooManyRequestsException(x)
+      Err(msg) => return PutTablePolicyErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutTablePolicyErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates a new table policy or replaces an existing table policy for a
+/// table. For more information, see Adding a table policy in the Amazon
+/// Simple Storage Service User Guide . Permissions You must have the
+/// s3tables:PutTablePolicy permission to use this operation.
+pub fn (c: Client) put_table_policy(input: PutTablePolicyRequest) -> () ! PutTablePolicyErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_table_policy(c.params, input)) ?? e => return Err(PutTablePolicyErr.InvalidInput(e))
+  var req = serialize_put_table_policy(ep, input, "") ?? e => return Err(PutTablePolicyErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTablePolicyErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_table_policy_error(resp))
+  }
+  deserialize_put_table_policy(resp) ?? e => Err(PutTablePolicyErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_table_record_expiration_configuration(base: EndpointParameters, input: PutTableRecordExpirationConfigurationRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTableRecordExpirationConfiguration.
+pub fn serialize_put_table_record_expiration_configuration(ep: rest.Endpoint, input: PutTableRecordExpirationConfigurationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  if let Some(v) = input.table_arn {
+    qs.push(("tableArn", v))
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.value {
+    fs.push(("value", json_of_table_record_expiration_configuration_value(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/table-record-expiration"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_record_expiration_configuration(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of PutTableRecordExpirationConfiguration.
+pub enum PutTableRecordExpirationConfigurationErr {
+  BadRequestException(e: BadRequestException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  MethodNotAllowedException(e: MethodNotAllowedException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutTableRecordExpirationConfigurationErr) display() -> Str {
+  match e {
+    BadRequestException(x) => "BadRequestException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalServerErrorException(x) => "InternalServerErrorException: ${x:?}"
+    MethodNotAllowedException(x) => "MethodNotAllowedException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_table_record_expiration_configuration_error(resp: http.Response) -> PutTableRecordExpirationConfigurationErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BadRequestException" => match read_error_bad_request_exception(resp, body) {
+      Ok(x) => return PutTableRecordExpirationConfigurationErr.BadRequestException(x)
+      Err(msg) => return PutTableRecordExpirationConfigurationErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return PutTableRecordExpirationConfigurationErr.ForbiddenException(x)
+      Err(msg) => return PutTableRecordExpirationConfigurationErr.Deserialize(msg)
+    }
+    "InternalServerErrorException" => match read_error_internal_server_error_exception(resp, body) {
+      Ok(x) => return PutTableRecordExpirationConfigurationErr.InternalServerErrorException(x)
+      Err(msg) => return PutTableRecordExpirationConfigurationErr.Deserialize(msg)
+    }
+    "MethodNotAllowedException" => match read_error_method_not_allowed_exception(resp, body) {
+      Ok(x) => return PutTableRecordExpirationConfigurationErr.MethodNotAllowedException(x)
+      Err(msg) => return PutTableRecordExpirationConfigurationErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return PutTableRecordExpirationConfigurationErr.NotFoundException(x)
+      Err(msg) => return PutTableRecordExpirationConfigurationErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return PutTableRecordExpirationConfigurationErr.TooManyRequestsException(x)
+      Err(msg) => return PutTableRecordExpirationConfigurationErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutTableRecordExpirationConfigurationErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates or updates the expiration configuration settings for records in
+/// a table, including the status of the configuration. If you enable record
+/// expiration for a table, records expire and are automatically removed
+/// from the table after the number of days that you specify. Permissions
+/// You must have the s3tables:PutTableRecordExpirationConfiguration
+/// permission to use this operation.
+pub fn (c: Client) put_table_record_expiration_configuration(input: PutTableRecordExpirationConfigurationRequest) -> () ! PutTableRecordExpirationConfigurationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_table_record_expiration_configuration(c.params, input)) ?? e => return Err(PutTableRecordExpirationConfigurationErr.InvalidInput(e))
+  var req = serialize_put_table_record_expiration_configuration(ep, input, "") ?? e => return Err(PutTableRecordExpirationConfigurationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTableRecordExpirationConfigurationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_table_record_expiration_configuration_error(resp))
+  }
+  deserialize_put_table_record_expiration_configuration(resp) ?? e => Err(PutTableRecordExpirationConfigurationErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_table_replication(base: EndpointParameters, input: PutTableReplicationRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutTableReplication.
+pub fn serialize_put_table_replication(ep: rest.Endpoint, input: PutTableReplicationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  if let Some(v) = input.table_arn {
+    qs.push(("tableArn", v))
+  }
+  if let Some(v) = input.version_token {
+    qs.push(("versionToken", v))
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.configuration {
+    fs.push(("configuration", json_of_table_replication_configuration(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/table-replication"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_table_replication(resp: http.Response) -> PutTableReplicationResponse ! Str {
+  var out = PutTableReplicationResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "versionToken" => out.version_token = jsonv.read_str(fv)?
+      "status" => out.status = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of PutTableReplication.
+pub enum PutTableReplicationErr {
+  AccessDeniedException(e: AccessDeniedException)
+  BadRequestException(e: BadRequestException)
+  ConflictException(e: ConflictException)
+  ForbiddenException(e: ForbiddenException)
+  InternalServerErrorException(e: InternalServerErrorException)
+  NotFoundException(e: NotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
 pub fn (e: PutTableReplicationErr) display() -> Str {
   match e {
     AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
@@ -372,30 +1648,32 @@ pub fn deserialize_start_table_migration_error(resp: http.Response) -> StartTabl
 /// Starts migrating an Amazon Web Services Glue Data Catalog table into a
 /// new table in a table bucket. The migration runs asynchronously: this
 /// operation returns the migration ID and its initial state, and you track
-/// progress with GetTableMigration . The namespace must already exist, and
-/// a table with the specified name must not. The migration creates the
-/// table during planning and commits data to it as it runs. Until you call
-/// CompleteTableMigration , you can read the table but you can't write to
-/// it. If the migration fails or is cancelled, the table and the data
-/// already committed to it remain. The migration first checks the source
-/// and the destination, and writes the table compatibility and object
-/// compatibility reports to the bucket that you specify in migrationOutput
-/// . If you set reviewMigrationPlan to true , the migration waits in the
-/// pendingReview state so that you can review the reports, and continues
-/// only when you call UpdateTableMigration with requestedState set to
-/// queued . If you don't continue or cancel the migration within 30 days,
-/// the migration fails. Otherwise it continues to migrate the data, and
-/// writes the object migration report when the migration ends. If planning
-/// fails, the migration writes no object migration report. Permissions You
-/// must have the s3tables:StartTableMigration permission to use this
-/// operation. You must have the iam:PassRole permission on the role that
-/// you specify in roleARN , with a condition that allows passing it to
-/// migration.s3tables.amazonaws.com . The associated resource is the table
-/// bucket. If destinationTable specifies SSE-KMS encryption, you must have
-/// the kms:DescribeKey and kms:GenerateDataKey permissions on the KMS key.
-/// You must also grant the S3 Tables maintenance principal access to the
-/// key. For more information, see Permissions requirements for S3 Tables
-/// SSE-KMS encryption .
+/// progress with GetTableMigration . The namespace must already exist. If a
+/// table with the specified name already exists, the request fails with a
+/// ConflictException . The request has no client token. If a request times
+/// out, call ListTableMigrations to check whether the migration started
+/// before you retry. The migration creates the table during planning and
+/// commits data to it as it runs. Until you call CompleteTableMigration ,
+/// you can read the table, but you can't write to it. If the migration
+/// fails or is cancelled, the table and the data already committed to it
+/// remain. The migration first checks the source and the destination, and
+/// writes the table compatibility and object compatibility reports to the
+/// bucket that you specify in migrationOutput . If you set
+/// reviewMigrationPlan to true , the migration waits in the pendingReview
+/// state so that you can review the reports, and continues only when you
+/// call UpdateTableMigration with requestedState set to queued . Otherwise,
+/// it continues to migrate the data, and writes the object migration report
+/// when the migration ends. If planning fails, the migration writes no
+/// object migration report. Permissions You must have the
+/// s3tables:StartTableMigration permission to use this operation. You must
+/// have the iam:PassRole permission on the role that you specify in roleARN
+/// , with a condition that allows passing it to
+/// migration.s3tables.amazonaws.com . Set the iam:AssociatedResourceArn
+/// condition key to the table bucket ARN. If destinationTable specifies
+/// SSE-KMS encryption, you must have the kms:DescribeKey and
+/// kms:GenerateDataKey permissions on the KMS key. You must also grant the
+/// S3 Tables maintenance principal access to the key. For more information,
+/// see Permissions requirements for S3 Tables SSE-KMS encryption .
 pub fn (c: Client) start_table_migration(input: StartTableMigrationRequest) -> StartTableMigrationResponse ! StartTableMigrationErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_start_table_migration(c.params, input)) ?? e => return Err(StartTableMigrationErr.InvalidInput(e))
   var req = serialize_start_table_migration(ep, input, "") ?? e => return Err(StartTableMigrationErr.InvalidInput(e))
@@ -541,19 +1819,22 @@ pub fn deserialize_sync_table_migration_error(resp: http.Response) -> SyncTableM
 /// sync, such as added and deleted source objects, into the destination
 /// table. The sync runs asynchronously: this operation returns the
 /// migration ID of the sync and its initial state, and you track progress
-/// with GetTableMigration . A sync uses the source, destination and data
+/// with GetTableMigration . A sync uses the source, destination, and data
 /// migration settings of the table's migration, and plans the work and
 /// writes its reports in the same way as StartTableMigration . You can sync
-/// after a start or sync that succeeded, failed or was cancelled, if an
+/// after a start or sync that succeeded, failed, or was cancelled, if an
 /// earlier start or sync of the table has a valid plan ( hasValidPlan ).
 /// You can't sync a table while a start or sync is in progress for it, and
-/// you can sync a table until you call CompleteTableMigration for it. If a
-/// source object that an earlier migration migrated has since been
-/// overwritten, the sync fails. Permissions You must have the
-/// s3tables:SyncTableMigration permission to use this operation. You must
-/// have the iam:PassRole permission on the role that you specify in roleARN
-/// , with a condition that allows passing it to
-/// migration.s3tables.amazonaws.com . The associated resource is the table.
+/// you can sync a table until you call CompleteTableMigration for it. If
+/// you overwrite a source object after an earlier migration migrated it,
+/// the sync fails. If no earlier start or sync of the table has a valid
+/// plan, you can't sync the table. To migrate it again, delete the
+/// destination table and start a new migration. Permissions You must have
+/// the s3tables:SyncTableMigration permission to use this operation. You
+/// must have the iam:PassRole permission on the role that you specify in
+/// roleARN , with a condition that allows passing it to
+/// migration.s3tables.amazonaws.com . Set the iam:AssociatedResourceArn
+/// condition key to the table ARN.
 pub fn (c: Client) sync_table_migration(input: SyncTableMigrationRequest) -> SyncTableMigrationResponse ! SyncTableMigrationErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_sync_table_migration(c.params, input)) ?? e => return Err(SyncTableMigrationErr.InvalidInput(e))
   var req = serialize_sync_table_migration(ep, input, "") ?? e => return Err(SyncTableMigrationErr.InvalidInput(e))
@@ -681,8 +1962,9 @@ pub fn deserialize_tag_resource_error(resp: http.Response) -> TagResourceErr {
 /// pair. Tags can help you organize, track costs for, and control access to
 /// your resources. You can add up to 50 tags for each S3 resource. For a
 /// list of S3 resources that support tagging, see Managing tags for Amazon
-/// S3 resources . Permissions For tables and table buckets, you must have
-/// the s3tables:TagResource permission to use this operation.
+/// S3 resources . Permissions For tables, table buckets, and S3 Storage
+/// Lens for Tables configurations, you must have the s3tables:TagResource
+/// permission to use this operation.
 pub fn (c: Client) tag_resource(input: TagResourceRequest) -> TagResourceResponse ! TagResourceErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_tag_resource(c.params, input)) ?? e => return Err(TagResourceErr.InvalidInput(e))
   var req = serialize_tag_resource(ep, input, "") ?? e => return Err(TagResourceErr.InvalidInput(e))
@@ -807,8 +2089,9 @@ pub fn deserialize_untag_resource_error(resp: http.Response) -> UntagResourceErr
 /// Removes the specified user-defined tags from an Amazon S3 Tables
 /// resource. You can pass one or more tag keys. For a list of S3 resources
 /// that support tagging, see Managing tags for Amazon S3 resources .
-/// Permissions For tables and table buckets, you must have the
-/// s3tables:UntagResource permission to use this operation.
+/// Permissions For tables, table buckets, and S3 Storage Lens for Tables
+/// configurations, you must have the s3tables:UntagResource permission to
+/// use this operation.
 pub fn (c: Client) untag_resource(input: UntagResourceRequest) -> UntagResourceResponse ! UntagResourceErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_untag_resource(c.params, input)) ?? e => return Err(UntagResourceErr.InvalidInput(e))
   var req = serialize_untag_resource(ep, input, "") ?? e => return Err(UntagResourceErr.InvalidInput(e))
@@ -1113,13 +2396,18 @@ pub fn deserialize_update_table_migration_error(resp: http.Response) -> UpdateTa
 /// Requests a state change for a migration. Identify the migration by its
 /// migrationId or by the tableARN of its destination table. Set
 /// requestedState to queued to continue a migration in the pendingReview
-/// state; the migration moves to queued or migrating . Set it to cancelled
-/// to cancel a migration in the new , planning , pendingReview , queued or
-/// migrating state; the migration moves to cancelling , finishes the work
-/// in progress, and then ends in the cancelled state, or in the failed
-/// state if any objects failed to migrate. Data that the migration already
-/// committed stays in the destination table. Permissions You must have the
-/// s3tables:UpdateTableMigration permission to use this operation.
+/// state. The migration then moves to queued or migrating . Set it to
+/// cancelled to cancel a migration that's new , planning , pendingReview ,
+/// queued , or migrating . A migration in the new state moves directly to
+/// cancelled . From the other states, the migration moves to cancelling and
+/// finishes the work in progress. It then ends in the cancelled state, or
+/// in the failed state if any objects failed to migrate. Data that the
+/// migration already committed stays in the destination table. If you
+/// request queued for a migration that's already queued or migrating , the
+/// request fails with a ConflictException . From any other state except
+/// pendingReview , it fails with a BadRequestException . Permissions You
+/// must have the s3tables:UpdateTableMigration permission to use this
+/// operation.
 pub fn (c: Client) update_table_migration(input: UpdateTableMigrationRequest) -> UpdateTableMigrationResponse ! UpdateTableMigrationErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_update_table_migration(c.params, input)) ?? e => return Err(UpdateTableMigrationErr.InvalidInput(e))
   var req = serialize_update_table_migration(ep, input, "") ?? e => return Err(UpdateTableMigrationErr.InvalidInput(e))

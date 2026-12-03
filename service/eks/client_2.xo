@@ -8,6 +8,87 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn endpoint_params_delete_cluster(base: EndpointParameters, input: DeleteClusterRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DeleteCluster.
+pub fn serialize_delete_cluster(ep: rest.Endpoint, input: DeleteClusterRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_name = match input.name {
+    Some(v) => v
+    None => return Err("input member name is required")
+  }
+  if label_name == "" {
+    return Err("input member name must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "DELETE",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/clusters/${rest.escape(label_name, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_delete_cluster(resp: http.Response) -> DeleteClusterResponse ! Str {
+  var out = DeleteClusterResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "cluster" => out.cluster = from_json_cluster(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of DeleteCluster.
+pub enum DeleteClusterErr {
+  ClientException(e: ClientException)
+  InvalidRequestException(e: InvalidRequestException)
+  ResourceInUseException(e: ResourceInUseException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ServerException(e: ServerException)
+  ServiceUnavailableException(e: ServiceUnavailableException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: DeleteClusterErr) display() -> Str {
+  match e {
+    ClientException(x) => "ClientException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    ResourceInUseException(x) => "ResourceInUseException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ServerException(x) => "ServerException: ${x:?}"
+    ServiceUnavailableException(x) => "ServiceUnavailableException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
 pub fn deserialize_delete_cluster_error(resp: http.Response) -> DeleteClusterErr {
   let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
   match restjson.error_code(resp, body) {
@@ -6589,6 +6670,9 @@ pub fn serialize_update_pod_identity_association(ep: rest.Endpoint, input: Updat
   if let Some(x) = input.policy {
     fs.push(("policy", json.Value.Str(x)))
   }
+  if let Some(x) = input.workload_identity_config {
+    fs.push(("workloadIdentityConfig", json_of_workload_identity_config_request(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/json"))
   if !body.is_empty() {
@@ -6675,26 +6759,26 @@ pub fn deserialize_update_pod_identity_association_error(resp: http.Response) ->
 }
 
 /// Updates a EKS Pod Identity association. In an update, you can change the
-/// IAM role, the target IAM role, or disableSessionTags . You must change
-/// at least one of these in an update. An association can't be moved
-/// between clusters, namespaces, or service accounts. If you need to edit
-/// the namespace or service account, you need to delete the association and
-/// then create a new association with your desired settings. Similar to
-/// Amazon Web Services IAM behavior, EKS Pod Identity associations are
-/// eventually consistent, and may take several seconds to be effective
-/// after the initial API call returns successfully. You must design your
-/// applications to account for these potential delays. We recommend that
-/// you don’t include association create/updates in the critical,
-/// high-availability code paths of your application. Instead, make changes
-/// in a separate initialization or setup routine that you run less
-/// frequently. You can set a target IAM role in the same or a different
-/// account for advanced scenarios. With a target role, EKS Pod Identity
-/// automatically performs two role assumptions in sequence: first assuming
-/// the role in the association that is in this account, then using those
-/// credentials to assume the target IAM role. This process provides your
-/// Pod with temporary credentials that have the permissions defined in the
-/// target role, allowing secure access to resources in another Amazon Web
-/// Services account.
+/// IAM role, the target IAM role, disableSessionTags , or
+/// workloadIdentityConfig . You must change at least one of these in an
+/// update. An association can't be moved between clusters, namespaces, or
+/// service accounts. If you need to edit the namespace or service account,
+/// you need to delete the association and then create a new association
+/// with your desired settings. Similar to Amazon Web Services IAM behavior,
+/// EKS Pod Identity associations are eventually consistent, and may take
+/// several seconds to be effective after the initial API call returns
+/// successfully. You must design your applications to account for these
+/// potential delays. We recommend that you don’t include association
+/// create/updates in the critical, high-availability code paths of your
+/// application. Instead, make changes in a separate initialization or setup
+/// routine that you run less frequently. You can set a target IAM role in
+/// the same or a different account for advanced scenarios. With a target
+/// role, EKS Pod Identity automatically performs two role assumptions in
+/// sequence: first assuming the role in the association that is in this
+/// account, then using those credentials to assume the target IAM role.
+/// This process provides your Pod with temporary credentials that have the
+/// permissions defined in the target role, allowing secure access to
+/// resources in another Amazon Web Services account.
 pub fn (c: Client) update_pod_identity_association(input: UpdatePodIdentityAssociationRequest) -> UpdatePodIdentityAssociationResponse ! UpdatePodIdentityAssociationErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_update_pod_identity_association(c.params, input)) ?? e => return Err(UpdatePodIdentityAssociationErr.InvalidInput(e))
   var req = serialize_update_pod_identity_association(ep, input, rest.uuid(c.rand)) ?? e => return Err(UpdatePodIdentityAssociationErr.InvalidInput(e))

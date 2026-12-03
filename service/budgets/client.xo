@@ -347,6 +347,28 @@ fn from_json_billing_view_health_status_exception(v: json.Value) -> BillingViewH
   Ok(out)
 }
 
+fn json_of_block_service_action_definition(v: BlockServiceActionDefinition) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.service {
+    fs.push(("Service", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_block_service_action_definition(v: json.Value) -> BlockServiceActionDefinition ! Str {
+  var out = BlockServiceActionDefinition{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Service" => out.service = BlockedService.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_budget(v: Budget) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.budget_name {
@@ -354,6 +376,12 @@ fn json_of_budget(v: Budget) -> json.Value {
   }
   if let Some(x) = v.budget_limit {
     fs.push(("BudgetLimit", json_of_spend(x)))
+  }
+  if let Some(x) = v.budget_limit_dimensions {
+    fs.push(("BudgetLimitDimensions", json_of_budget_limit_dimensions(x)))
+  }
+  if let Some(x) = v.spend_attributions {
+    fs.push(("SpendAttributions", json_of_spend_attributions(x)))
   }
   if let Some(x) = v.planned_budget_limits {
     fs.push(("PlannedBudgetLimits", json_of_planned_budget_limits(x)))
@@ -394,6 +422,9 @@ fn json_of_budget(v: Budget) -> json.Value {
   if let Some(x) = v.health_status {
     fs.push(("HealthStatus", json_of_health_status(x)))
   }
+  if let Some(x) = v.spend_summary {
+    fs.push(("SpendSummary", json_of_spend_summary(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -406,6 +437,8 @@ fn from_json_budget(v: json.Value) -> Budget ! Str {
     match k {
       "BudgetName" => out.budget_name = jsonv.read_str(fv)?
       "BudgetLimit" => out.budget_limit = from_json_spend(fv)?
+      "BudgetLimitDimensions" => out.budget_limit_dimensions = from_json_budget_limit_dimensions(fv)?
+      "SpendAttributions" => out.spend_attributions = from_json_spend_attributions(fv)?
       "PlannedBudgetLimits" => out.planned_budget_limits = from_json_planned_budget_limits(fv)?
       "CostFilters" => out.cost_filters = from_json_cost_filters(fv)?
       "CostTypes" => out.cost_types = from_json_cost_types(fv)?
@@ -419,8 +452,51 @@ fn from_json_budget(v: json.Value) -> Budget ! Str {
       "Metrics" => out.metrics = from_json_metrics(fv)?
       "BillingViewArn" => out.billing_view_arn = jsonv.read_str(fv)?
       "HealthStatus" => out.health_status = from_json_health_status(fv)?
+      "SpendSummary" => out.spend_summary = from_json_spend_summary(fv)?
       _ => {}
     }
+  }
+  Ok(out)
+}
+
+fn json_of_budget_limit_dimension(v: BudgetLimitDimension) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.type_value {
+    fs.push(("Type", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.key {
+    fs.push(("Key", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_budget_limit_dimension(v: json.Value) -> BudgetLimitDimension ! Str {
+  var out = BudgetLimitDimension{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Type" => out.type_value = BudgetLimitDimensionType.from(jsonv.read_str(fv)?)
+      "Key" => out.key = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_budget_limit_dimensions(v: List[BudgetLimitDimension]) -> json.Value {
+  json.Value.List(v.map(fn(x: BudgetLimitDimension) -> json.Value { json_of_budget_limit_dimension(x) }))
+}
+
+fn from_json_budget_limit_dimensions(v: json.Value) -> List[BudgetLimitDimension] ! Str {
+  var out: List[BudgetLimitDimension] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_budget_limit_dimension(fv)?)
   }
   Ok(out)
 }
@@ -973,6 +1049,9 @@ fn json_of_definition(v: Definition) -> json.Value {
   if let Some(x) = v.ssm_action_definition {
     fs.push(("SsmActionDefinition", json_of_ssm_action_definition(x)))
   }
+  if let Some(x) = v.block_service_action_definition {
+    fs.push(("BlockServiceActionDefinition", json_of_block_service_action_definition(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -986,6 +1065,7 @@ fn from_json_definition(v: json.Value) -> Definition ! Str {
       "IamActionDefinition" => out.iam_action_definition = from_json_iam_action_definition(fv)?
       "ScpActionDefinition" => out.scp_action_definition = from_json_scp_action_definition(fv)?
       "SsmActionDefinition" => out.ssm_action_definition = from_json_ssm_action_definition(fv)?
+      "BlockServiceActionDefinition" => out.block_service_action_definition = from_json_block_service_action_definition(fv)?
       _ => {}
     }
   }
@@ -1314,6 +1394,9 @@ fn json_of_describe_budget_actions_for_account_request(v: DescribeBudgetActionsF
   if let Some(x) = v.next_token {
     fs.push(("NextToken", json.Value.Str(x)))
   }
+  if let Some(x) = v.metrics {
+    fs.push(("Metrics", json_of_metrics_filter(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -1327,6 +1410,7 @@ fn from_json_describe_budget_actions_for_account_request(v: json.Value) -> Descr
       "AccountId" => out.account_id = jsonv.read_str(fv)?
       "MaxResults" => out.max_results = jsonv.read_int(fv)?
       "NextToken" => out.next_token = jsonv.read_str(fv)?
+      "Metrics" => out.metrics = from_json_metrics_filter(fv)?
       _ => {}
     }
   }
@@ -1430,6 +1514,9 @@ fn json_of_describe_budget_notifications_for_account_request(v: DescribeBudgetNo
   if let Some(x) = v.next_token {
     fs.push(("NextToken", json.Value.Str(x)))
   }
+  if let Some(x) = v.metrics {
+    fs.push(("Metrics", json_of_metrics_filter(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -1443,6 +1530,7 @@ fn from_json_describe_budget_notifications_for_account_request(v: json.Value) ->
       "AccountId" => out.account_id = jsonv.read_str(fv)?
       "MaxResults" => out.max_results = jsonv.read_int(fv)?
       "NextToken" => out.next_token = jsonv.read_str(fv)?
+      "Metrics" => out.metrics = from_json_metrics_filter(fv)?
       _ => {}
     }
   }
@@ -1591,6 +1679,154 @@ fn from_json_describe_budget_response(v: json.Value) -> DescribeBudgetResponse !
   Ok(out)
 }
 
+fn json_of_describe_budget_spend_for_principal_request(v: DescribeBudgetSpendForPrincipalRequest) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.account_id {
+    fs.push(("AccountId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.principal {
+    fs.push(("Principal", json_of_spend_principal(x)))
+  }
+  if let Some(x) = v.max_results {
+    fs.push(("MaxResults", json.Value.Int(x)))
+  }
+  if let Some(x) = v.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_describe_budget_spend_for_principal_request(v: json.Value) -> DescribeBudgetSpendForPrincipalRequest ! Str {
+  var out = DescribeBudgetSpendForPrincipalRequest{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "AccountId" => out.account_id = jsonv.read_str(fv)?
+      "Principal" => out.principal = from_json_spend_principal(fv)?
+      "MaxResults" => out.max_results = jsonv.read_int(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_describe_budget_spend_for_principal_response(v: DescribeBudgetSpendForPrincipalResponse) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.spend_by_budget {
+    fs.push(("SpendByBudget", json_of_per_budget_spend_item_list(x)))
+  }
+  if let Some(x) = v.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_describe_budget_spend_for_principal_response(v: json.Value) -> DescribeBudgetSpendForPrincipalResponse ! Str {
+  var out = DescribeBudgetSpendForPrincipalResponse{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "SpendByBudget" => out.spend_by_budget = from_json_per_budget_spend_item_list(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_describe_budget_spend_request(v: DescribeBudgetSpendRequest) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.account_id {
+    fs.push(("AccountId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.budget_name {
+    fs.push(("BudgetName", json.Value.Str(x)))
+  }
+  if let Some(x) = v.group_by {
+    fs.push(("GroupBy", json_of_group_definitions(x)))
+  }
+  if let Some(x) = v.filter_expression {
+    fs.push(("FilterExpression", json_of_expression(x)))
+  }
+  if let Some(x) = v.max_results {
+    fs.push(("MaxResults", json.Value.Int(x)))
+  }
+  if let Some(x) = v.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_describe_budget_spend_request(v: json.Value) -> DescribeBudgetSpendRequest ! Str {
+  var out = DescribeBudgetSpendRequest{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "AccountId" => out.account_id = jsonv.read_str(fv)?
+      "BudgetName" => out.budget_name = jsonv.read_str(fv)?
+      "GroupBy" => out.group_by = from_json_group_definitions(fv)?
+      "FilterExpression" => out.filter_expression = from_json_expression(fv)?
+      "MaxResults" => out.max_results = jsonv.read_int(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_describe_budget_spend_response(v: DescribeBudgetSpendResponse) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.budget_limit {
+    fs.push(("BudgetLimit", json_of_spend(x)))
+  }
+  if let Some(x) = v.budget_limit_dimensions {
+    fs.push(("BudgetLimitDimensions", json_of_budget_limit_dimensions(x)))
+  }
+  if let Some(x) = v.group_definitions {
+    fs.push(("GroupDefinitions", json_of_group_definitions(x)))
+  }
+  if let Some(x) = v.spend_by_group {
+    fs.push(("SpendByGroup", json_of_spend_group_list(x)))
+  }
+  if let Some(x) = v.time_period {
+    fs.push(("TimePeriod", json_of_time_period(x)))
+  }
+  if let Some(x) = v.last_updated_time {
+    fs.push(("LastUpdatedTime", jsonv.time(x, "epoch-seconds")))
+  }
+  if let Some(x) = v.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_describe_budget_spend_response(v: json.Value) -> DescribeBudgetSpendResponse ! Str {
+  var out = DescribeBudgetSpendResponse{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "BudgetLimit" => out.budget_limit = from_json_spend(fv)?
+      "BudgetLimitDimensions" => out.budget_limit_dimensions = from_json_budget_limit_dimensions(fv)?
+      "GroupDefinitions" => out.group_definitions = from_json_group_definitions(fv)?
+      "SpendByGroup" => out.spend_by_group = from_json_spend_group_list(fv)?
+      "TimePeriod" => out.time_period = from_json_time_period(fv)?
+      "LastUpdatedTime" => out.last_updated_time = jsonv.read_time(fv, "epoch-seconds")?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_describe_budgets_request(v: DescribeBudgetsRequest) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.account_id {
@@ -1604,6 +1840,9 @@ fn json_of_describe_budgets_request(v: DescribeBudgetsRequest) -> json.Value {
   }
   if let Some(x) = v.show_filter_expression {
     fs.push(("ShowFilterExpression", json.Value.Bool(x)))
+  }
+  if let Some(x) = v.metrics {
+    fs.push(("Metrics", json_of_metrics_filter(x)))
   }
   json.Value.Object(fs)
 }
@@ -1619,6 +1858,7 @@ fn from_json_describe_budgets_request(v: json.Value) -> DescribeBudgetsRequest !
       "MaxResults" => out.max_results = jsonv.read_int(fv)?
       "NextToken" => out.next_token = jsonv.read_str(fv)?
       "ShowFilterExpression" => out.show_filter_expression = jsonv.read_bool(fv)?
+      "Metrics" => out.metrics = from_json_metrics_filter(fv)?
       _ => {}
     }
   }
@@ -1917,6 +2157,9 @@ fn json_of_expression(v: Expression) -> json.Value {
   if let Some(x) = v.dimensions {
     fs.push(("Dimensions", json_of_expression_dimension_values(x)))
   }
+  if let Some(x) = v.identity_center_attributes {
+    fs.push(("IdentityCenterAttributes", json_of_identity_center_attribute_values(x)))
+  }
   if let Some(x) = v.tags {
     fs.push(("Tags", json_of_tag_values(x)))
   }
@@ -1940,6 +2183,7 @@ fn from_json_expression(v: json.Value) -> Expression ! Str {
       "And" => out.and = from_json_expressions(fv)?
       "Not" => out.not = from_json_expression(fv)?
       "Dimensions" => out.dimensions = from_json_expression_dimension_values(fv)?
+      "IdentityCenterAttributes" => out.identity_center_attributes = from_json_identity_center_attribute_values(fv)?
       "Tags" => out.tags = from_json_tag_values(fv)?
       "CostCategories" => out.cost_categories = from_json_cost_category_values(fv)?
       "ProductAttributes" => out.product_attributes = from_json_product_attribute_values(fv)?
@@ -1991,6 +2235,48 @@ fn from_json_expressions(v: json.Value) -> List[Expression] ! Str {
       continue
     }
     out.push(from_json_expression(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_group_definition(v: GroupDefinition) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.type_value {
+    fs.push(("Type", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.key {
+    fs.push(("Key", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_group_definition(v: json.Value) -> GroupDefinition ! Str {
+  var out = GroupDefinition{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Type" => out.type_value = BudgetLimitDimensionType.from(jsonv.read_str(fv)?)
+      "Key" => out.key = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_group_definitions(v: List[GroupDefinition]) -> json.Value {
+  json.Value.List(v.map(fn(x: GroupDefinition) -> json.Value { json_of_group_definition(x) }))
+}
+
+fn from_json_group_definitions(v: json.Value) -> List[GroupDefinition] ! Str {
+  var out: List[GroupDefinition] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_group_definition(fv)?)
   }
   Ok(out)
 }
@@ -2095,6 +2381,52 @@ fn from_json_iam_action_definition(v: json.Value) -> IamActionDefinition ! Str {
       "Roles" => out.roles = from_json_roles(fv)?
       "Groups" => out.groups = from_json_groups(fv)?
       "Users" => out.users = from_json_users(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_identity_center_attribute_value_list(v: List[Str]) -> json.Value {
+  json.Value.List(v.map(fn(x: Str) -> json.Value { json.Value.Str(x) }))
+}
+
+fn from_json_identity_center_attribute_value_list(v: json.Value) -> List[Str] ! Str {
+  var out: List[Str] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(jsonv.read_str(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_identity_center_attribute_values(v: IdentityCenterAttributeValues) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.key {
+    fs.push(("Key", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.values {
+    fs.push(("Values", json_of_identity_center_attribute_value_list(x)))
+  }
+  if let Some(x) = v.match_options {
+    fs.push(("MatchOptions", json_of_match_options(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_identity_center_attribute_values(v: json.Value) -> IdentityCenterAttributeValues ! Str {
+  var out = IdentityCenterAttributeValues{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Key" => out.key = IdentityCenterAttributeName.from(jsonv.read_str(fv)?)
+      "Values" => out.values = from_json_identity_center_attribute_value_list(fv)?
+      "MatchOptions" => out.match_options = from_json_match_options(fv)?
       _ => {}
     }
   }
@@ -2259,6 +2591,22 @@ fn from_json_metrics(v: json.Value) -> List[Metric] ! Str {
   Ok(out)
 }
 
+fn json_of_metrics_filter(v: List[Metric]) -> json.Value {
+  json.Value.List(v.map(fn(x: Metric) -> json.Value { json.Value.Str(x.value()) }))
+}
+
+fn from_json_metrics_filter(v: json.Value) -> List[Metric] ! Str {
+  var out: List[Metric] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(Metric.from(jsonv.read_str(fv)?))
+  }
+  Ok(out)
+}
+
 fn json_of_not_found_exception(v: NotFoundException) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.message {
@@ -2298,6 +2646,9 @@ fn json_of_notification(v: Notification) -> json.Value {
   if let Some(x) = v.notification_state {
     fs.push(("NotificationState", json.Value.Str(x.value())))
   }
+  if let Some(x) = v.in_alarm_count {
+    fs.push(("InAlarmCount", json.Value.Int(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -2313,6 +2664,7 @@ fn from_json_notification(v: json.Value) -> Notification ! Str {
       "Threshold" => out.threshold = jsonv.read_float(fv)?
       "ThresholdType" => out.threshold_type = ThresholdType.from(jsonv.read_str(fv)?)
       "NotificationState" => out.notification_state = NotificationState.from(jsonv.read_str(fv)?)
+      "InAlarmCount" => out.in_alarm_count = jsonv.read_int(fv)?
       _ => {}
     }
   }
@@ -2373,6 +2725,76 @@ fn from_json_notifications(v: json.Value) -> List[Notification] ! Str {
       continue
     }
     out.push(from_json_notification(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_per_budget_spend_item(v: PerBudgetSpendItem) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.budget_name {
+    fs.push(("BudgetName", json.Value.Str(x)))
+  }
+  if let Some(x) = v.budget_limit {
+    fs.push(("BudgetLimit", json_of_spend(x)))
+  }
+  if let Some(x) = v.time_period {
+    fs.push(("TimePeriod", json_of_time_period(x)))
+  }
+  if let Some(x) = v.spend {
+    fs.push(("Spend", json_of_spend(x)))
+  }
+  if let Some(x) = v.limit_status {
+    fs.push(("LimitStatus", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.last_usage_time {
+    fs.push(("LastUsageTime", jsonv.time(x, "epoch-seconds")))
+  }
+  if let Some(x) = v.budget_limit_dimensions {
+    fs.push(("BudgetLimitDimensions", json_of_budget_limit_dimensions(x)))
+  }
+  if let Some(x) = v.last_updated_time {
+    fs.push(("LastUpdatedTime", jsonv.time(x, "epoch-seconds")))
+  }
+  if let Some(x) = v.keys {
+    fs.push(("Keys", json_of_spend_group_keys(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_per_budget_spend_item(v: json.Value) -> PerBudgetSpendItem ! Str {
+  var out = PerBudgetSpendItem{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "BudgetName" => out.budget_name = jsonv.read_str(fv)?
+      "BudgetLimit" => out.budget_limit = from_json_spend(fv)?
+      "TimePeriod" => out.time_period = from_json_time_period(fv)?
+      "Spend" => out.spend = from_json_spend(fv)?
+      "LimitStatus" => out.limit_status = LimitStatus.from(jsonv.read_str(fv)?)
+      "LastUsageTime" => out.last_usage_time = jsonv.read_time(fv, "epoch-seconds")?
+      "BudgetLimitDimensions" => out.budget_limit_dimensions = from_json_budget_limit_dimensions(fv)?
+      "LastUpdatedTime" => out.last_updated_time = jsonv.read_time(fv, "epoch-seconds")?
+      "Keys" => out.keys = from_json_spend_group_keys(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_per_budget_spend_item_list(v: List[PerBudgetSpendItem]) -> json.Value {
+  json.Value.List(v.map(fn(x: PerBudgetSpendItem) -> json.Value { json_of_per_budget_spend_item(x) }))
+}
+
+fn from_json_per_budget_spend_item_list(v: json.Value) -> List[PerBudgetSpendItem] ! Str {
+  var out: List[PerBudgetSpendItem] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_per_budget_spend_item(fv)?)
   }
   Ok(out)
 }
@@ -2587,6 +3009,148 @@ fn from_json_spend(v: json.Value) -> Spend ! Str {
     match k {
       "Amount" => out.amount = jsonv.read_str(fv)?
       "Unit" => out.unit = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_spend_attributions(v: List[SpendAttribution]) -> json.Value {
+  json.Value.List(v.map(fn(x: SpendAttribution) -> json.Value { json.Value.Str(x.value()) }))
+}
+
+fn from_json_spend_attributions(v: json.Value) -> List[SpendAttribution] ! Str {
+  var out: List[SpendAttribution] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(SpendAttribution.from(jsonv.read_str(fv)?))
+  }
+  Ok(out)
+}
+
+fn json_of_spend_group(v: SpendGroup) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.keys {
+    fs.push(("Keys", json_of_spend_group_keys(x)))
+  }
+  if let Some(x) = v.spend {
+    fs.push(("Spend", json_of_spend(x)))
+  }
+  if let Some(x) = v.limit_status {
+    fs.push(("LimitStatus", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.last_usage_time {
+    fs.push(("LastUsageTime", jsonv.time(x, "epoch-seconds")))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_spend_group(v: json.Value) -> SpendGroup ! Str {
+  var out = SpendGroup{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Keys" => out.keys = from_json_spend_group_keys(fv)?
+      "Spend" => out.spend = from_json_spend(fv)?
+      "LimitStatus" => out.limit_status = LimitStatus.from(jsonv.read_str(fv)?)
+      "LastUsageTime" => out.last_usage_time = jsonv.read_time(fv, "epoch-seconds")?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_spend_group_keys(v: List[Str]) -> json.Value {
+  json.Value.List(v.map(fn(x: Str) -> json.Value { json.Value.Str(x) }))
+}
+
+fn from_json_spend_group_keys(v: json.Value) -> List[Str] ! Str {
+  var out: List[Str] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(jsonv.read_str(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_spend_group_list(v: List[SpendGroup]) -> json.Value {
+  json.Value.List(v.map(fn(x: SpendGroup) -> json.Value { json_of_spend_group(x) }))
+}
+
+fn from_json_spend_group_list(v: json.Value) -> List[SpendGroup] ! Str {
+  var out: List[SpendGroup] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_spend_group(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_spend_principal(v: SpendPrincipal) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.type_value {
+    fs.push(("Type", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.id {
+    fs.push(("Id", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_spend_principal(v: json.Value) -> SpendPrincipal ! Str {
+  var out = SpendPrincipal{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Type" => out.type_value = SpendPrincipalType.from(jsonv.read_str(fv)?)
+      "Id" => out.id = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_spend_summary(v: SpendSummary) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.principals_with_spend {
+    fs.push(("PrincipalsWithSpend", json.Value.Int(x)))
+  }
+  if let Some(x) = v.limits_reached {
+    fs.push(("LimitsReached", json.Value.Int(x)))
+  }
+  if let Some(x) = v.total_spend {
+    fs.push(("TotalSpend", json_of_spend(x)))
+  }
+  if let Some(x) = v.last_updated_time {
+    fs.push(("LastUpdatedTime", jsonv.time(x, "epoch-seconds")))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_spend_summary(v: json.Value) -> SpendSummary ! Str {
+  var out = SpendSummary{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "PrincipalsWithSpend" => out.principals_with_spend = jsonv.read_int(fv)?
+      "LimitsReached" => out.limits_reached = jsonv.read_int(fv)?
+      "TotalSpend" => out.total_spend = from_json_spend(fv)?
+      "LastUpdatedTime" => out.last_updated_time = jsonv.read_time(fv, "epoch-seconds")?
       _ => {}
     }
   }
@@ -4762,6 +5326,9 @@ pub fn serialize_describe_budget_actions_for_account(ep: rest.Endpoint, input: D
   if let Some(x) = input.next_token {
     fs.push(("NextToken", json.Value.Str(x)))
   }
+  if let Some(x) = input.metrics {
+    fs.push(("Metrics", json_of_metrics_filter(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/x-amz-json-1.1"))
   headers.push(("X-Amz-Target", "AWSBudgetServiceGateway.DescribeBudgetActionsForAccount"))
@@ -5026,6 +5593,9 @@ pub fn serialize_describe_budget_notifications_for_account(ep: rest.Endpoint, in
   }
   if let Some(x) = input.next_token {
     fs.push(("NextToken", json.Value.Str(x)))
+  }
+  if let Some(x) = input.metrics {
+    fs.push(("Metrics", json_of_metrics_filter(x)))
   }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/x-amz-json-1.1"))
@@ -5300,6 +5870,307 @@ pub fn (c: Client) describe_budget_performance_history(input: DescribeBudgetPerf
   deserialize_describe_budget_performance_history(resp) ?? e => Err(DescribeBudgetPerformanceHistoryErr.Deserialize(e))
 }
 
+pub fn endpoint_params_describe_budget_spend(base: EndpointParameters, input: DescribeBudgetSpendRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DescribeBudgetSpend.
+pub fn serialize_describe_budget_spend(ep: rest.Endpoint, input: DescribeBudgetSpendRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.account_id {
+    fs.push(("AccountId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.budget_name {
+    fs.push(("BudgetName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.group_by {
+    fs.push(("GroupBy", json_of_group_definitions(x)))
+  }
+  if let Some(x) = input.filter_expression {
+    fs.push(("FilterExpression", json_of_expression(x)))
+  }
+  if let Some(x) = input.max_results {
+    fs.push(("MaxResults", json.Value.Int(x)))
+  }
+  if let Some(x) = input.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSBudgetServiceGateway.DescribeBudgetSpend"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_describe_budget_spend(resp: http.Response) -> DescribeBudgetSpendResponse ! Str {
+  var out = DescribeBudgetSpendResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "BudgetLimit" => out.budget_limit = from_json_spend(fv)?
+      "BudgetLimitDimensions" => out.budget_limit_dimensions = from_json_budget_limit_dimensions(fv)?
+      "GroupDefinitions" => out.group_definitions = from_json_group_definitions(fv)?
+      "SpendByGroup" => out.spend_by_group = from_json_spend_group_list(fv)?
+      "TimePeriod" => out.time_period = from_json_time_period(fv)?
+      "LastUpdatedTime" => out.last_updated_time = jsonv.read_time(fv, "epoch-seconds")?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of DescribeBudgetSpend.
+pub enum DescribeBudgetSpendErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ExpiredNextTokenException(e: ExpiredNextTokenException)
+  InternalErrorException(e: InternalErrorException)
+  InvalidNextTokenException(e: InvalidNextTokenException)
+  InvalidParameterException(e: InvalidParameterException)
+  NotFoundException(e: NotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: DescribeBudgetSpendErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ExpiredNextTokenException(x) => "ExpiredNextTokenException: ${x:?}"
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidNextTokenException(x) => "InvalidNextTokenException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    NotFoundException(x) => "NotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_describe_budget_spend_error(resp: http.Response) -> DescribeBudgetSpendErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendErr.AccessDeniedException(x)
+      Err(msg) => return DescribeBudgetSpendErr.Deserialize(msg)
+    }
+    "ExpiredNextTokenException" => match read_error_expired_next_token_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendErr.ExpiredNextTokenException(x)
+      Err(msg) => return DescribeBudgetSpendErr.Deserialize(msg)
+    }
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendErr.InternalErrorException(x)
+      Err(msg) => return DescribeBudgetSpendErr.Deserialize(msg)
+    }
+    "InvalidNextTokenException" => match read_error_invalid_next_token_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendErr.InvalidNextTokenException(x)
+      Err(msg) => return DescribeBudgetSpendErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendErr.InvalidParameterException(x)
+      Err(msg) => return DescribeBudgetSpendErr.Deserialize(msg)
+    }
+    "NotFoundException" => match read_error_not_found_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendErr.NotFoundException(x)
+      Err(msg) => return DescribeBudgetSpendErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendErr.ThrottlingException(x)
+      Err(msg) => return DescribeBudgetSpendErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  DescribeBudgetSpendErr.Api(restjson.api_error(resp, body))
+}
+
+/// Describes the spend of a budget for the budget's current period. Use
+/// this operation with a budget that uses the PublicOnDemandCost or
+/// EstimatedContractedCost metric. By default, the response has one row for
+/// each budget limit. If the budget has BudgetLimitDimensions , set GroupBy
+/// to the budget's SpendAttributions key to get one row for each principal
+/// instead. Use FilterExpression to return only some principals. Rows are
+/// sorted by spend, from highest to lowest. Results are paginated. Use the
+/// NextToken parameter to retrieve additional results.
+pub fn (c: Client) describe_budget_spend(input: DescribeBudgetSpendRequest) -> DescribeBudgetSpendResponse ! DescribeBudgetSpendErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_describe_budget_spend(c.params, input)) ?? e => return Err(DescribeBudgetSpendErr.InvalidInput(e))
+  var req = serialize_describe_budget_spend(ep, input, "") ?? e => return Err(DescribeBudgetSpendErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DescribeBudgetSpendErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_describe_budget_spend_error(resp))
+  }
+  deserialize_describe_budget_spend(resp) ?? e => Err(DescribeBudgetSpendErr.Deserialize(e))
+}
+
+pub fn endpoint_params_describe_budget_spend_for_principal(base: EndpointParameters, input: DescribeBudgetSpendForPrincipalRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DescribeBudgetSpendForPrincipal.
+pub fn serialize_describe_budget_spend_for_principal(ep: rest.Endpoint, input: DescribeBudgetSpendForPrincipalRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.account_id {
+    fs.push(("AccountId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.principal {
+    fs.push(("Principal", json_of_spend_principal(x)))
+  }
+  if let Some(x) = input.max_results {
+    fs.push(("MaxResults", json.Value.Int(x)))
+  }
+  if let Some(x) = input.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSBudgetServiceGateway.DescribeBudgetSpendForPrincipal"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_describe_budget_spend_for_principal(resp: http.Response) -> DescribeBudgetSpendForPrincipalResponse ! Str {
+  var out = DescribeBudgetSpendForPrincipalResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "SpendByBudget" => out.spend_by_budget = from_json_per_budget_spend_item_list(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of DescribeBudgetSpendForPrincipal.
+pub enum DescribeBudgetSpendForPrincipalErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ExpiredNextTokenException(e: ExpiredNextTokenException)
+  InternalErrorException(e: InternalErrorException)
+  InvalidNextTokenException(e: InvalidNextTokenException)
+  InvalidParameterException(e: InvalidParameterException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: DescribeBudgetSpendForPrincipalErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ExpiredNextTokenException(x) => "ExpiredNextTokenException: ${x:?}"
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidNextTokenException(x) => "InvalidNextTokenException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_describe_budget_spend_for_principal_error(resp: http.Response) -> DescribeBudgetSpendForPrincipalErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendForPrincipalErr.AccessDeniedException(x)
+      Err(msg) => return DescribeBudgetSpendForPrincipalErr.Deserialize(msg)
+    }
+    "ExpiredNextTokenException" => match read_error_expired_next_token_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendForPrincipalErr.ExpiredNextTokenException(x)
+      Err(msg) => return DescribeBudgetSpendForPrincipalErr.Deserialize(msg)
+    }
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendForPrincipalErr.InternalErrorException(x)
+      Err(msg) => return DescribeBudgetSpendForPrincipalErr.Deserialize(msg)
+    }
+    "InvalidNextTokenException" => match read_error_invalid_next_token_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendForPrincipalErr.InvalidNextTokenException(x)
+      Err(msg) => return DescribeBudgetSpendForPrincipalErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendForPrincipalErr.InvalidParameterException(x)
+      Err(msg) => return DescribeBudgetSpendForPrincipalErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return DescribeBudgetSpendForPrincipalErr.ThrottlingException(x)
+      Err(msg) => return DescribeBudgetSpendForPrincipalErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  DescribeBudgetSpendForPrincipalErr.Api(restjson.api_error(resp, body))
+}
+
+/// Describes one principal's spend in each user-based budget in the
+/// account, for each budget's current period. A user-based budget uses the
+/// PublicOnDemandCost or EstimatedContractedCost metric. Results are
+/// paginated. Use the NextToken parameter to retrieve additional results.
+pub fn (c: Client) describe_budget_spend_for_principal(input: DescribeBudgetSpendForPrincipalRequest) -> DescribeBudgetSpendForPrincipalResponse ! DescribeBudgetSpendForPrincipalErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_describe_budget_spend_for_principal(c.params, input)) ?? e => return Err(DescribeBudgetSpendForPrincipalErr.InvalidInput(e))
+  var req = serialize_describe_budget_spend_for_principal(ep, input, "") ?? e => return Err(DescribeBudgetSpendForPrincipalErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DescribeBudgetSpendForPrincipalErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_describe_budget_spend_for_principal_error(resp))
+  }
+  deserialize_describe_budget_spend_for_principal(resp) ?? e => Err(DescribeBudgetSpendForPrincipalErr.Deserialize(e))
+}
+
 pub fn endpoint_params_describe_budgets(base: EndpointParameters, input: DescribeBudgetsRequest) -> EndpointParameters {
   let _ = input
   base
@@ -5323,6 +6194,9 @@ pub fn serialize_describe_budgets(ep: rest.Endpoint, input: DescribeBudgetsReque
   }
   if let Some(x) = input.show_filter_expression {
     fs.push(("ShowFilterExpression", json.Value.Bool(x)))
+  }
+  if let Some(x) = input.metrics {
+    fs.push(("Metrics", json_of_metrics_filter(x)))
   }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/x-amz-json-1.1"))

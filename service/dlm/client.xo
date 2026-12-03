@@ -215,6 +215,32 @@ fn from_json_availability_zone_list(v: json.Value) -> List[Str] ! Str {
   Ok(out)
 }
 
+fn json_of_copy_interval(v: CopyInterval) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.interval {
+    fs.push(("Interval", json.Value.Int(x)))
+  }
+  if let Some(x) = v.interval_unit {
+    fs.push(("IntervalUnit", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_copy_interval(v: json.Value) -> CopyInterval ! Str {
+  var out = CopyInterval{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Interval" => out.interval = jsonv.read_int(fv)?
+      "IntervalUnit" => out.interval_unit = CopyIntervalUnitValues.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_create_lifecycle_policy_request(v: CreateLifecyclePolicyRequest) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.execution_role_arn {
@@ -235,6 +261,9 @@ fn json_of_create_lifecycle_policy_request(v: CreateLifecyclePolicyRequest) -> j
   if let Some(x) = v.default_policy {
     fs.push(("DefaultPolicy", json.Value.Str(x.value())))
   }
+  if let Some(x) = v.policy_class {
+    fs.push(("PolicyClass", json.Value.Str(x.value())))
+  }
   if let Some(x) = v.create_interval {
     fs.push(("CreateInterval", json.Value.Int(x)))
   }
@@ -249,6 +278,9 @@ fn json_of_create_lifecycle_policy_request(v: CreateLifecyclePolicyRequest) -> j
   }
   if let Some(x) = v.cross_region_copy_targets {
     fs.push(("CrossRegionCopyTargets", json_of_cross_region_copy_target_list(x)))
+  }
+  if let Some(x) = v.cross_region_copy_configuration {
+    fs.push(("CrossRegionCopyConfiguration", json_of_cross_region_copy_configuration(x)))
   }
   if let Some(x) = v.exclusions {
     fs.push(("Exclusions", json_of_exclusions(x)))
@@ -269,11 +301,13 @@ fn from_json_create_lifecycle_policy_request(v: json.Value) -> CreateLifecyclePo
       "PolicyDetails" => out.policy_details = from_json_policy_details(fv)?
       "Tags" => out.tags = from_json_tag_map(fv)?
       "DefaultPolicy" => out.default_policy = DefaultPolicyTypeValues.from(jsonv.read_str(fv)?)
+      "PolicyClass" => out.policy_class = PolicyClassValues.from(jsonv.read_str(fv)?)
       "CreateInterval" => out.create_interval = jsonv.read_int(fv)?
       "RetainInterval" => out.retain_interval = jsonv.read_int(fv)?
       "CopyTags" => out.copy_tags = jsonv.read_bool(fv)?
       "ExtendDeletion" => out.extend_deletion = jsonv.read_bool(fv)?
       "CrossRegionCopyTargets" => out.cross_region_copy_targets = from_json_cross_region_copy_target_list(fv)?
+      "CrossRegionCopyConfiguration" => out.cross_region_copy_configuration = from_json_cross_region_copy_configuration(fv)?
       "Exclusions" => out.exclusions = from_json_exclusions(fv)?
       _ => {}
     }
@@ -391,6 +425,32 @@ fn from_json_cross_region_copy_action_list(v: json.Value) -> List[CrossRegionCop
   Ok(out)
 }
 
+fn json_of_cross_region_copy_configuration(v: CrossRegionCopyConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.copy_interval {
+    fs.push(("CopyInterval", json_of_copy_interval(x)))
+  }
+  if let Some(x) = v.destinations {
+    fs.push(("Destinations", json_of_cross_region_copy_destination_list(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_cross_region_copy_configuration(v: json.Value) -> CrossRegionCopyConfiguration ! Str {
+  var out = CrossRegionCopyConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "CopyInterval" => out.copy_interval = from_json_copy_interval(fv)?
+      "Destinations" => out.destinations = from_json_cross_region_copy_destination_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_cross_region_copy_deprecate_rule(v: CrossRegionCopyDeprecateRule) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.interval {
@@ -413,6 +473,22 @@ fn from_json_cross_region_copy_deprecate_rule(v: json.Value) -> CrossRegionCopyD
       "IntervalUnit" => out.interval_unit = RetentionIntervalUnitValues.from(jsonv.read_str(fv)?)
       _ => {}
     }
+  }
+  Ok(out)
+}
+
+fn json_of_cross_region_copy_destination_list(v: List[CrossRegionCopyTarget]) -> json.Value {
+  json.Value.List(v.map(fn(x: CrossRegionCopyTarget) -> json.Value { json_of_cross_region_copy_target(x) }))
+}
+
+fn from_json_cross_region_copy_destination_list(v: json.Value) -> List[CrossRegionCopyTarget] ! Str {
+  var out: List[CrossRegionCopyTarget] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_cross_region_copy_target(fv)?)
   }
   Ok(out)
 }
@@ -824,6 +900,9 @@ fn json_of_get_lifecycle_policies_request(v: GetLifecyclePoliciesRequest) -> jso
   if let Some(x) = v.default_policy_type {
     fs.push(("DefaultPolicyType", json.Value.Str(x.value())))
   }
+  if let Some(x) = v.policy_class {
+    fs.push(("PolicyClass", json.Value.Str(x.value())))
+  }
   json.Value.Object(fs)
 }
 
@@ -840,6 +919,7 @@ fn from_json_get_lifecycle_policies_request(v: json.Value) -> GetLifecyclePolici
       "TargetTags" => out.target_tags = from_json_target_tags_filter_list(fv)?
       "TagsToAdd" => out.tags_to_add = from_json_tags_to_add_filter_list(fv)?
       "DefaultPolicyType" => out.default_policy_type = DefaultPoliciesTypeValues.from(jsonv.read_str(fv)?)
+      "PolicyClass" => out.policy_class = PolicyClassValues.from(jsonv.read_str(fv)?)
       _ => {}
     }
   }
@@ -1007,6 +1087,9 @@ fn json_of_lifecycle_policy(v: LifecyclePolicy) -> json.Value {
   if let Some(x) = v.default_policy {
     fs.push(("DefaultPolicy", json.Value.Bool(x)))
   }
+  if let Some(x) = v.policy_class {
+    fs.push(("PolicyClass", json.Value.Str(x.value())))
+  }
   json.Value.Object(fs)
 }
 
@@ -1028,6 +1111,7 @@ fn from_json_lifecycle_policy(v: json.Value) -> LifecyclePolicy ! Str {
       "Tags" => out.tags = from_json_tag_map(fv)?
       "PolicyArn" => out.policy_arn = jsonv.read_str(fv)?
       "DefaultPolicy" => out.default_policy = jsonv.read_bool(fv)?
+      "PolicyClass" => out.policy_class = PolicyClassValues.from(jsonv.read_str(fv)?)
       _ => {}
     }
   }
@@ -1054,6 +1138,9 @@ fn json_of_lifecycle_policy_summary(v: LifecyclePolicySummary) -> json.Value {
   if let Some(x) = v.default_policy {
     fs.push(("DefaultPolicy", json.Value.Bool(x)))
   }
+  if let Some(x) = v.policy_class {
+    fs.push(("PolicyClass", json.Value.Str(x.value())))
+  }
   json.Value.Object(fs)
 }
 
@@ -1070,6 +1157,7 @@ fn from_json_lifecycle_policy_summary(v: json.Value) -> LifecyclePolicySummary !
       "Tags" => out.tags = from_json_tag_map(fv)?
       "PolicyType" => out.policy_type = PolicyTypeValues.from(jsonv.read_str(fv)?)
       "DefaultPolicy" => out.default_policy = jsonv.read_bool(fv)?
+      "PolicyClass" => out.policy_class = PolicyClassValues.from(jsonv.read_str(fv)?)
       _ => {}
     }
   }
@@ -1256,6 +1344,9 @@ fn json_of_policy_details(v: PolicyDetails) -> json.Value {
   if let Some(x) = v.cross_region_copy_targets {
     fs.push(("CrossRegionCopyTargets", json_of_cross_region_copy_target_list(x)))
   }
+  if let Some(x) = v.cross_region_copy_configuration {
+    fs.push(("CrossRegionCopyConfiguration", json_of_cross_region_copy_configuration(x)))
+  }
   if let Some(x) = v.extend_deletion {
     fs.push(("ExtendDeletion", json.Value.Bool(x)))
   }
@@ -1286,6 +1377,7 @@ fn from_json_policy_details(v: json.Value) -> PolicyDetails ! Str {
       "RetainInterval" => out.retain_interval = jsonv.read_int(fv)?
       "CopyTags" => out.copy_tags = jsonv.read_bool(fv)?
       "CrossRegionCopyTargets" => out.cross_region_copy_targets = from_json_cross_region_copy_target_list(fv)?
+      "CrossRegionCopyConfiguration" => out.cross_region_copy_configuration = from_json_cross_region_copy_configuration(fv)?
       "ExtendDeletion" => out.extend_deletion = jsonv.read_bool(fv)?
       "Exclusions" => out.exclusions = from_json_exclusions(fv)?
       _ => {}
@@ -1910,6 +2002,9 @@ fn json_of_update_lifecycle_policy_request(v: UpdateLifecyclePolicyRequest) -> j
   if let Some(x) = v.cross_region_copy_targets {
     fs.push(("CrossRegionCopyTargets", json_of_cross_region_copy_target_list(x)))
   }
+  if let Some(x) = v.cross_region_copy_configuration {
+    fs.push(("CrossRegionCopyConfiguration", json_of_cross_region_copy_configuration(x)))
+  }
   if let Some(x) = v.exclusions {
     fs.push(("Exclusions", json_of_exclusions(x)))
   }
@@ -1933,6 +2028,7 @@ fn from_json_update_lifecycle_policy_request(v: json.Value) -> UpdateLifecyclePo
       "CopyTags" => out.copy_tags = jsonv.read_bool(fv)?
       "ExtendDeletion" => out.extend_deletion = jsonv.read_bool(fv)?
       "CrossRegionCopyTargets" => out.cross_region_copy_targets = from_json_cross_region_copy_target_list(fv)?
+      "CrossRegionCopyConfiguration" => out.cross_region_copy_configuration = from_json_cross_region_copy_configuration(fv)?
       "Exclusions" => out.exclusions = from_json_exclusions(fv)?
       _ => {}
     }
@@ -2066,6 +2162,9 @@ pub fn serialize_create_lifecycle_policy(ep: rest.Endpoint, input: CreateLifecyc
   if let Some(x) = input.default_policy {
     fs.push(("DefaultPolicy", json.Value.Str(x.value())))
   }
+  if let Some(x) = input.policy_class {
+    fs.push(("PolicyClass", json.Value.Str(x.value())))
+  }
   if let Some(x) = input.create_interval {
     fs.push(("CreateInterval", json.Value.Int(x)))
   }
@@ -2080,6 +2179,9 @@ pub fn serialize_create_lifecycle_policy(ep: rest.Endpoint, input: CreateLifecyc
   }
   if let Some(x) = input.cross_region_copy_targets {
     fs.push(("CrossRegionCopyTargets", json_of_cross_region_copy_target_list(x)))
+  }
+  if let Some(x) = input.cross_region_copy_configuration {
+    fs.push(("CrossRegionCopyConfiguration", json_of_cross_region_copy_configuration(x)))
   }
   if let Some(x) = input.exclusions {
     fs.push(("Exclusions", json_of_exclusions(x)))
@@ -2167,10 +2269,13 @@ pub fn deserialize_create_lifecycle_policy_error(resp: http.Response) -> CreateL
 /// Lifecycle Manager supports the following policy types: Custom EBS
 /// snapshot policy Custom EBS-backed AMI policy Cross-account copy event
 /// policy Default policy for EBS snapshots Default policy for EBS-backed
-/// AMIs For more information, see Default policies vs custom policies . If
-/// you create a default policy, you can specify the request parameters
-/// either in the request body, or in the PolicyDetails request structure,
-/// but not both.
+/// AMIs MultiAvailabilityZone policy for EBS snapshots For more
+/// information, see Default policies vs custom policies . If you create a
+/// default policy, you can specify the request parameters either in the
+/// request body, or in the PolicyDetails request structure, but not both.
+/// If you create a MultiAvailabilityZone policy, specify the request
+/// parameters in the request body. You can't use the PolicyDetails request
+/// structure.
 pub fn (c: Client) create_lifecycle_policy(input: CreateLifecyclePolicyRequest) -> CreateLifecyclePolicyResponse ! CreateLifecyclePolicyErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_create_lifecycle_policy(c.params, input)) ?? e => return Err(CreateLifecyclePolicyErr.InvalidInput(e))
   var req = serialize_create_lifecycle_policy(ep, input, "") ?? e => return Err(CreateLifecyclePolicyErr.InvalidInput(e))
@@ -2320,6 +2425,9 @@ pub fn serialize_get_lifecycle_policies(ep: rest.Endpoint, input: GetLifecyclePo
   }
   if let Some(v) = input.default_policy_type {
     qs.push(("defaultPolicyType", v.value()))
+  }
+  if let Some(v) = input.policy_class {
+    qs.push(("policyClass", v.value()))
   }
   var body = b""
   if !body.is_empty() {
@@ -2582,6 +2690,7 @@ pub fn deserialize_list_tags_for_resource(resp: http.Response) -> ListTagsForRes
 pub enum ListTagsForResourceErr {
   InternalServerException(e: InternalServerException)
   InvalidRequestException(e: InvalidRequestException)
+  LimitExceededException(e: LimitExceededException)
   ResourceNotFoundException(e: ResourceNotFoundException)
   /// A service error the model does not list for this operation.
   Api(e: aws.ApiError)
@@ -2597,6 +2706,7 @@ pub fn (e: ListTagsForResourceErr) display() -> Str {
   match e {
     InternalServerException(x) => "InternalServerException: ${x:?}"
     InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
     ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
     Api(x) => x.display()
     Send(x) => x.display()
@@ -2614,6 +2724,10 @@ pub fn deserialize_list_tags_for_resource_error(resp: http.Response) -> ListTags
     }
     "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
       Ok(x) => return ListTagsForResourceErr.InvalidRequestException(x)
+      Err(msg) => return ListTagsForResourceErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return ListTagsForResourceErr.LimitExceededException(x)
       Err(msg) => return ListTagsForResourceErr.Deserialize(msg)
     }
     "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
@@ -2687,6 +2801,7 @@ pub fn deserialize_tag_resource(resp: http.Response) -> TagResourceResponse ! St
 pub enum TagResourceErr {
   InternalServerException(e: InternalServerException)
   InvalidRequestException(e: InvalidRequestException)
+  LimitExceededException(e: LimitExceededException)
   ResourceNotFoundException(e: ResourceNotFoundException)
   /// A service error the model does not list for this operation.
   Api(e: aws.ApiError)
@@ -2702,6 +2817,7 @@ pub fn (e: TagResourceErr) display() -> Str {
   match e {
     InternalServerException(x) => "InternalServerException: ${x:?}"
     InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
     ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
     Api(x) => x.display()
     Send(x) => x.display()
@@ -2719,6 +2835,10 @@ pub fn deserialize_tag_resource_error(resp: http.Response) -> TagResourceErr {
     }
     "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
       Ok(x) => return TagResourceErr.InvalidRequestException(x)
+      Err(msg) => return TagResourceErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return TagResourceErr.LimitExceededException(x)
       Err(msg) => return TagResourceErr.Deserialize(msg)
     }
     "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
@@ -2791,6 +2911,7 @@ pub fn deserialize_untag_resource(resp: http.Response) -> UntagResourceResponse 
 pub enum UntagResourceErr {
   InternalServerException(e: InternalServerException)
   InvalidRequestException(e: InvalidRequestException)
+  LimitExceededException(e: LimitExceededException)
   ResourceNotFoundException(e: ResourceNotFoundException)
   /// A service error the model does not list for this operation.
   Api(e: aws.ApiError)
@@ -2806,6 +2927,7 @@ pub fn (e: UntagResourceErr) display() -> Str {
   match e {
     InternalServerException(x) => "InternalServerException: ${x:?}"
     InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
     ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
     Api(x) => x.display()
     Send(x) => x.display()
@@ -2823,6 +2945,10 @@ pub fn deserialize_untag_resource_error(resp: http.Response) -> UntagResourceErr
     }
     "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
       Ok(x) => return UntagResourceErr.InvalidRequestException(x)
+      Err(msg) => return UntagResourceErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return UntagResourceErr.LimitExceededException(x)
       Err(msg) => return UntagResourceErr.Deserialize(msg)
     }
     "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
@@ -2893,6 +3019,9 @@ pub fn serialize_update_lifecycle_policy(ep: rest.Endpoint, input: UpdateLifecyc
   }
   if let Some(x) = input.cross_region_copy_targets {
     fs.push(("CrossRegionCopyTargets", json_of_cross_region_copy_target_list(x)))
+  }
+  if let Some(x) = input.cross_region_copy_configuration {
+    fs.push(("CrossRegionCopyConfiguration", json_of_cross_region_copy_configuration(x)))
   }
   if let Some(x) = input.exclusions {
     fs.push(("Exclusions", json_of_exclusions(x)))

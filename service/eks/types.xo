@@ -1315,13 +1315,13 @@ pub struct CreateAccessEntryRequest {
   /// one access entry. This value can't be changed after access entry
   /// creation. The valid principals differ depending on the type of the
   /// access entry in the type field. For STANDARD access entries, you can use
-  /// every IAM principal type. For nodes ( EC2 (for EKS Auto Mode), EC2_LINUX
-  /// , EC2_WINDOWS , FARGATE_LINUX , and HYBRID_LINUX ), the only valid ARN
-  /// is IAM roles. You can't use the STS session principal type with access
-  /// entries because this is a temporary principal for each session and not a
-  /// permanent identity that can be assigned permissions. IAM best practices
-  /// recommend using IAM roles with temporary credentials, rather than IAM
-  /// users with long-term credentials.
+  /// every IAM principal type. For nodes ( EC2 , EC2_LINUX , EC2_WINDOWS ,
+  /// FARGATE_LINUX , and HYBRID_LINUX ), the only valid ARN is IAM roles. You
+  /// can't use the STS session principal type with access entries because
+  /// this is a temporary principal for each session and not a permanent
+  /// identity that can be assigned permissions. IAM best practices recommend
+  /// using IAM roles with temporary credentials, rather than IAM users with
+  /// long-term credentials.
   pub principal_arn: Str? = None
   /// The value for name that you've specified for kind: Group as a subject in
   /// a Kubernetes RoleBinding or ClusterRoleBinding object. Amazon EKS
@@ -1354,19 +1354,19 @@ pub struct CreateAccessEntryRequest {
   /// entries in the Amazon EKS User Guide .
   pub username: Str? = None
   /// The type of the new access entry. Valid values are STANDARD ,
-  /// FARGATE_LINUX , EC2_LINUX , EC2_WINDOWS , EC2 (for EKS Auto Mode),
-  /// HYBRID_LINUX , and HYPERPOD_LINUX . If the principalArn is for an IAM
-  /// role that's used for self-managed Amazon EC2 nodes, specify EC2_LINUX or
-  /// EC2_WINDOWS . Amazon EKS grants the necessary permissions to the node
-  /// for you. If the principalArn is for any other purpose, specify STANDARD
-  /// . If you don't specify a value, Amazon EKS sets the value to STANDARD .
-  /// If you have the access mode of the cluster set to API_AND_CONFIG_MAP ,
-  /// it's unnecessary to create access entries for IAM roles used with
-  /// Fargate profiles or managed Amazon EC2 nodes, because Amazon EKS creates
-  /// entries in the aws-auth ConfigMap for the roles. You can't change this
-  /// value once you've created the access entry. If you set the value to
-  /// EC2_LINUX or EC2_WINDOWS , you can't specify values for kubernetesGroups
-  /// , or associate an AccessPolicy to the access entry.
+  /// FARGATE_LINUX , EC2_LINUX , EC2_WINDOWS , EC2 , HYBRID_LINUX , and
+  /// HYPERPOD_LINUX . If the principalArn is for an IAM role that's used for
+  /// self-managed Amazon EC2 nodes, specify EC2_LINUX or EC2_WINDOWS . Amazon
+  /// EKS grants the necessary permissions to the node for you. If the
+  /// principalArn is for any other purpose, specify STANDARD . If you don't
+  /// specify a value, Amazon EKS sets the value to STANDARD . If you have the
+  /// access mode of the cluster set to API_AND_CONFIG_MAP , it's unnecessary
+  /// to create access entries for IAM roles used with Fargate profiles or
+  /// managed Amazon EC2 nodes, because Amazon EKS creates entries in the
+  /// aws-auth ConfigMap for the roles. You can't change this value once
+  /// you've created the access entry. If you set the value to EC2_LINUX or
+  /// EC2_WINDOWS , you can't specify values for kubernetesGroups , or
+  /// associate an AccessPolicy to the access entry.
   pub type_value: Str? = None
 }
 
@@ -1894,6 +1894,22 @@ pub struct CreatePodIdentityAssociationRequest {
   /// policy, the policy restrictions apply only to the target role's
   /// permissions, not to the initial role used for assuming the target role.
   pub policy: Str? = None
+  /// The workload identity configuration for the association. Workload
+  /// identity gives each workload a SPIFFE ID in addition to the permissions
+  /// that the IAM role grants. By default, the SPIFFE ID is carried in the
+  /// workload's Amazon Web Services credentials, with no additional
+  /// configuration. It can also be delivered as an X.509 certificate or a
+  /// JWT. Workload identity applies only to Pods that are created after it's
+  /// enabled. To enable workload identity, set enabled to true and provide
+  /// templateArn and providerArn . You can't enable workload identity on an
+  /// association that also sets targetRoleArn . You create the workload
+  /// identity template, its policy, and the IAM Workload Identity Provider
+  /// before you create the association. EKS Pod Identity doesn't create them
+  /// for you. The trust policy of the IAM role in roleArn must also allow the
+  /// sts:SetContext action in addition to sts:AssumeRole . EKS Pod Identity
+  /// can't add this permission. If it's missing, credential requests from
+  /// workloads that use this association fail.
+  pub workload_identity_config: WorkloadIdentityConfigRequest? = None
 }
 
 pub struct CreatePodIdentityAssociationResponse {
@@ -4145,6 +4161,12 @@ pub struct PodIdentityAssociation {
   /// policy to enforce least privilege access while still leveraging a shared
   /// IAM role across multiple applications.
   pub policy: Str? = None
+  /// The workload identity configuration of the association. This object is
+  /// absent if workload identity was never configured for the association. It
+  /// shows the stored configuration. After a change, workloads that are
+  /// already running might use the previous configuration until their current
+  /// session expires.
+  pub workload_identity_config: WorkloadIdentityConfigResponse? = None
 }
 
 /// The summarized description of the association. Each summary is
@@ -5142,6 +5164,26 @@ pub struct UpdatePodIdentityAssociationRequest {
   /// policy, the policy restrictions apply only to the target role's
   /// permissions, not to the initial role used for assuming the target role.
   pub policy: Str? = None
+  /// The workload identity configuration to change on the association. Omit a
+  /// member to keep its current value. To change the template or provider,
+  /// provide both ARNs, even if only one changes. Changing the ARNs doesn't
+  /// change enabled . Enable: Set enabled to true . Provide templateArn and
+  /// providerArn unless the association already has them. The trust policy of
+  /// the IAM role must allow sts:SetContext . Workload identity applies only
+  /// to Pods that are created after it's enabled. Recreate existing Pods to
+  /// have them receive the identity. Disable: Set enabled to false . The
+  /// association keeps its ARNs, so you can enable workload identity again
+  /// without providing them. Clear the ARNs: Set templateArn and providerArn
+  /// to an empty string. You can do this only while workload identity is
+  /// disabled, or in the same request that disables it. You can't use
+  /// targetRoleArn while workload identity is enabled. To switch to workload
+  /// identity, set enabled to true and clear targetRoleArn in the same
+  /// request. To switch back, set enabled to false and set targetRoleArn in
+  /// the same request. Changes to workload identity can take several hours to
+  /// take effect. Workloads that are already running might continue to
+  /// receive new workload identities until their current session expires, and
+  /// identities that were already issued remain valid until they expire.
+  pub workload_identity_config: WorkloadIdentityConfigRequest? = None
 }
 
 pub struct UpdatePodIdentityAssociationResponse {
@@ -5380,6 +5422,44 @@ pub enum WarmPoolState: Str {
   Running = "RUNNING"
   Hibernated = "HIBERNATED"
   Unknown(value: Str)
+}
+
+/// The workload identity configuration for an EKS Pod Identity association.
+pub struct WorkloadIdentityConfigRequest {
+  /// Whether workload identity is enabled for the association. This value is
+  /// required when you include workloadIdentityConfig in a create request.
+  /// When you update an association, omit this value to keep the current
+  /// value.
+  pub enabled: Bool? = None
+  /// The Amazon Resource Name (ARN) of the IAM workload identity template to
+  /// use for the association. The template defines how attested facts about
+  /// the workload, such as its Kubernetes namespace, service account, and
+  /// Pod, are rendered into the workload's SPIFFE ID. The template's policy
+  /// defines the attestation that a Pod must satisfy to receive a workload
+  /// identity. The template must be in the same Amazon Web Services account
+  /// as the cluster. Provide templateArn and providerArn together.
+  pub template_arn: Str? = None
+  /// The Amazon Resource Name (ARN) of the IAM Workload Identity Provider to
+  /// use for the association. The provider is the authority that issues the
+  /// workload's identity context. It can be in the same Amazon Web Services
+  /// account as the cluster, or it can be an organization-level provider.
+  /// Provide providerArn and templateArn together.
+  pub provider_arn: Str? = None
+}
+
+/// The workload identity configuration that's stored on an EKS Pod Identity
+/// association.
+pub struct WorkloadIdentityConfigResponse {
+  /// Whether workload identity is enabled for the association. When this
+  /// value is false , the templateArn and providerArn values, if present,
+  /// aren't in effect.
+  pub enabled: Bool? = None
+  /// The Amazon Resource Name (ARN) of the IAM workload identity template
+  /// that's stored on the association.
+  pub template_arn: Str? = None
+  /// The Amazon Resource Name (ARN) of the IAM Workload Identity Provider
+  /// that's stored on the association.
+  pub provider_arn: Str? = None
 }
 
 /// The configuration for zonal shift for the cluster.

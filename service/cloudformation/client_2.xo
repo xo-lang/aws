@@ -9,6 +9,26 @@ use github.com/xo-lang/aws/protocol/restxml
 use github.com/xo-lang/aws/protocol/xmlv
 use github.com/xo-lang/aws/transport
 
+fn query_put_resource_details(var f: query.Form, prefix: Str, v: List[ResourceDetail], flat: Bool) {
+  if v.is_empty() {
+    query.add(f, prefix, "")
+    return
+  }
+  for (i, x) in v.indexed() {
+    let k = if flat { "${prefix}.${i + 1}" } else { "${prefix}.member.${i + 1}" }
+    query_put_resource_detail(f, k, x)
+  }
+}
+
+fn query_put_resource_drift_ignored_attribute(var f: query.Form, prefix: Str, v: ResourceDriftIgnoredAttribute) {
+  if let Some(x) = v.path {
+    query.add(f, query.key(prefix, "Path"), x)
+  }
+  if let Some(x) = v.reason {
+    query.add(f, query.key(prefix, "Reason"), x.value())
+  }
+}
+
 fn query_put_resource_drift_ignored_attributes(var f: query.Form, prefix: Str, v: List[ResourceDriftIgnoredAttribute], flat: Bool) {
   if v.is_empty() {
     query.add(f, prefix, "")
@@ -8683,6 +8703,9 @@ pub fn serialize_list_hook_results(ep: rest.Endpoint, input: ListHookResultsInpu
   if let Some(x) = input.next_token {
     query.add(f, query.key("", "NextToken"), x)
   }
+  if let Some(x) = input.hook_category {
+    query.add(f, query.key("", "HookCategory"), x.value())
+  }
   body = query.encode(f).bytes()
   headers.push(("Content-Type", "application/x-www-form-urlencoded"))
   if !body.is_empty() {
@@ -8758,6 +8781,11 @@ pub fn deserialize_list_hook_results_error(resp: http.Response) -> ListHookResul
 /// TypeArn only: Returns summaries for a specific Hook. TypeArn and Status
 /// : Returns summaries for a specific Hook filtered by status. TargetId and
 /// TargetType : Returns summaries for a specific Hook invocation target.
+/// HookCategory only: Returns summaries for the specified category.
+/// HookCategory , TargetId , and TargetType set to CHANGE_SET : Returns
+/// summaries for the specified category and change set. A response can
+/// contain no results and a NextToken . Continue calling with NextToken
+/// until no token is returned.
 pub fn (c: Client) list_hook_results(input: ListHookResultsInput) -> ListHookResultsOutput ! ListHookResultsErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_list_hook_results(c.params, input)) ?? e => return Err(ListHookResultsErr.InvalidInput(e))
   var req = serialize_list_hook_results(ep, input, "") ?? e => return Err(ListHookResultsErr.InvalidInput(e))
@@ -11843,42 +11871,4 @@ pub fn (c: Client) start_resource_scan(input: StartResourceScanInput) -> StartRe
     return Err(deserialize_start_resource_scan_error(resp))
   }
   deserialize_start_resource_scan(resp) ?? e => Err(StartResourceScanErr.Deserialize(e))
-}
-
-pub fn endpoint_params_stop_stack_set_operation(base: EndpointParameters, input: StopStackSetOperationInput) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StopStackSetOperation.
-pub fn serialize_stop_stack_set_operation(ep: rest.Endpoint, input: StopStackSetOperationInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var f = query.form("StopStackSetOperation", "2010-05-15")
-  if let Some(x) = input.stack_set_name {
-    query.add(f, query.key("", "StackSetName"), x)
-  }
-  if let Some(x) = input.operation_id {
-    query.add(f, query.key("", "OperationId"), x)
-  }
-  if let Some(x) = input.call_as {
-    query.add(f, query.key("", "CallAs"), x.value())
-  }
-  body = query.encode(f).bytes()
-  headers.push(("Content-Type", "application/x-www-form-urlencoded"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
 }

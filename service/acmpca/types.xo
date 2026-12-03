@@ -90,6 +90,10 @@ pub enum ActionType: Str {
   IssueCertificate = "IssueCertificate"
   GetCertificate = "GetCertificate"
   ListPermissions = "ListPermissions"
+  CreateCertificateAuthorityAssociation = "CreateCertificateAuthorityAssociation"
+  DescribeCertificateAuthority = "DescribeCertificateAuthority"
+  GetCertificateAuthorityCertificate = "GetCertificateAuthorityCertificate"
+  DeleteCertificateAuthorityAssociation = "DeleteCertificateAuthorityAssociation"
   Unknown(value: Str)
 }
 
@@ -105,6 +109,20 @@ pub struct ApiPassthrough {
   pub subject: ASN1Subject? = None
 }
 
+/// Represents an association between a service-affiliated private
+/// certificate authority (CA) and an Amazon Web Services resource. The
+/// affiliated Amazon Web Services service uses the private CA to issue
+/// certificates for the associated resource.
+pub struct Association {
+  /// The Amazon Resource Name (ARN) of the service-affiliated private CA.
+  pub certificate_authority_arn: Str? = None
+  /// The Amazon Resource Name (ARN) of the Amazon Web Services resource
+  /// associated with the private CA.
+  pub associated_resource_arn: Str? = None
+  /// The date and time at which the association was created.
+  pub created_at: Time? = None
+}
+
 pub enum AuditReportResponseFormat: Str {
   Json = "JSON"
   Csv = "CSV"
@@ -116,6 +134,46 @@ pub enum AuditReportStatus: Str {
   Success = "SUCCESS"
   Failed = "FAILED"
   Unknown(value: Str)
+}
+
+pub struct BatchCreateCertificateAuthorityReplicaRequest {
+  /// The Amazon Resource Name (ARN) of the primary CA to replicate. This must
+  /// be of the form: arn:aws:acm-pca: region : account
+  /// :certificate-authority/ a1b2c3d4-5678-90ab-cdef-EXAMPLE11111
+  pub certificate_authority_arn: Str? = None
+  /// The replicas to create, one entry for each replica Region. You can
+  /// specify up to 20 entries.
+  pub replicas: List[BatchCreateCertificateAuthorityReplicaRequestEntry]? = None
+}
+
+/// Describes a replica to create in a
+/// BatchCreateCertificateAuthorityReplica request.
+pub struct BatchCreateCertificateAuthorityReplicaRequestEntry {
+  /// The Amazon Web Services Region in which to create the replica. Specify a
+  /// Region other than the Region of the primary CA. If the Region is an
+  /// opt-in Region, you must enable it for your account first.
+  pub replica_region: Str? = None
+  /// The key-value pairs to attach to the replica. You can attach up to 50
+  /// tags to a private CA. Amazon Web Services Private CA doesn't copy the
+  /// tags of the primary CA to the replica.
+  pub tags: List[Tag]? = None
+  /// A unique, case-sensitive string that ensures the
+  /// BatchCreateCertificateAuthorityReplica request for this Region completes
+  /// no more than one time. If this token matches a previous request, Amazon
+  /// Web Services Private CA returns the same replica instead of creating
+  /// another one.
+  pub idempotency_token: Str? = None
+}
+
+pub struct BatchCreateCertificateAuthorityReplicaResponse {
+  /// The replicas that Amazon Web Services Private CA started to create. A
+  /// new replica has the status CREATING . If you retry an entry with the
+  /// same idempotency token, Amazon Web Services Private CA returns the
+  /// replica from the original request.
+  pub successful: List[Replica]? = None
+  /// The replica Regions where the request failed, with the reason for each
+  /// failure.
+  pub failed: List[FailedReplica]? = None
 }
 
 /// Contains information about your private certificate authority (CA). Your
@@ -170,11 +228,20 @@ pub struct CertificateAuthority {
   /// and security compliance of Amazon Web Services Private CA private keys .
   pub key_storage_security_standard: KeyStorageSecurityStandard? = None
   /// Specifies whether the CA issues general-purpose certificates that
-  /// typically require a revocation mechanism, or short-lived certificates
-  /// that may optionally omit revocation because they expire quickly.
-  /// Short-lived certificate validity is limited to seven days. The default
-  /// value is GENERAL_PURPOSE.
+  /// typically require a revocation mechanism, short-lived certificates that
+  /// might omit revocation because they expire quickly, or certificates that
+  /// only an affiliated Amazon Web Services service can issue. Short-lived
+  /// certificate validity is limited to seven days. For SERVICE_AFFILIATED ,
+  /// you must also specify ServiceAffiliation . You can't change the usage
+  /// mode after you create the CA. The default value is GENERAL_PURPOSE.
   pub usage_mode: CertificateAuthorityUsageMode? = None
+  /// Service-affiliation details for the CA. Present only when the CA is
+  /// service-affiliated.
+  pub service_affiliation: ServiceAffiliation? = None
+  /// The multi-Region configuration of the private CA. This field is present
+  /// only when the private CA is the primary or a replica of a multi-Region
+  /// CA.
+  pub multi_region_configuration: MultiRegionConfiguration? = None
 }
 
 /// Contains configuration information for your private certificate
@@ -221,6 +288,7 @@ pub enum CertificateAuthorityType: Str {
 pub enum CertificateAuthorityUsageMode: Str {
   GeneralPurpose = "GENERAL_PURPOSE"
   ShortLivedCertificate = "SHORT_LIVED_CERTIFICATE"
+  ServiceAffiliated = "SERVICE_AFFILIATED"
   Unknown(value: Str)
 }
 
@@ -233,6 +301,23 @@ pub struct CertificateMismatchException {
 /// A previous update to your private CA is still ongoing.
 pub struct ConcurrentModificationException {
   pub message: Str? = None
+}
+
+/// The request was rejected because it conflicts with the current state of
+/// the specified resource.
+pub struct ConflictException {
+  pub message: Str? = None
+  /// The identifier of the resource involved in the conflict.
+  pub resource_id: Str? = None
+}
+
+pub struct CreateCertificateAuthorityAssociationRequest {
+  /// The Amazon Resource Name (ARN) of the service-affiliated private CA to
+  /// associate the resource with.
+  pub certificate_authority_arn: Str? = None
+  /// The Amazon Resource Name (ARN) of the Amazon Web Services resource to
+  /// associate with the private CA.
+  pub associated_resource_arn: Str? = None
 }
 
 pub struct CreateCertificateAuthorityAuditReportRequest {
@@ -252,6 +337,35 @@ pub struct CreateCertificateAuthorityAuditReportResponse {
   pub audit_report_id: Str? = None
   /// The key that uniquely identifies the report file in your S3 bucket.
   pub s3_key: Str? = None
+}
+
+pub struct CreateCertificateAuthorityReplicaRequest {
+  /// The Amazon Resource Name (ARN) of the primary CA to replicate. This must
+  /// be of the form: arn:aws:acm-pca: region : account
+  /// :certificate-authority/ a1b2c3d4-5678-90ab-cdef-EXAMPLE11111
+  pub certificate_authority_arn: Str? = None
+  /// The Amazon Web Services Region in which to create the replica. Specify a
+  /// Region other than the Region of the primary CA. If the Region is an
+  /// opt-in Region, you must enable it for your account first.
+  pub replica_region: Str? = None
+  /// The key-value pairs to attach to the replica. You can attach up to 50
+  /// tags to a private CA. Amazon Web Services Private CA doesn't copy the
+  /// tags of the primary CA to the replica.
+  pub tags: List[Tag]? = None
+  /// A unique, case-sensitive string that ensures the request completes no
+  /// more than one time. If this token matches a previous request, Amazon Web
+  /// Services Private CA returns the same replica instead of creating another
+  /// one. If you don't specify an idempotency token, the Amazon Web Services
+  /// SDK generates one for you.
+  pub idempotency_token: Str? = None
+}
+
+pub struct CreateCertificateAuthorityReplicaResponse {
+  /// The replica that Amazon Web Services Private CA started to create. A new
+  /// replica has the status CREATING . If you retry the request with the same
+  /// idempotency token, Amazon Web Services Private CA returns the replica
+  /// from the original request.
+  pub replica: Replica? = None
 }
 
 pub struct CreateCertificateAuthorityRequest {
@@ -301,11 +415,18 @@ pub struct CreateCertificateAuthorityRequest {
   /// with IAM to manage permissions, see Controlling Access Using IAM Tags .
   pub tags: List[Tag]? = None
   /// Specifies whether the CA issues general-purpose certificates that
-  /// typically require a revocation mechanism, or short-lived certificates
-  /// that may optionally omit revocation because they expire quickly.
-  /// Short-lived certificate validity is limited to seven days. The default
-  /// value is GENERAL_PURPOSE.
+  /// typically require a revocation mechanism, short-lived certificates that
+  /// might omit revocation because they expire quickly, or certificates that
+  /// only an affiliated Amazon Web Services service can issue. Short-lived
+  /// certificate validity is limited to seven days. For SERVICE_AFFILIATED ,
+  /// you must also specify ServiceAffiliation . You can't change the usage
+  /// mode after you create the CA. The default value is GENERAL_PURPOSE.
   pub usage_mode: CertificateAuthorityUsageMode? = None
+  /// Specifies the Amazon Web Services service that can issue certificates
+  /// from the new private CA. Specify this parameter when you set UsageMode
+  /// to SERVICE_AFFILIATED . You can't change the service affiliation after
+  /// you create the CA.
+  pub service_affiliation: ServiceAffiliation? = None
 }
 
 pub struct CreateCertificateAuthorityResponse {
@@ -499,6 +620,15 @@ pub struct CustomExtension {
   pub critical: Bool? = None
 }
 
+pub struct DeleteCertificateAuthorityAssociationRequest {
+  /// The Amazon Resource Name (ARN) of the service-affiliated private CA
+  /// whose association you want to remove.
+  pub certificate_authority_arn: Str? = None
+  /// The Amazon Resource Name (ARN) of the associated Amazon Web Services
+  /// resource to remove.
+  pub associated_resource_arn: Str? = None
+}
+
 pub struct DeleteCertificateAuthorityRequest {
   /// The Amazon Resource Name (ARN) that was returned when you called
   /// CreateCertificateAuthority . This must have the following form:
@@ -625,6 +755,26 @@ pub struct Extensions {
   /// critical flag. For more information, see the Global OID reference
   /// database.
   pub custom_extensions: List[CustomExtension]? = None
+}
+
+/// Describes a replica Region where a
+/// BatchCreateCertificateAuthorityReplica request failed.
+pub struct FailedReplica {
+  /// The replica Region where the request failed.
+  pub region: Str? = None
+  /// The reason Amazon Web Services Private CA could not create the replica.
+  /// Valid values: CONFLICT – The Region already has a replica of the CA.
+  /// You don't need to retry this Region. INVALID_TAG – A tag for the
+  /// replica is not valid. Fix the tag, and then retry the Region.
+  /// LIMIT_EXCEEDED – The Region is at its quota for CAs. Delete a CA in
+  /// the Region or request a quota increase, and then retry the Region. OTHER
+  /// – The request failed for another reason. For details, see Message .
+  /// REQUEST_IN_PROGRESS – An earlier request with the same idempotency
+  /// token hasn't finished. Retry the Region later. REQUEST_TIMED_OUT – The
+  /// request for the Region didn't finish in time. Retry the Region.
+  pub failure_reason: ReplicaFailureReason? = None
+  /// A description of the failure.
+  pub message: Str? = None
 }
 
 pub enum FailureReason: Str {
@@ -856,6 +1006,12 @@ pub struct IssueCertificateRequest {
   /// for each call, Amazon Web Services Private CA recognizes that you are
   /// requesting multiple certificates.
   pub idempotency_token: Str? = None
+  /// Specifies what the response contains. With ARN , the default, the
+  /// response contains only the ARN of the issued certificate. With
+  /// CERTIFICATE , the response also contains the issued certificate and its
+  /// certificate chain. To use CERTIFICATE , you must have the
+  /// acm-pca:GetCertificate permission on the private CA.
+  pub return_values: IssueCertificateReturnValue? = None
 }
 
 pub struct IssueCertificateResponse {
@@ -864,6 +1020,19 @@ pub struct IssueCertificateResponse {
   /// : account :certificate-authority/ 12345678-1234-1234-1234-123456789012
   /// /certificate/ 286535153982981100925020015808220737245
   pub certificate_arn: Str? = None
+  /// The base64 PEM-encoded issued certificate. This field is present only
+  /// when the ReturnValues parameter is CERTIFICATE .
+  pub certificate: Str? = None
+  /// The base64 PEM-encoded certificate chain that chains up to the root CA
+  /// certificate. This field is present only when the ReturnValues parameter
+  /// is CERTIFICATE .
+  pub certificate_chain: Str? = None
+}
+
+pub enum IssueCertificateReturnValue: Str {
+  Arn = "ARN"
+  Certificate = "CERTIFICATE"
+  Unknown(value: Str)
 }
 
 pub enum KeyAlgorithm: Str {
@@ -941,6 +1110,58 @@ pub struct ListCertificateAuthoritiesResponse {
   pub certificate_authorities: List[CertificateAuthority]? = None
 }
 
+pub struct ListCertificateAuthorityAssociationsRequest {
+  /// Use this parameter when paginating results to specify the maximum number
+  /// of associations to return in the response on each page. If additional
+  /// associations exist beyond the number you specify, the NextToken element
+  /// is sent in the response. Use this NextToken value in a subsequent
+  /// request to retrieve additional associations.
+  pub max_results: Int? = None
+  /// Use this parameter when paginating results in a subsequent request after
+  /// you receive a response with truncated results. Set it to the value of
+  /// the NextToken parameter from the response you just received.
+  pub next_token: Str? = None
+  /// The Amazon Resource Name (ARN) of the service-affiliated private CA
+  /// whose associations you want to list.
+  pub certificate_authority_arn: Str? = None
+}
+
+pub struct ListCertificateAuthorityAssociationsResponse {
+  /// When the list is truncated, this value is present and should be used for
+  /// the NextToken parameter in a subsequent pagination request.
+  pub next_token: Str? = None
+  /// Summary information about each Amazon Web Services resource associated
+  /// with the private CA.
+  pub associations: List[Association]? = None
+  /// Service-affiliation details for the CA whose associations are listed.
+  /// Present only when the CA is service-affiliated.
+  pub service_affiliation: ServiceAffiliation? = None
+}
+
+pub struct ListCertificateAuthorityReplicasRequest {
+  /// The maximum number of replicas to return on each page. If more replicas
+  /// exist, the response includes a NextToken value that you can use in a
+  /// subsequent request to retrieve them.
+  pub max_results: Int? = None
+  /// Use this parameter when paginating results in a subsequent request after
+  /// you receive a response with truncated results. Set it to the value of
+  /// the NextToken parameter from the response you just received.
+  pub next_token: Str? = None
+  /// The Amazon Resource Name (ARN) of the primary CA whose replicas you want
+  /// to list. This must be of the form: arn:aws:acm-pca: region : account
+  /// :certificate-authority/ a1b2c3d4-5678-90ab-cdef-EXAMPLE11111
+  pub certificate_authority_arn: Str? = None
+}
+
+pub struct ListCertificateAuthorityReplicasResponse {
+  /// When the list is truncated, the response includes this value. To
+  /// retrieve the next page, pass it as the NextToken parameter in a
+  /// subsequent request.
+  pub next_token: Str? = None
+  /// Summary information about each replica of the primary CA.
+  pub replicas: List[Replica]? = None
+}
+
 pub struct ListPermissionsRequest {
   /// When paginating results, use this parameter to specify the maximum
   /// number of items to return in the response. If additional items exist
@@ -1012,6 +1233,20 @@ pub struct MalformedCSRException {
 /// One or more fields in the certificate are invalid.
 pub struct MalformedCertificateException {
   pub message: Str? = None
+}
+
+/// Contains information about the role of a private CA in a multi-Region
+/// CA.
+pub struct MultiRegionConfiguration {
+  /// Whether the private CA is the primary ( PRIMARY ) or a replica ( REPLICA
+  /// ) of a multi-Region CA.
+  pub multi_region_type: MultiRegionType? = None
+}
+
+pub enum MultiRegionType: Str {
+  Primary = "PRIMARY"
+  Replica = "REPLICA"
+  Unknown(value: Str)
 }
 
 /// Contains information to enable and configure Online Certificate Status
@@ -1127,6 +1362,33 @@ pub struct Qualifier {
   pub cps_uri: Str? = None
 }
 
+/// Contains information about a replica of a multi-Region private
+/// certificate authority (CA).
+pub struct Replica {
+  /// The Amazon Resource Name (ARN) of the replica.
+  pub arn: Str? = None
+  /// The Amazon Web Services Region of the replica.
+  pub region: Str? = None
+  /// The status of the replica. Valid values: CREATING – Amazon Web
+  /// Services Private CA is creating the replica. ACTIVE – The replica is
+  /// active. DISABLED – The replica is disabled. FAILED – Amazon Web
+  /// Services Private CA could not create the replica. For the cause, see
+  /// FailureReason .
+  pub status: CertificateAuthorityStatus? = None
+  /// The reason Amazon Web Services Private CA could not create the replica.
+  pub failure_reason: FailureReason? = None
+}
+
+pub enum ReplicaFailureReason: Str {
+  RequestTimedOut = "REQUEST_TIMED_OUT"
+  LimitExceeded = "LIMIT_EXCEEDED"
+  InvalidTag = "INVALID_TAG"
+  Conflict = "CONFLICT"
+  RequestInProgress = "REQUEST_IN_PROGRESS"
+  Other = "OTHER"
+  Unknown(value: Str)
+}
+
 /// Your request has already been completed.
 pub struct RequestAlreadyProcessedException {
   pub message: Str? = None
@@ -1139,6 +1401,12 @@ pub struct RequestFailedException {
 
 /// Your request is already in progress.
 pub struct RequestInProgressException {
+  pub message: Str? = None
+}
+
+/// The requested resource can not be deleted or modified because it is
+/// currently in use.
+pub struct ResourceInUseException {
   pub message: Str? = None
 }
 
@@ -1219,6 +1487,17 @@ pub enum S3ObjectAcl: Str {
   PublicRead = "PUBLIC_READ"
   BucketOwnerFullControl = "BUCKET_OWNER_FULL_CONTROL"
   Unknown(value: Str)
+}
+
+/// Contains service-affiliation details, such as the affiliated Amazon Web
+/// Services service code, for a service-affiliated private certificate
+/// authority (CA). Only the Amazon Web Services service that the CA is
+/// affiliated with can issue certificates from it. This field is present
+/// only for service-affiliated CAs.
+pub struct ServiceAffiliation {
+  /// A code identifying the Amazon Web Services service that the private CA
+  /// is affiliated with.
+  pub service_affiliation_code: Str? = None
 }
 
 pub enum SigningAlgorithm: Str {

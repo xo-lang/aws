@@ -13,6 +13,49 @@ pub struct BadRequestException {
   pub message: Str? = None
 }
 
+/// Specifies the code of an error that requires your action and that is
+/// blocking a channel from committing rows to the table. The following
+/// values are possible: kms_access_denied – Amazon S3 Tables doesn't have
+/// permission to use the table's AWS Key Management Service (AWS KMS) key.
+/// To resolve this error, update the key policy so that Amazon S3 Tables
+/// can use the key. kms_key_disabled – The table's AWS KMS key is
+/// disabled, pending deletion, or pending import. To resolve this error,
+/// enable the key, cancel its scheduled deletion, or import its key
+/// material. kms_key_not_found – The table's AWS KMS key doesn't exist,
+/// for example because the key was deleted. You can't recover a deleted key
+/// or change the encryption key of an existing table. To continue writing
+/// rows, create a table that uses a KMS key that exists, and write rows to
+/// that table.
+pub enum ChannelErrorCode: Str {
+  KmsKeyDisabled = "kms_key_disabled"
+  KmsAccessDenied = "kms_access_denied"
+  KmsKeyNotFound = "kms_key_not_found"
+  Unknown(value: Str)
+}
+
+/// Specifies the state of a channel. GetChannel returns one of the
+/// following values: active – The channel is operating normally. failing
+/// – The channel can't commit rows to the table because of an error that
+/// requires your action. For details, see errorCode and errorMessage in the
+/// GetChannel response.
+pub enum ChannelState: Str {
+  Active = "active"
+  Failing = "failing"
+  Unknown(value: Str)
+}
+
+/// Specifies the algorithm to use to calculate the checksum of a PutRows
+/// payload. The following values are possible: CRC32 CRC32C CRC64NVME SHA1
+/// SHA256
+pub enum ChecksumAlgorithm: Str {
+  Crc32 = "CRC32"
+  Crc32C = "CRC32C"
+  Crc64Nvme = "CRC64NVME"
+  Sha1 = "SHA1"
+  Sha256 = "SHA256"
+  Unknown(value: Str)
+}
+
 pub struct CompleteTableMigrationRequest {
   /// The Amazon Resource Name (ARN) of the migrated table to complete the
   /// migration of.
@@ -27,8 +70,10 @@ pub enum CompressionCodec: Str {
   Unknown(value: Str)
 }
 
-/// The request failed because there is a conflict with a previous write.
-/// You can retry the request.
+/// The request conflicts with the resource's current state, such as a
+/// previous write, an existing table, or a migration that's in progress or
+/// already in the requested state. If the conflict is with a concurrent
+/// write, you can retry the request.
 pub struct ConflictException {
   pub message: Str? = None
 }
@@ -127,13 +172,8 @@ pub enum DataFileFormat: Str {
 /// The maintenance settings and migration policies for the destination
 /// table.
 pub struct DataMigrationOverview {
-  /// The maintenance settings for the destination table. The migration
-  /// applies them when it creates the table: snapshot management starts then,
-  /// and compaction starts after you complete the migration. If you don't
-  /// specify a setting, the migration uses its default: a target file size of
-  /// 512 MB, the binpack compaction strategy, at least 3 snapshots, and a
-  /// maximum snapshot age of 120 hours. Unreferenced file removal follows the
-  /// table bucket's configuration after you complete the migration.
+  /// The maintenance settings for the destination table. For when these
+  /// settings take effect and their default values, see MaintenanceSettings .
   pub maintenance_settings: MaintenanceSettings? = None
   /// The policies for source data that doesn't fit the destination schema.
   pub migration_policies: MigrationPolicies? = None
@@ -142,13 +182,8 @@ pub struct DataMigrationOverview {
 /// The maintenance settings and migration policies for the destination
 /// table.
 pub struct DataMigrationSettings {
-  /// The maintenance settings for the destination table. The migration
-  /// applies them when it creates the table: snapshot management starts then,
-  /// and compaction starts after you complete the migration. If you don't
-  /// specify a setting, the migration uses its default: a target file size of
-  /// 512 MB, the binpack compaction strategy, at least 3 snapshots, and a
-  /// maximum snapshot age of 120 hours. Unreferenced file removal follows the
-  /// table bucket's configuration after you complete the migration.
+  /// The maintenance settings for the destination table. For when these
+  /// settings take effect and their default values, see MaintenanceSettings .
   pub maintenance_settings: MaintenanceSettings? = None
   /// The policies for source data that doesn't fit the destination schema.
   pub migration_policies: MigrationPolicies? = None
@@ -160,6 +195,11 @@ pub struct DeleteNamespaceRequest {
   pub table_bucket_arn: Str? = None
   /// The name of the namespace.
   pub namespace: Str? = None
+}
+
+pub struct DeleteStorageLensConfigurationRequest {
+  /// The ID of the S3 Storage Lens configuration.
+  pub storage_lens_id: Str? = None
 }
 
 pub struct DeleteTableBucketEncryptionRequest {
@@ -320,6 +360,34 @@ pub struct ForbiddenException {
   pub message: Str? = None
 }
 
+pub struct GetChannelRequest {
+  /// The Amazon Resource Name (ARN) of the table that the channel belongs to.
+  pub table_arn: Str? = None
+  /// The identifier of the channel whose state you want to get. If you don't
+  /// specify a channel, the operation uses default . Only default is
+  /// supported.
+  pub channel_id: Str? = None
+}
+
+pub struct GetChannelResponse {
+  /// The current state of the channel. The state is one of the following
+  /// values: active – The channel is operating normally. failing – The
+  /// channel can't commit rows to the table because of an error that requires
+  /// your action. For details, see errorCode and errorMessage .
+  pub state: ChannelState? = None
+  /// The approximate number of rows that the channel has buffered and not yet
+  /// committed to the table.
+  pub approximate_number_of_buffered_rows: Int? = None
+  /// The code of the error that's blocking the channel from committing
+  /// buffered rows to the table. For how to fix each error, see
+  /// ChannelErrorCode . GetChannel returns this value only when state is
+  /// failing .
+  pub error_code: ChannelErrorCode? = None
+  /// A message that describes the error in errorCode . GetChannel returns
+  /// this value only together with errorCode .
+  pub error_message: Str? = None
+}
+
 pub struct GetNamespaceRequest {
   /// The Amazon Resource Name (ARN) of the table bucket.
   pub table_bucket_arn: Str? = None
@@ -340,6 +408,16 @@ pub struct GetNamespaceResponse {
   pub namespace_id: Str? = None
   /// The unique identifier of the table bucket containing this namespace.
   pub table_bucket_id: Str? = None
+}
+
+pub struct GetStorageLensConfigurationRequest {
+  /// The ID of the S3 Storage Lens configuration.
+  pub storage_lens_id: Str? = None
+}
+
+pub struct GetStorageLensConfigurationResponse {
+  /// The S3 Storage Lens configuration.
+  pub storage_lens_configuration: StorageLensConfiguration? = None
 }
 
 pub struct GetTableBucketEncryptionRequest {
@@ -767,10 +845,10 @@ pub struct IcebergMetadata {
   /// schemas with primitive types only. For schemas that include nested or
   /// complex types such as struct , list , or map , use schemaV2 instead.
   pub schema: IcebergSchema? = None
-  /// The schema for an Iceberg table using the V2 format. Use this property
-  /// to define table schemas that include nested or complex data types such
-  /// as struct , list , or map , in addition to primitive types. For schemas
-  /// with only primitive types, you can use either schema or schemaV2 .
+  /// The schema for an Iceberg table. Use this property to define table
+  /// schemas that include nested or complex data types such as struct , list
+  /// , or map , in addition to primitive types. For schemas with only
+  /// primitive types, you can use either schema or schemaV2 .
   pub schema_v2: IcebergSchemaV2? = None
   /// The partition specification for the Iceberg table. Partitioning
   /// organizes data into separate files based on the values of one or more
@@ -830,9 +908,9 @@ pub struct IcebergSchema {
   pub fields: List[SchemaField]? = None
 }
 
-/// Contains details about the schema for an Iceberg table using the V2
-/// format. This schema format supports nested and complex data types such
-/// as struct , list , and map , in addition to primitive types.
+/// Contains details about the schema for an Iceberg table. This schema
+/// format supports nested and complex data types such as struct , list ,
+/// and map , in addition to primitive types.
 pub struct IcebergSchemaV2 {
   /// The type of the top-level schema, which is always a struct type as
   /// defined in the Apache Iceberg specification . This value must be struct
@@ -841,11 +919,10 @@ pub struct IcebergSchemaV2 {
   /// The schema fields for the table. Each field defines a column in the
   /// table, including its name, type, and whether it is required.
   pub fields: List[SchemaV2Field]? = None
-  /// An optional unique identifier for the schema. Schema IDs are used by
-  /// Apache Iceberg to track schema evolution.
+  /// An optional ID for the schema. Apache Iceberg uses schema IDs to track
+  /// schema evolution.
   pub schema_id: Int? = None
-  /// A list of field IDs that are used as the identifier fields for the
-  /// table. Identifier fields uniquely identify a row in the table.
+  /// The IDs of the fields that uniquely identify each row in the table.
   pub identifier_field_ids: List[Int]? = None
 }
 
@@ -887,13 +964,12 @@ pub struct IcebergSortField {
 /// Defines the sort order for data within an Iceberg table. Sorting data
 /// can improve query performance by enabling more efficient data skipping.
 pub struct IcebergSortOrder {
-  /// The unique identifier for this sort order. If not specified, defaults to
-  /// 1 . The order ID is used by Apache Iceberg to track sort order
-  /// evolution.
+  /// The ID of the sort order. Use 1 for a new sort order. Apache Iceberg
+  /// uses the ID to track changes to a table's sort order.
   pub order_id: Int? = None
-  /// The list of sort fields that define how data is sorted within files.
-  /// Each field specifies a source field, sort direction, and null ordering.
-  /// This field is required if writeOrder is provided.
+  /// The sort fields that define how data is sorted within files. Each field
+  /// specifies a source field, sort direction, and null ordering. A sort
+  /// order for a migration can have at most five fields.
   pub fields: List[IcebergSortField]? = None
 }
 
@@ -956,6 +1032,19 @@ pub struct ListNamespacesResponse {
   pub continuation_token: Str? = None
 }
 
+pub struct ListStorageLensConfigurationsRequest {
+  /// The nextToken from a previous response, to get the next page of results.
+  pub next_token: Str? = None
+}
+
+pub struct ListStorageLensConfigurationsResponse {
+  /// A token to pass as nextToken to get the next page of results. If there
+  /// are no more results, this value isn't returned.
+  pub next_token: Str? = None
+  /// The S3 Storage Lens configurations.
+  pub storage_lens_configurations: List[StorageLensConfigurationSummary]? = None
+}
+
 pub struct ListTableBucketsRequest {
   /// The prefix of the table buckets.
   pub prefix: Str? = None
@@ -995,8 +1084,9 @@ pub struct ListTableMigrationsRequest {
   /// The state to filter the list by. For the valid values, see the state
   /// member of GetTableMigration .
   pub state: MigrationState? = None
-  /// The hasValidPlan value to filter the list by. Migrations that are still
-  /// planning aren't listed, whichever value you specify.
+  /// The hasValidPlan value to filter the list by. Whichever value you
+  /// specify, ListTableMigrations lists a migration only after planning
+  /// records a result.
   pub has_valid_plan: Bool? = None
   /// The maximum number of migrations to return, from 1 to 1,000. If you
   /// don't specify a value, the default is 100.
@@ -1038,9 +1128,10 @@ pub struct ListTablesResponse {
 
 pub struct ListTagsForResourceRequest {
   /// The Amazon Resource Name (ARN) of the Amazon S3 Tables resource that you
-  /// want to list tags for. The tagged resource can be a table bucket or a
-  /// table. For a list of all S3 resources that support tagging, see Managing
-  /// tags for Amazon S3 resources .
+  /// want to list tags for. The tagged resource can be a table bucket, a
+  /// table, or an S3 Storage Lens for Tables configuration. For a list of all
+  /// S3 resources that support tagging, see Managing tags for Amazon S3
+  /// resources .
   pub resource_arn: Str? = None
 }
 
@@ -1114,7 +1205,7 @@ pub struct MigrationCompactionSettings {
   /// migration. The default is 512.
   pub target_file_size_mb: Int? = None
   /// The compaction strategy. The only valid value is binpack , which is the
-  /// default.
+  /// default. The request fails if you specify auto , sort , or z-order .
   pub strategy: IcebergCompactionStrategy? = None
 }
 
@@ -1145,26 +1236,28 @@ pub struct MigrationFailureReason {
   /// couldn't read the Amazon Web Services Glue table or the source objects.
   /// detail names the table ( database.table ) or the source bucket.
   /// destinationPermissions - The migration role couldn't write to the table
-  /// bucket or the report bucket. detail names the bucket. resourceNotFound -
-  /// A resource that you specified doesn't exist, such as the Amazon Web
-  /// Services Glue table or the source bucket. detail names it.
-  /// sourceNotSupported - The source table can't be migrated, for example
-  /// because it is empty, has too many objects, or has columns or partitions
-  /// that can't be migrated. The table compatibility report lists the
-  /// findings. tableCompatibilityReport - The migration couldn't create the
-  /// destination table, for example because a table with that name already
-  /// exists or the KMS key can't be used. For a sync, the destination table
-  /// changed after the previous migration. The table compatibility report
-  /// lists the finding. objectCompatibilityReport - Some source objects can't
-  /// be migrated, for example because they are archived, or because they were
-  /// overwritten after an earlier migration migrated them. The object
-  /// compatibility report lists them. objectMigrationReport - Some source
-  /// objects failed to migrate. The object migration report lists them and
-  /// the cause for each. reportBucketNotSupported - The report bucket can't
-  /// receive the migration's reports, for example because it is in a
+  /// bucket, the destination table or the report bucket. detail names the
+  /// destination table or the bucket. resourceNotFound - A resource that you
+  /// specified doesn't exist, such as the Amazon Web Services Glue table, the
+  /// source bucket, or the report bucket. detail names it. sourceNotSupported
+  /// - The source table can't be migrated, for example because it is empty,
+  /// has too many objects, or has columns or partitions that can't be
+  /// migrated. The table compatibility report lists the findings.
+  /// tableCompatibilityReport - The migration couldn't create the destination
+  /// table, for example because a table with that name was created while the
+  /// migration ran, or the KMS key can't be used. For a sync, the destination
+  /// table changed after the previous migration. The table compatibility
+  /// report lists the finding. objectCompatibilityReport - Some source
+  /// objects can't be migrated, for example because they are archived, or
+  /// because they were overwritten after an earlier migration migrated them.
+  /// The object compatibility report lists them. objectMigrationReport - Some
+  /// source objects failed to migrate. The object migration report lists them
+  /// and the cause for each. reportBucketNotSupported - The report bucket
+  /// can't receive the migration's reports, for example because it is in a
   /// different Region than the table bucket. internalError - S3 Tables
   /// encountered an internal error. Retry the migration, and contact Amazon
-  /// Web Services Support if the error persists.
+  /// Web Services Support if the error persists. A migration that waits in
+  /// the pendingReview state for more than 30 days also fails with this code.
   pub code: MigrationFailureCode? = None
   /// The resource that the failure applies to, such as the role ARN, the
   /// Amazon Web Services Glue table ( database.table ) or a bucket. For
@@ -1177,7 +1270,9 @@ pub struct MigrationFailureReason {
 /// The bucket and prefixes that a migration writes its reports to. Every
 /// report goes to one bucket, each under its own prefix.
 pub struct MigrationOutputConfiguration {
-  /// The general purpose bucket that the migration writes every report to.
+  /// The Amazon Resource Name (ARN) of the general purpose bucket that the
+  /// migration writes every report to, for example
+  /// arn:aws:s3:::amzn-s3-demo-bucket . Specify the ARN, not the bucket name.
   pub bucket: Str? = None
   /// The key prefix for each report.
   pub prefixes: MigrationReportPrefixes? = None
@@ -1186,7 +1281,8 @@ pub struct MigrationOutputConfiguration {
 /// Where a migration writes its reports, and the location of each report
 /// once it is written.
 pub struct MigrationOutputOverview {
-  /// The general purpose bucket that the migration writes every report to.
+  /// The Amazon Resource Name (ARN) of the general purpose bucket that the
+  /// migration writes every report to.
   pub bucket: Str? = None
   /// The table compatibility report: the sample object that the schema is
   /// inferred from, the table-level findings, and one row for each
@@ -1210,20 +1306,24 @@ pub struct MigrationOutputOverview {
 /// The policies for source data that doesn't fit the destination schema.
 pub struct MigrationPolicies {
   /// The migration policy for a source field that has no matching column in
-  /// the destination schema. Valid values: fail - Fails the migration. This
-  /// is the default. drop - Leaves source columns that the destination schema
-  /// doesn't have out of the destination table, and doesn't migrate source
-  /// objects outside the Amazon Web Services Glue table's partition
-  /// locations. A destination schema that leaves out a partition column or a
-  /// field of a struct column fails the migration under either value.
+  /// the destination schema. Valid values: fail - Fails the migration. Source
+  /// objects under the table location that no Amazon Web Services Glue
+  /// partition references, including objects in a subdirectory of an
+  /// unpartitioned table, also fail the migration. This is the default. drop
+  /// - Leaves source columns that the destination schema doesn't have out of
+  /// the destination table, and doesn't migrate source objects outside the
+  /// Amazon Web Services Glue table's partition locations. A destination
+  /// schema that leaves out a partition column or a field of a struct column
+  /// fails the migration under either value.
   pub unmatched_source_fields_policy: UnmatchedSourceFieldsPolicy? = None
   /// The migration policy for a source value that the destination column's
   /// type can't hold. Valid values: fail - Fails the migration. This is the
   /// default. setNull - Writes null for a value that the destination column's
-  /// type can't hold. If a column's type in a source object is incompatible
-  /// with the destination column's type, the column is null for that whole
-  /// object. A required column, or a type that migration doesn't support,
-  /// fails the migration under either value.
+  /// type can't hold. If a column's or nested field's type in a source object
+  /// is incompatible with the destination type, that column or field is null
+  /// for that whole object. A value that would be written as null in a
+  /// required column, or a type that migration doesn't support, fails the
+  /// migration under either value.
   pub incompatible_values_policy: IncompatibleValuesPolicy? = None
 }
 
@@ -1279,9 +1379,9 @@ pub enum MigrationState: Str {
 }
 
 /// The number of source objects that migrated, failed or are pending. For a
-/// sync, the counts cover every object of the table after the sync,
-/// including objects that earlier migrations migrated. The counts are set
-/// when planning finishes and updated when the migration ends.
+/// sync, the counts can include objects that earlier migrations migrated.
+/// The counts are set when planning finishes and updated when the migration
+/// ends.
 pub struct MigrationStats {
   /// The number of source objects whose data the migration wrote to the
   /// destination table. Migrated data can be queried after the migration
@@ -1407,6 +1507,18 @@ pub struct PartitionedPrefix {
   pub partition_date_source: PartitionDateSource? = None
 }
 
+/// Specifies the format of the rows in a PutRows payload. The following
+/// values are possible: JSON – Newline-delimited JSON: each row is one
+/// JSON object on its own line. AVRO – Apache Avro data in the Object
+/// Container File (OCF) format. Other Avro encodings, such as single-object
+/// encoding or Avro data without the container, aren't accepted. Each field
+/// of the writer schema must match a column of the table.
+pub enum PayloadFormat: Str {
+  Json = "JSON"
+  Avro = "AVRO"
+  Unknown(value: Str)
+}
+
 /// Statistics about the source and the partitions in a migration.
 pub struct PlanningStats {
   /// The number of source objects that the migration found under the source
@@ -1414,15 +1526,71 @@ pub struct PlanningStats {
   /// compatibility report has one row for each.
   pub objects_scanned: Int? = None
   /// The number of source objects in the migration. For a start, these are
-  /// the data files in the Amazon Web Services Glue table's partitions, or
-  /// under the table's location if the table isn't partitioned. For a sync,
-  /// these are all the data files of the table after the sync, including
-  /// files that earlier migrations migrated.
+  /// the source objects in the Amazon Web Services Glue table's partitions,
+  /// or under the table's location if the table isn't partitioned. For a
+  /// sync, these are all the source objects of the table after the sync,
+  /// including objects that earlier migrations migrated.
   pub objects_planned: Int? = None
   /// The number of partitions in the destination table after this migration,
   /// or 0 if the source table isn't partitioned. This value is returned when
   /// planning produces a valid plan.
   pub partition_count: Int? = None
+}
+
+pub struct PutRowsRequest {
+  /// The Amazon Resource Name (ARN) of the table to write rows to.
+  pub table_arn: Str? = None
+  /// The identifier of the channel to write rows to. If you don't specify a
+  /// channel, the operation uses default . Only default is supported.
+  pub channel_id: Str? = None
+  /// The rows to write, encoded in the format that you specify in
+  /// payloadFormat . The maximum payload size is 50 MiB (52,428,800 bytes),
+  /// and the maximum number of rows is 500,000.
+  pub payload: Bytes? = None
+  /// Specifies the format of the rows in payload . The following values are
+  /// valid: JSON – Newline-delimited JSON: each row is one JSON object on
+  /// its own line. AVRO – Apache Avro data in the Object Container File
+  /// (OCF) format. Other Avro encodings, such as single-object encoding or
+  /// Avro data without the container, aren't accepted. Each field of the
+  /// writer schema must match a column of the table.
+  pub payload_format: PayloadFormat? = None
+  /// (Optional) The algorithm to use to calculate the checksum of the
+  /// payload. Each PutRows request must include a payload checksum. If you
+  /// use an AWS SDK, the SDK calculates the checksum for you. If the checksum
+  /// doesn't match the payload, the request fails with a BadRequestException
+  /// error.
+  pub checksum_algorithm: ChecksumAlgorithm? = None
+}
+
+pub struct PutRowsResponse {
+  /// The number of rows that the channel accepted.
+  pub accepted_rows: Int? = None
+}
+
+pub struct PutStorageLensConfigurationRequest {
+  /// The ID of the S3 Storage Lens configuration. It must match the id in
+  /// storageLensConfiguration .
+  pub storage_lens_id: Str? = None
+  /// The S3 Storage Lens configuration.
+  pub storage_lens_configuration: StorageLensConfiguration? = None
+  /// A map of user-defined tags that you would like to apply to the S3
+  /// Storage Lens configuration. A tag is a key-value pair that you apply to
+  /// your resources. Tags can help you organize, track costs for, and control
+  /// access to resources. For more information, see Tagging for cost
+  /// allocation or attribute-based access control (ABAC) . If you specify
+  /// tags for an existing configuration, they replace all of its tags. To
+  /// remove all of its tags, specify an empty map. If you don't specify tags
+  /// , the existing tags don't change. A configuration can have up to 50
+  /// tags. You must have the s3tables:TagResource permission in addition to
+  /// the s3tables:PutStorageLensConfiguration permission to apply tags. To
+  /// remove tags from an existing configuration, you must also have the
+  /// s3tables:UntagResource permission.
+  pub tags: Map[Str, Str]? = None
+}
+
+pub struct PutStorageLensConfigurationResponse {
+  /// The Amazon Resource Name (ARN) of the S3 Storage Lens configuration.
+  pub arn: Str? = None
 }
 
 pub struct PutTableBucketEncryptionRequest {
@@ -1622,6 +1790,28 @@ pub struct ReportOverview {
   pub invalid_findings: Map[Str, Int]? = None
 }
 
+/// A general purpose bucket that S3 Storage Lens exports daily metrics
+/// files to. The bucket policy must allow S3 Storage Lens for Tables to
+/// write the export files to the bucket.
+pub struct S3BucketDestination {
+  /// The format of the export files.
+  pub format: StorageLensOutputFormat? = None
+  /// The schema version of the export files.
+  pub output_schema_version: StorageLensOutputSchemaVersion? = None
+  /// The ID of the account that owns the bucket.
+  pub account_id: Str? = None
+  /// The Amazon Resource Name (ARN) of the bucket, such as
+  /// arn:aws:s3:::amzn-s3-demo-bucket .
+  pub arn: Str? = None
+  /// The prefix in the bucket where S3 Storage Lens delivers the export
+  /// files.
+  pub prefix: Str? = None
+  /// The server-side encryption for the export files. To use SSE-KMS, set
+  /// sseAlgorithm to aws:kms and specify kmsKeyArn . The KMS key must be in
+  /// the same Region as the configuration.
+  pub encryption: EncryptionConfiguration? = None
+}
+
 pub enum SSEAlgorithm: Str {
   Aes256 = "AES256"
   AwsKms = "aws:kms"
@@ -1646,9 +1836,9 @@ pub struct SchemaField {
   pub required: Bool? = None
 }
 
-/// Contains details about a schema field in the V2 format. This field
-/// format supports nested and complex data types such as struct , list ,
-/// and map , in addition to primitive types.
+/// Contains details about a schema field. This field format supports nested
+/// and complex data types such as struct , list , and map , in addition to
+/// primitive types.
 pub struct SchemaV2Field {
   /// The unique identifier for the schema field. Field IDs are used by Apache
   /// Iceberg to track schema evolution and maintain compatibility across
@@ -1673,6 +1863,12 @@ pub struct SchemaV2Field {
 pub enum SchemaV2FieldType: Str {
   Struct = "struct"
   Unknown(value: Str)
+}
+
+/// The request failed because the service is temporarily unavailable. Retry
+/// your request.
+pub struct ServiceUnavailableException {
+  pub message: Str? = None
 }
 
 /// The source to migrate from. Set exactly one member, and set sourceType
@@ -1703,10 +1899,11 @@ pub struct StartTableMigrationRequest {
   pub data_migration: DataMigrationSettings? = None
   /// Specifies whether the migration waits in the pendingReview state, so
   /// that you can review the compatibility reports before it migrates any
-  /// data. If true , the migration continues when you call
-  /// UpdateTableMigration with requestedState set to queued . If you don't
-  /// continue or cancel the migration within 30 days, the migration fails.
-  /// The default is false .
+  /// data. Valid values: true - The migration waits in pendingReview until
+  /// you call UpdateTableMigration with requestedState set to queued . If you
+  /// don't continue or cancel the migration within 30 days, the migration
+  /// fails with internalError . false - The migration continues without
+  /// waiting for review. This is the default.
   pub review_migration_plan: Bool? = None
   /// The bucket and prefixes that the migration writes its reports to. The
   /// bucket must be a general purpose bucket in your account and in the same
@@ -1741,6 +1938,149 @@ pub struct StorageClassConfiguration {
   pub storage_class: StorageClass? = None
 }
 
+/// The Amazon Web Services organization for an organization-level S3
+/// Storage Lens configuration.
+pub struct StorageLensAwsOrg {
+  /// The Amazon Resource Name (ARN) of the Amazon Web Services organization
+  /// that your account belongs to, such as
+  /// arn:aws:organizations::111122223333:organization/o-exampleorgid .
+  pub arn: Str? = None
+}
+
+/// An Amazon S3 Storage Lens for Tables configuration.
+pub struct StorageLensConfiguration {
+  /// The ID of the S3 Storage Lens configuration. In a
+  /// PutStorageLensConfiguration request, it must match storageLensId .
+  pub id: Str? = None
+  /// The metrics categories that S3 Storage Lens collects advanced metrics
+  /// for. Every configuration includes the basic storage metrics. Advanced
+  /// metrics are optional and incur charges. To collect only the basic
+  /// storage metrics, specify an empty list. Each category can appear in the
+  /// list only once. Valid values: StorageMetrics - How much data your tables
+  /// store, such as meterable bytes and file counts by Apache Iceberg file
+  /// type (data files, delete files, metadata files, and manifest files), and
+  /// each table's maintenance settings. Specify this category to collect the
+  /// advanced storage metrics in addition to the basic storage metrics.
+  /// ActivityMetrics - How your tables are accessed, such as request counts
+  /// by request type, bytes uploaded and downloaded, error counts by status
+  /// code, and request latency. MaintenanceMetrics - What managed table
+  /// maintenance did, such as the outcomes of compaction, unreferenced file
+  /// removal, and snapshot expiration, including the files that each
+  /// operation removed and any errors that occurred.
+  pub advanced_metrics_categories: List[StorageLensMetricsCategoryType]? = None
+  /// The table buckets and Regions to include in the configuration. You can
+  /// specify include or exclude , but not both. If you specify include , it
+  /// must contain at least one table bucket or Region.
+  pub include: StorageLensScope? = None
+  /// The table buckets and Regions to exclude from the configuration. You can
+  /// specify include or exclude , but not both. If you specify exclude , it
+  /// must contain at least one table bucket or Region.
+  pub exclude: StorageLensScope? = None
+  /// The properties of your S3 Storage Lens metrics export, including the
+  /// destinations, schema, and format. If you specify dataExport , you must
+  /// specify at least one destination.
+  pub data_export: StorageLensDataExport? = None
+  /// Specifies whether the S3 Storage Lens configuration is enabled.
+  pub is_enabled: Bool? = None
+  /// The Amazon Web Services organization for an organization-level
+  /// configuration. To create an organization-level configuration, you must
+  /// send the request from the organization's management account or from a
+  /// delegated administrator account for S3 Storage Lens, and trusted access
+  /// for S3 Storage Lens must be enabled in Amazon Web Services
+  /// Organizations. An organization-level configuration can't include or
+  /// exclude specific table buckets.
+  pub aws_org: StorageLensAwsOrg? = None
+  /// The Amazon Resource Name (ARN) of the S3 Storage Lens configuration,
+  /// such as
+  /// arn:aws:s3tables:us-east-1:111122223333:storage-lens/example-configuration
+  /// . This property is read-only. S3 Storage Lens ignores it in a
+  /// PutStorageLensConfiguration request.
+  pub storage_lens_arn: Str? = None
+}
+
+/// Specifies whether an S3 Storage Lens feature, such as publishing metrics
+/// to Amazon CloudWatch, is enabled.
+pub struct StorageLensConfigurationItem {
+  /// Specifies whether the feature is enabled.
+  pub is_enabled: Bool? = None
+}
+
+/// Contains details about an S3 Storage Lens configuration.
+pub struct StorageLensConfigurationSummary {
+  /// The home Region of the S3 Storage Lens configuration. S3 Storage Lens
+  /// stores the configuration's metrics in this Region.
+  pub home_region: Str? = None
+  /// The ID of the S3 Storage Lens configuration.
+  pub id: Str? = None
+  /// The Amazon Resource Name (ARN) of the S3 Storage Lens configuration.
+  pub storage_lens_arn: Str? = None
+  /// Specifies whether the S3 Storage Lens configuration is enabled.
+  pub is_enabled: Bool? = None
+}
+
+/// The properties of your S3 Storage Lens metrics export, including the
+/// destinations, schema, and format. You must specify at least one
+/// destination.
+pub struct StorageLensDataExport {
+  /// Specifies whether S3 Storage Lens publishes metrics to Amazon
+  /// CloudWatch.
+  pub cloud_watch_metrics: StorageLensConfigurationItem? = None
+  /// The general purpose bucket that S3 Storage Lens exports metrics files
+  /// to.
+  pub s3_bucket_destination: S3BucketDestination? = None
+  /// Specifies whether S3 Storage Lens exports metrics to read-only tables in
+  /// the Amazon Web Services managed table bucket aws-s3 .
+  pub storage_lens_table_destination: StorageLensTableDestination? = None
+}
+
+/// A category of S3 Storage Lens for Tables metrics.
+pub enum StorageLensMetricsCategoryType: Str {
+  ActivityMetrics = "ActivityMetrics"
+  MaintenanceMetrics = "MaintenanceMetrics"
+  StorageMetrics = "StorageMetrics"
+  Unknown(value: Str)
+}
+
+/// The format of S3 Storage Lens metrics export files.
+pub enum StorageLensOutputFormat: Str {
+  Csv = "CSV"
+  Parquet = "Parquet"
+  Unknown(value: Str)
+}
+
+/// The schema version of S3 Storage Lens metrics export files.
+pub enum StorageLensOutputSchemaVersion: Str {
+  V1 = "V_1"
+  Unknown(value: Str)
+}
+
+/// The table buckets and Regions that an S3 Storage Lens configuration
+/// includes or excludes.
+pub struct StorageLensScope {
+  /// The Amazon Resource Names (ARNs) of the table buckets, up to 50.
+  pub table_buckets: List[Str]? = None
+  /// The Regions, such as us-east-1 , up to 50. A configuration can report on
+  /// table buckets in Regions other than its home Region.
+  pub regions: List[Str]? = None
+}
+
+/// Configures S3 Storage Lens to export metrics to read-only Apache Iceberg
+/// tables in the Amazon Web Services managed table bucket aws-s3 in your
+/// account. This stores your metrics in a structured, queryable table
+/// format.
+pub struct StorageLensTableDestination {
+  /// Specifies whether the export to tables is enabled. When set to true , S3
+  /// Storage Lens exports metrics to tables in addition to any other
+  /// destinations that you configure.
+  pub is_enabled: Bool? = None
+  /// The server-side encryption for the tables that S3 Storage Lens exports
+  /// metrics to. To use SSE-KMS, set sseAlgorithm to aws:kms and specify
+  /// kmsKeyArn . The KMS key must be in the same Region as the configuration.
+  /// After S3 Storage Lens creates the tables, you can't change their
+  /// encryption.
+  pub encryption: EncryptionConfiguration? = None
+}
+
 pub struct SyncTableMigrationRequest {
   /// The Amazon Resource Name (ARN) of the IAM role that the sync uses to
   /// read the source table and its data and to write the destination table
@@ -1754,10 +2094,12 @@ pub struct SyncTableMigrationRequest {
   /// CompleteTableMigration for it.
   pub table_arn: Str? = None
   /// Specifies whether the sync waits in the pendingReview state, so that you
-  /// can review the compatibility reports before it migrates any data. If
-  /// true , the migration continues when you call UpdateTableMigration with
-  /// requestedState set to queued . If you don't continue or cancel the
-  /// migration within 30 days, the migration fails. The default is false .
+  /// can review the compatibility reports before it migrates any data. Valid
+  /// values: true - The sync waits in pendingReview until you call
+  /// UpdateTableMigration with requestedState set to queued . If you don't
+  /// continue or cancel the sync within 30 days, the sync fails with
+  /// internalError . false - The sync continues without waiting for review.
+  /// This is the default.
   pub review_migration_plan: Bool? = None
   /// The bucket and prefixes that the sync writes its reports to. The bucket
   /// must be a general purpose bucket in your account and in the same Region
@@ -1990,9 +2332,10 @@ pub enum TableType: Str {
 
 pub struct TagResourceRequest {
   /// The Amazon Resource Name (ARN) of the Amazon S3 Tables resource that
-  /// you're applying tags to. The tagged resource can be a table bucket or a
-  /// table. For a list of all S3 resources that support tagging, see Managing
-  /// tags for Amazon S3 resources .
+  /// you're applying tags to. The tagged resource can be a table bucket, a
+  /// table, or an S3 Storage Lens for Tables configuration. For a list of all
+  /// S3 resources that support tagging, see Managing tags for Amazon S3
+  /// resources .
   pub resource_arn: Str? = None
   /// The user-defined tag that you want to add to the specified S3 Tables
   /// resource. For more information, see Tagging for cost allocation or
@@ -2022,9 +2365,10 @@ pub enum UnmatchedSourceFieldsPolicy: Str {
 
 pub struct UntagResourceRequest {
   /// The Amazon Resource Name (ARN) of the Amazon S3 Tables resource that
-  /// you're removing tags from. The tagged resource can be a table bucket or
-  /// a table. For a list of all S3 resources that support tagging, see
-  /// Managing tags for Amazon S3 resources .
+  /// you're removing tags from. The tagged resource can be a table bucket, a
+  /// table, or an S3 Storage Lens for Tables configuration. For a list of all
+  /// S3 resources that support tagging, see Managing tags for Amazon S3
+  /// resources .
   pub resource_arn: Str? = None
   /// The array of tag keys that you're removing from the S3 Tables resource.
   /// For more information, see Tagging for cost allocation or attribute-based
@@ -2072,7 +2416,7 @@ pub struct UpdateTableMigrationRequest {
   pub migration_id: Str? = None
   /// The state to move the migration to: queued to continue a migration in
   /// the pendingReview state, or cancelled to cancel a migration in the new ,
-  /// planning , pendingReview , queued or migrating state.
+  /// planning , pendingReview , queued , or migrating state.
   pub requested_state: MigrationRequestedState? = None
   /// A description of the update, up to 1,024 characters, with no control
   /// characters. GetTableMigration doesn't return it.

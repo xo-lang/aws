@@ -87,8 +87,9 @@ pub struct BackupJob {
   /// arn:aws:backup:us-east-1:123456789012:backup-vault:aBackupVault .
   pub backup_vault_arn: Str? = None
   /// The type of backup vault where the recovery point is stored. Valid
-  /// values are BACKUP_VAULT for standard backup vaults and
-  /// LOGICALLY_AIR_GAPPED_BACKUP_VAULT for logically air-gapped vaults.
+  /// values are BACKUP_VAULT for standard backup vaults,
+  /// LOGICALLY_AIR_GAPPED_BACKUP_VAULT for logically air-gapped vaults, and
+  /// LOCAL_BACKUP_VAULT for local backup vaults on a backup appliance.
   pub vault_type: Str? = None
   /// The lock state of the backup vault. For logically air-gapped vaults,
   /// this indicates whether the vault is locked in compliance mode. Valid
@@ -434,6 +435,11 @@ pub struct BackupRule {
   /// Contains your scanning configuration for the backup rule and includes
   /// the malware scanner, and scan mode of either full or incremental.
   pub scan_actions: List[ScanAction]? = None
+  /// Contains the backup settings for resources that you register with a
+  /// backup appliance. These settings apply only to registered resources,
+  /// which always back up to the local backup vault of their appliance. For
+  /// other resources, Backup ignores this setting.
+  pub local_backup_configuration: LocalBackupConfiguration? = None
 }
 
 /// Specifies a scheduled task used to back up a selection of resources.
@@ -506,6 +512,17 @@ pub struct BackupRuleInput {
   /// Contains your scanning configuration for the backup rule and includes
   /// the malware scanner, and scan mode of either full or incremental.
   pub scan_actions: List[ScanAction]? = None
+  /// Contains the backup settings for resources that you register with a
+  /// backup appliance. These settings apply only to registered resources,
+  /// which always back up to the local backup vault of their appliance. For
+  /// other resources, Backup ignores this setting. If you don't specify this
+  /// setting, local backups are copied to the target backup vault of the rule
+  /// and are retained in the local backup vault for the number of days in the
+  /// rule's Lifecycle . For snapshot backups, Backup also deletes a local
+  /// backup earlier if a newer backup of the same resource exists in the
+  /// local backup vault and the copy to the target backup vault has completed
+  /// successfully.
+  pub local_backup_configuration: LocalBackupConfiguration? = None
 }
 
 /// Used to specify a set of resources to a backup plan. We recommend that
@@ -605,6 +622,11 @@ pub enum BackupVaultEvent: Str {
   EksBackupObjectFailed = "EKS_BACKUP_OBJECT_FAILED"
   EksRestoreModificationSuccess = "EKS_RESTORE_MODIFICATION_SUCCESS"
   EksRestoreModificationFailed = "EKS_RESTORE_MODIFICATION_FAILED"
+  LogBackupPending = "LOG_BACKUP_PENDING"
+  LogBackupCapturing = "LOG_BACKUP_CAPTURING"
+  LogBackupNotCapturing = "LOG_BACKUP_NOT_CAPTURING"
+  LogBackupUnknown = "LOG_BACKUP_UNKNOWN"
+  LogBackupRangeBreak = "LOG_BACKUP_RANGE_BREAK"
   AccessPointAvailable = "ACCESS_POINT_AVAILABLE"
   AccessPointCreationFailed = "ACCESS_POINT_CREATION_FAILED"
   AccessPointDeleted = "ACCESS_POINT_DELETED"
@@ -690,6 +712,10 @@ pub struct BackupVaultListMember {
   /// CUSTOMER_MANAGED_KMS_KEY for customer-managed keys or Amazon Web
   /// Services_OWNED_KMS_KEY for Amazon Web Services-owned keys.
   pub encryption_key_type: EncryptionKeyType? = None
+  /// The Amazon Resource Name (ARN) of the backup appliance that the local
+  /// backup vault is associated with. This value is returned only for local
+  /// backup vaults.
+  pub appliance_arn: Str? = None
 }
 
 /// Contains DeleteAt and MoveToColdStorageAt timestamps, which are used to
@@ -1188,6 +1214,50 @@ pub struct CreateLegalHoldOutput {
   pub recovery_point_selection: RecoveryPointSelection? = None
 }
 
+pub struct CreateLocalBackupVaultInput {
+  /// The Amazon Resource Name (ARN) of the backup appliance to associate with
+  /// the local backup vault. The appliance must be activated and exist in the
+  /// same account and Region. You cannot create a local backup vault for an
+  /// appliance that is pending activation or being deleted.
+  pub appliance_arn: Str? = None
+  /// The name of the local backup vault. The local backup vault represents,
+  /// in the Amazon Web Services Cloud, the backup storage on the backup
+  /// appliance. Recovery points in a local backup vault are stored on the
+  /// appliance, not in the Amazon Web Services Cloud. Backup vault names are
+  /// unique to the account used to create them and the Amazon Web Services
+  /// Region where they are created. They consist of letters, numbers, and
+  /// hyphens.
+  pub backup_vault_name: Str? = None
+  /// The tags to assign to the local backup vault.
+  pub backup_vault_tags: Map[Str, Str]? = None
+  /// The ARN of the customer managed KMS key that is used to encrypt backups
+  /// in the local backup vault; for example,
+  /// arn:aws:kms:us-west-2:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab
+  /// . A local backup vault can't use an Amazon Web Services owned key. You
+  /// can't change the key after the vault is created.
+  pub encryption_key_arn: Str? = None
+  /// A unique string that identifies the request and allows failed requests
+  /// to be retried without the risk of running the operation twice. This
+  /// parameter is optional. If used, this parameter must contain 1 to 50
+  /// alphanumeric or '-_.' characters.
+  pub creator_request_id: Str? = None
+}
+
+pub struct CreateLocalBackupVaultOutput {
+  /// The name of the local backup vault. Backup vault names are unique to the
+  /// account used to create them and the Region where they are created.
+  pub backup_vault_name: Str? = None
+  /// An Amazon Resource Name (ARN) that uniquely identifies the local backup
+  /// vault; for example,
+  /// arn:aws:backup:us-east-1:123456789012:backup-vault:aBackupVault .
+  pub backup_vault_arn: Str? = None
+  /// The date and time when the local backup vault was created. This value is
+  /// in Unix format, Coordinated Universal Time (UTC), and accurate to
+  /// milliseconds. For example, the value 1516925490.087 represents Friday,
+  /// January 26, 2018 12:11:30.087 AM.
+  pub creation_date: Time? = None
+}
+
 pub struct CreateLogicallyAirGappedBackupVaultInput {
   /// The name of a logical container where backups are stored. Logically
   /// air-gapped backup vaults are identified by names that are unique to the
@@ -1595,8 +1665,9 @@ pub struct DescribeBackupJobOutput {
   /// arn:aws:backup:us-east-1:123456789012:backup-vault:aBackupVault .
   pub backup_vault_arn: Str? = None
   /// The type of backup vault where the recovery point is stored. Valid
-  /// values are BACKUP_VAULT for standard backup vaults and
-  /// LOGICALLY_AIR_GAPPED_BACKUP_VAULT for logically air-gapped vaults.
+  /// values are BACKUP_VAULT for standard backup vaults,
+  /// LOGICALLY_AIR_GAPPED_BACKUP_VAULT for logically air-gapped vaults, and
+  /// LOCAL_BACKUP_VAULT for local backup vaults on a backup appliance.
   pub vault_type: Str? = None
   /// The lock state of the backup vault. For logically air-gapped vaults,
   /// this indicates whether the vault is locked in compliance mode. Valid
@@ -1709,6 +1780,10 @@ pub struct DescribeBackupJobOutput {
   /// include AccessDenied , SUCCESS , AGGREGATE_ALL , and INVALIDPARAMETERS .
   /// View Monitoring for a list of accepted MessageCategory strings.
   pub message_category: Str? = None
+  /// A code that gives more detail about the progress of a running backup
+  /// job. For example, for log backups of resources that you register with a
+  /// backup appliance, this code shows the log capture status of the job.
+  pub job_status_code: Str? = None
 }
 
 pub struct DescribeBackupVaultInput {
@@ -1802,6 +1877,10 @@ pub struct DescribeBackupVaultOutput {
   /// CUSTOMER_MANAGED_KMS_KEY for customer-managed keys or Amazon Web
   /// Services_OWNED_KMS_KEY for Amazon Web Services-owned keys.
   pub encryption_key_type: EncryptionKeyType? = None
+  /// The Amazon Resource Name (ARN) of the backup appliance that the local
+  /// backup vault is associated with. This value is returned only for local
+  /// backup vaults.
+  pub appliance_arn: Str? = None
 }
 
 pub struct DescribeCopyJobInput {
@@ -2502,6 +2581,10 @@ pub struct GetBackupVaultNotificationsOutput {
   /// An array of events that indicate the status of jobs to back up resources
   /// to the backup vault.
   pub backup_vault_events: List[BackupVaultEvent]? = None
+  /// The configuration that Backup uses to deliver file-level error reports
+  /// for jobs in this local backup vault to an Amazon S3 bucket. This value
+  /// is returned only for local backup vaults that have reports configured.
+  pub reports_in_s3: ReportsInS3Configuration? = None
 }
 
 pub struct GetLegalHoldInput {
@@ -2925,12 +3008,14 @@ pub struct Lifecycle {
   pub opt_in_to_archive_for_supported_resources: Bool? = None
   /// The event after which a recovery point is deleted. A recovery point with
   /// both DeleteAfterDays and DeleteAfterEvent will delete after whichever
-  /// condition is satisfied first. Not valid as an input.
+  /// condition is satisfied first. Not valid as an input. Valid values:
+  /// DELETE_AFTER_COPY | DELETE_AFTER_NEXT_BACKUP .
   pub delete_after_event: LifecycleDeleteAfterEvent? = None
 }
 
 pub enum LifecycleDeleteAfterEvent: Str {
   DeleteAfterCopy = "DELETE_AFTER_COPY"
+  DeleteAfterNextBackup = "DELETE_AFTER_NEXT_BACKUP"
   Unknown(value: Str)
 }
 
@@ -4081,6 +4166,34 @@ pub struct ListTieringConfigurationsOutput {
   pub next_token: Str? = None
 }
 
+/// Specifies how Backup handles backups of resources that you register with
+/// a backup appliance. Backups of these resources are stored in the local
+/// backup vault of the appliance. By default, Backup then copies each
+/// backup to the target backup vault of the backup rule. Retention that you
+/// set here applies only to the backup in the local backup vault. It
+/// doesn't apply to copies in other vaults. Local backup vaults don't
+/// support cold storage.
+pub struct LocalBackupConfiguration {
+  /// If the value is true, Backup stores backups only in the local backup
+  /// vault of the appliance and doesn't copy them to the target backup vault
+  /// of the backup rule. The default is false.
+  pub backup_to_local_vault_only: Bool? = None
+  /// The number of days after creation that a backup in the local backup
+  /// vault is deleted. This retention period applies only to the local
+  /// backup, not to its copies in other backup vaults.
+  pub delete_after_days: Int? = None
+  /// If the value is true, Backup deletes a backup in the local backup vault
+  /// only when both of the following are true: a newer backup of the same
+  /// resource exists in the same local backup vault, and the scheduled copy
+  /// of the backup to the target backup vault has completed successfully. If
+  /// BackupToLocalVaultOnly is true, there is no copy, so only the first
+  /// condition applies. The backup is also deleted when the DeleteAfterDays
+  /// retention period ends, whichever happens first. This setting applies
+  /// only to snapshot backups. Log backups follow the DeleteAfterDays
+  /// retention period.
+  pub delete_after_next_backup: Bool? = None
+}
+
 pub enum MalwareScanner: Str {
   Guardduty = "GUARDDUTY"
   Unknown(value: Str)
@@ -4221,6 +4334,11 @@ pub struct PutBackupVaultNotificationsInput {
   /// to the backup vault. For the list of supported events, common use cases,
   /// and code samples, see Notification options with Backup .
   pub backup_vault_events: List[BackupVaultEvent]? = None
+  /// The configuration for delivering file-level error reports to an Amazon
+  /// S3 bucket. A file-level error report lists the individual files that
+  /// Backup could not back up or restore during a job. This parameter is
+  /// supported only for local backup vaults.
+  pub reports_in_s3: ReportsInS3Configuration? = None
 }
 
 pub struct PutRestoreValidationResultInput {
@@ -4598,6 +4716,30 @@ pub struct ReportSetting {
   /// These are the Regions to be included in the report. Use the wildcard as
   /// the string value to include all Regions.
   pub regions: List[Str]? = None
+}
+
+/// Contains information about where Backup delivers file-level error
+/// reports for jobs in a local backup vault, and which resource types the
+/// reports cover.
+pub struct ReportsInS3Configuration {
+  /// The name of the Amazon S3 bucket that receives the reports. The name
+  /// must be between 3 and 63 characters and can contain only lowercase
+  /// letters, numbers, periods (.), and hyphens (-).
+  pub bucket_name: Str? = None
+  /// The prefix that Backup adds to the object key of each report. If not
+  /// specified, there is no prefix. The prefix can be up to 200 characters
+  /// and can contain letters, numbers, and the characters ! - _ . * ' ( ) /.
+  pub key_prefix: Str? = None
+  /// The 12-digit account ID of the owner of the Amazon S3 bucket. The
+  /// account must be your own account or an account in the same organization
+  /// in Amazon Web Services Organizations. If the bucket is owned by a
+  /// different account, Backup doesn't deliver the report.
+  pub expected_bucket_owner: Str? = None
+  /// The resource types to deliver file-level error reports for. Specify at
+  /// least one resource type, and specify each resource type only once. Each
+  /// resource type must support file-level error reports. To get the resource
+  /// types available in your account, use the GetSupportedResourceTypes API.
+  pub resource_types: List[Str]? = None
 }
 
 /// A resource that is required for the action doesn't exist.
@@ -6072,5 +6214,6 @@ pub enum VaultType: Str {
   BackupVault = "BACKUP_VAULT"
   LogicallyAirGappedBackupVault = "LOGICALLY_AIR_GAPPED_BACKUP_VAULT"
   RestoreAccessBackupVault = "RESTORE_ACCESS_BACKUP_VAULT"
+  LocalBackupVault = "LOCAL_BACKUP_VAULT"
   Unknown(value: Str)
 }

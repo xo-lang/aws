@@ -8,6 +8,283 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Creates a restore access backup vault that provides temporary access to
+/// recovery points in a logically air-gapped backup vault, subject to MPA
+/// approval.
+pub fn (c: Client) create_restore_access_backup_vault(input: CreateRestoreAccessBackupVaultInput) -> CreateRestoreAccessBackupVaultOutput ! CreateRestoreAccessBackupVaultErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_restore_access_backup_vault(c.params, input)) ?? e => return Err(CreateRestoreAccessBackupVaultErr.InvalidInput(e))
+  var req = serialize_create_restore_access_backup_vault(ep, input, rest.uuid(c.rand)) ?? e => return Err(CreateRestoreAccessBackupVaultErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateRestoreAccessBackupVaultErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_restore_access_backup_vault_error(resp))
+  }
+  deserialize_create_restore_access_backup_vault(resp) ?? e => Err(CreateRestoreAccessBackupVaultErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_restore_testing_plan(base: EndpointParameters, input: CreateRestoreTestingPlanInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateRestoreTestingPlan.
+pub fn serialize_create_restore_testing_plan(ep: rest.Endpoint, input: CreateRestoreTestingPlanInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.creator_request_id {
+    fs.push(("CreatorRequestId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.restore_testing_plan {
+    fs.push(("RestoreTestingPlan", json_of_restore_testing_plan_for_create(x)))
+  }
+  if let Some(x) = input.tags {
+    fs.push(("Tags", json_of_sensitive_string_map(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/restore-testing/plans"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_restore_testing_plan(resp: http.Response) -> CreateRestoreTestingPlanOutput ! Str {
+  var out = CreateRestoreTestingPlanOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "CreationTime" => out.creation_time = jsonv.read_time(fv, "epoch-seconds")?
+      "RestoreTestingPlanArn" => out.restore_testing_plan_arn = jsonv.read_str(fv)?
+      "RestoreTestingPlanName" => out.restore_testing_plan_name = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of CreateRestoreTestingPlan.
+pub enum CreateRestoreTestingPlanErr {
+  AlreadyExistsException(e: AlreadyExistsException)
+  ConflictException(e: ConflictException)
+  InvalidParameterValueException(e: InvalidParameterValueException)
+  LimitExceededException(e: LimitExceededException)
+  MissingParameterValueException(e: MissingParameterValueException)
+  ServiceUnavailableException(e: ServiceUnavailableException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: CreateRestoreTestingPlanErr) display() -> Str {
+  match e {
+    AlreadyExistsException(x) => "AlreadyExistsException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    MissingParameterValueException(x) => "MissingParameterValueException: ${x:?}"
+    ServiceUnavailableException(x) => "ServiceUnavailableException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_create_restore_testing_plan_error(resp: http.Response) -> CreateRestoreTestingPlanErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AlreadyExistsException" => match read_error_already_exists_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingPlanErr.AlreadyExistsException(x)
+      Err(msg) => return CreateRestoreTestingPlanErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingPlanErr.ConflictException(x)
+      Err(msg) => return CreateRestoreTestingPlanErr.Deserialize(msg)
+    }
+    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingPlanErr.InvalidParameterValueException(x)
+      Err(msg) => return CreateRestoreTestingPlanErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingPlanErr.LimitExceededException(x)
+      Err(msg) => return CreateRestoreTestingPlanErr.Deserialize(msg)
+    }
+    "MissingParameterValueException" => match read_error_missing_parameter_value_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingPlanErr.MissingParameterValueException(x)
+      Err(msg) => return CreateRestoreTestingPlanErr.Deserialize(msg)
+    }
+    "ServiceUnavailableException" => match read_error_service_unavailable_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingPlanErr.ServiceUnavailableException(x)
+      Err(msg) => return CreateRestoreTestingPlanErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  CreateRestoreTestingPlanErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates a restore testing plan. The first of two steps to create a
+/// restore testing plan. After this request is successful, finish the
+/// procedure using CreateRestoreTestingSelection.
+pub fn (c: Client) create_restore_testing_plan(input: CreateRestoreTestingPlanInput) -> CreateRestoreTestingPlanOutput ! CreateRestoreTestingPlanErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_restore_testing_plan(c.params, input)) ?? e => return Err(CreateRestoreTestingPlanErr.InvalidInput(e))
+  var req = serialize_create_restore_testing_plan(ep, input, "") ?? e => return Err(CreateRestoreTestingPlanErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateRestoreTestingPlanErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_restore_testing_plan_error(resp))
+  }
+  deserialize_create_restore_testing_plan(resp) ?? e => Err(CreateRestoreTestingPlanErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_restore_testing_selection(base: EndpointParameters, input: CreateRestoreTestingSelectionInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateRestoreTestingSelection.
+pub fn serialize_create_restore_testing_selection(ep: rest.Endpoint, input: CreateRestoreTestingSelectionInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_restore_testing_plan_name = match input.restore_testing_plan_name {
+    Some(v) => v
+    None => return Err("input member RestoreTestingPlanName is required")
+  }
+  if label_restore_testing_plan_name == "" {
+    return Err("input member RestoreTestingPlanName must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.creator_request_id {
+    fs.push(("CreatorRequestId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.restore_testing_selection {
+    fs.push(("RestoreTestingSelection", json_of_restore_testing_selection_for_create(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/restore-testing/plans/${rest.escape(label_restore_testing_plan_name, false)}/selections"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_restore_testing_selection(resp: http.Response) -> CreateRestoreTestingSelectionOutput ! Str {
+  var out = CreateRestoreTestingSelectionOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "CreationTime" => out.creation_time = jsonv.read_time(fv, "epoch-seconds")?
+      "RestoreTestingPlanArn" => out.restore_testing_plan_arn = jsonv.read_str(fv)?
+      "RestoreTestingPlanName" => out.restore_testing_plan_name = jsonv.read_str(fv)?
+      "RestoreTestingSelectionName" => out.restore_testing_selection_name = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of CreateRestoreTestingSelection.
+pub enum CreateRestoreTestingSelectionErr {
+  AlreadyExistsException(e: AlreadyExistsException)
+  InvalidParameterValueException(e: InvalidParameterValueException)
+  LimitExceededException(e: LimitExceededException)
+  MissingParameterValueException(e: MissingParameterValueException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ServiceUnavailableException(e: ServiceUnavailableException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: CreateRestoreTestingSelectionErr) display() -> Str {
+  match e {
+    AlreadyExistsException(x) => "AlreadyExistsException: ${x:?}"
+    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    MissingParameterValueException(x) => "MissingParameterValueException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ServiceUnavailableException(x) => "ServiceUnavailableException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_create_restore_testing_selection_error(resp: http.Response) -> CreateRestoreTestingSelectionErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AlreadyExistsException" => match read_error_already_exists_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingSelectionErr.AlreadyExistsException(x)
+      Err(msg) => return CreateRestoreTestingSelectionErr.Deserialize(msg)
+    }
+    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingSelectionErr.InvalidParameterValueException(x)
+      Err(msg) => return CreateRestoreTestingSelectionErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingSelectionErr.LimitExceededException(x)
+      Err(msg) => return CreateRestoreTestingSelectionErr.Deserialize(msg)
+    }
+    "MissingParameterValueException" => match read_error_missing_parameter_value_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingSelectionErr.MissingParameterValueException(x)
+      Err(msg) => return CreateRestoreTestingSelectionErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingSelectionErr.ResourceNotFoundException(x)
+      Err(msg) => return CreateRestoreTestingSelectionErr.Deserialize(msg)
+    }
+    "ServiceUnavailableException" => match read_error_service_unavailable_exception(resp, body) {
+      Ok(x) => return CreateRestoreTestingSelectionErr.ServiceUnavailableException(x)
+      Err(msg) => return CreateRestoreTestingSelectionErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  CreateRestoreTestingSelectionErr.Api(restjson.api_error(resp, body))
+}
+
 /// This request can be sent after CreateRestoreTestingPlan request returns
 /// successfully. This is the second part of creating a resource testing
 /// plan, and it must be completed sequentially. This consists of
@@ -567,6 +844,7 @@ pub fn deserialize_delete_backup_vault(resp: http.Response) -> () ! Str {
 
 /// The errors of DeleteBackupVault.
 pub enum DeleteBackupVaultErr {
+  ConflictException(e: ConflictException)
   InvalidParameterValueException(e: InvalidParameterValueException)
   InvalidRequestException(e: InvalidRequestException)
   MissingParameterValueException(e: MissingParameterValueException)
@@ -584,6 +862,7 @@ pub enum DeleteBackupVaultErr {
 
 pub fn (e: DeleteBackupVaultErr) display() -> Str {
   match e {
+    ConflictException(x) => "ConflictException: ${x:?}"
     InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
     InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
     MissingParameterValueException(x) => "MissingParameterValueException: ${x:?}"
@@ -599,6 +878,10 @@ pub fn (e: DeleteBackupVaultErr) display() -> Str {
 pub fn deserialize_delete_backup_vault_error(resp: http.Response) -> DeleteBackupVaultErr {
   let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
   match restjson.error_code(resp, body) {
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return DeleteBackupVaultErr.ConflictException(x)
+      Err(msg) => return DeleteBackupVaultErr.Deserialize(msg)
+    }
     "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
       Ok(x) => return DeleteBackupVaultErr.InvalidParameterValueException(x)
       Err(msg) => return DeleteBackupVaultErr.Deserialize(msg)
@@ -1831,6 +2114,7 @@ pub fn deserialize_describe_backup_job(resp: http.Response) -> DescribeBackupJob
       "ResourceName" => out.resource_name = jsonv.read_str(fv)?
       "InitiationDate" => out.initiation_date = jsonv.read_time(fv, "epoch-seconds")?
       "MessageCategory" => out.message_category = jsonv.read_str(fv)?
+      "JobStatusCode" => out.job_status_code = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -1971,6 +2255,7 @@ pub fn deserialize_describe_backup_vault(resp: http.Response) -> DescribeBackupV
       "MpaSessionArn" => out.mpa_session_arn = jsonv.read_str(fv)?
       "LatestMpaApprovalTeamUpdate" => out.latest_mpa_approval_team_update = from_json_latest_mpa_approval_team_update(fv)?
       "EncryptionKeyType" => out.encryption_key_type = EncryptionKeyType.from(jsonv.read_str(fv)?)
+      "ApplianceArn" => out.appliance_arn = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -4402,6 +4687,7 @@ pub fn deserialize_get_backup_vault_notifications(resp: http.Response) -> GetBac
       "BackupVaultArn" => out.backup_vault_arn = jsonv.read_str(fv)?
       "SNSTopicArn" => out.sns_topic_arn = jsonv.read_str(fv)?
       "BackupVaultEvents" => out.backup_vault_events = from_json_backup_vault_events(fv)?
+      "ReportsInS3" => out.reports_in_s3 = from_json_reports_in_s3_configuration(fv)?
       _ => {}
     }
   }
@@ -9777,6 +10063,9 @@ pub fn serialize_put_backup_vault_notifications(ep: rest.Endpoint, input: PutBac
   if let Some(x) = input.backup_vault_events {
     fs.push(("BackupVaultEvents", json_of_backup_vault_events(x)))
   }
+  if let Some(x) = input.reports_in_s3 {
+    fs.push(("ReportsInS3", json_of_reports_in_s3_configuration(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/json"))
   if !body.is_empty() {
@@ -10209,321 +10498,4 @@ pub enum StartBackupJobErr {
   InvalidInput(msg: Str)
   /// The response is not what the protocol says.
   Deserialize(msg: Str)
-}
-
-pub fn (e: StartBackupJobErr) display() -> Str {
-  match e {
-    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
-    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
-    LimitExceededException(x) => "LimitExceededException: ${x:?}"
-    MissingParameterValueException(x) => "MissingParameterValueException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ServiceUnavailableException(x) => "ServiceUnavailableException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_backup_job_error(resp: http.Response) -> StartBackupJobErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
-      Ok(x) => return StartBackupJobErr.InvalidParameterValueException(x)
-      Err(msg) => return StartBackupJobErr.Deserialize(msg)
-    }
-    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
-      Ok(x) => return StartBackupJobErr.InvalidRequestException(x)
-      Err(msg) => return StartBackupJobErr.Deserialize(msg)
-    }
-    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
-      Ok(x) => return StartBackupJobErr.LimitExceededException(x)
-      Err(msg) => return StartBackupJobErr.Deserialize(msg)
-    }
-    "MissingParameterValueException" => match read_error_missing_parameter_value_exception(resp, body) {
-      Ok(x) => return StartBackupJobErr.MissingParameterValueException(x)
-      Err(msg) => return StartBackupJobErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartBackupJobErr.ResourceNotFoundException(x)
-      Err(msg) => return StartBackupJobErr.Deserialize(msg)
-    }
-    "ServiceUnavailableException" => match read_error_service_unavailable_exception(resp, body) {
-      Ok(x) => return StartBackupJobErr.ServiceUnavailableException(x)
-      Err(msg) => return StartBackupJobErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartBackupJobErr.Api(restjson.api_error(resp, body))
-}
-
-/// Starts an on-demand backup job for the specified resource.
-pub fn (c: Client) start_backup_job(input: StartBackupJobInput) -> StartBackupJobOutput ! StartBackupJobErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_backup_job(c.params, input)) ?? e => return Err(StartBackupJobErr.InvalidInput(e))
-  var req = serialize_start_backup_job(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartBackupJobErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartBackupJobErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_backup_job_error(resp))
-  }
-  deserialize_start_backup_job(resp) ?? e => Err(StartBackupJobErr.Deserialize(e))
-}
-
-pub fn endpoint_params_start_copy_job(base: EndpointParameters, input: StartCopyJobInput) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StartCopyJob.
-pub fn serialize_start_copy_job(ep: rest.Endpoint, input: StartCopyJobInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.recovery_point_arn {
-    fs.push(("RecoveryPointArn", json.Value.Str(x)))
-  }
-  if let Some(x) = input.source_backup_vault_name {
-    fs.push(("SourceBackupVaultName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.destination_backup_vault_arn {
-    fs.push(("DestinationBackupVaultArn", json.Value.Str(x)))
-  }
-  if let Some(x) = input.iam_role_arn {
-    fs.push(("IamRoleArn", json.Value.Str(x)))
-  }
-  if let Some(x) = input.idempotency_token {
-    fs.push(("IdempotencyToken", json.Value.Str(x)))
-  } else if idempotency_token != "" {
-    fs.push(("IdempotencyToken", json.Value.Str(idempotency_token)))
-  }
-  if let Some(x) = input.lifecycle {
-    fs.push(("Lifecycle", json_of_lifecycle(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "PUT",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/copy-jobs"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_start_copy_job(resp: http.Response) -> StartCopyJobOutput ! Str {
-  var out = StartCopyJobOutput{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "CopyJobId" => out.copy_job_id = jsonv.read_str(fv)?
-      "CreationDate" => out.creation_date = jsonv.read_time(fv, "epoch-seconds")?
-      "IsParent" => out.is_parent = jsonv.read_bool(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StartCopyJob.
-pub enum StartCopyJobErr {
-  InvalidParameterValueException(e: InvalidParameterValueException)
-  InvalidRequestException(e: InvalidRequestException)
-  LimitExceededException(e: LimitExceededException)
-  MissingParameterValueException(e: MissingParameterValueException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ServiceUnavailableException(e: ServiceUnavailableException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StartCopyJobErr) display() -> Str {
-  match e {
-    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
-    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
-    LimitExceededException(x) => "LimitExceededException: ${x:?}"
-    MissingParameterValueException(x) => "MissingParameterValueException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ServiceUnavailableException(x) => "ServiceUnavailableException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_copy_job_error(resp: http.Response) -> StartCopyJobErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
-      Ok(x) => return StartCopyJobErr.InvalidParameterValueException(x)
-      Err(msg) => return StartCopyJobErr.Deserialize(msg)
-    }
-    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
-      Ok(x) => return StartCopyJobErr.InvalidRequestException(x)
-      Err(msg) => return StartCopyJobErr.Deserialize(msg)
-    }
-    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
-      Ok(x) => return StartCopyJobErr.LimitExceededException(x)
-      Err(msg) => return StartCopyJobErr.Deserialize(msg)
-    }
-    "MissingParameterValueException" => match read_error_missing_parameter_value_exception(resp, body) {
-      Ok(x) => return StartCopyJobErr.MissingParameterValueException(x)
-      Err(msg) => return StartCopyJobErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartCopyJobErr.ResourceNotFoundException(x)
-      Err(msg) => return StartCopyJobErr.Deserialize(msg)
-    }
-    "ServiceUnavailableException" => match read_error_service_unavailable_exception(resp, body) {
-      Ok(x) => return StartCopyJobErr.ServiceUnavailableException(x)
-      Err(msg) => return StartCopyJobErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartCopyJobErr.Api(restjson.api_error(resp, body))
-}
-
-/// Starts a job to create a one-time copy of the specified resource. Does
-/// not support continuous backups. See Copy job retry for information on
-/// how Backup retries copy job operations.
-pub fn (c: Client) start_copy_job(input: StartCopyJobInput) -> StartCopyJobOutput ! StartCopyJobErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_copy_job(c.params, input)) ?? e => return Err(StartCopyJobErr.InvalidInput(e))
-  var req = serialize_start_copy_job(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartCopyJobErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartCopyJobErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_copy_job_error(resp))
-  }
-  deserialize_start_copy_job(resp) ?? e => Err(StartCopyJobErr.Deserialize(e))
-}
-
-pub fn endpoint_params_start_report_job(base: EndpointParameters, input: StartReportJobInput) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StartReportJob.
-pub fn serialize_start_report_job(ep: rest.Endpoint, input: StartReportJobInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_report_plan_name = match input.report_plan_name {
-    Some(v) => v
-    None => return Err("input member ReportPlanName is required")
-  }
-  if label_report_plan_name == "" {
-    return Err("input member ReportPlanName must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.idempotency_token {
-    fs.push(("IdempotencyToken", json.Value.Str(x)))
-  } else if idempotency_token != "" {
-    fs.push(("IdempotencyToken", json.Value.Str(idempotency_token)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/audit/report-jobs/${rest.escape(label_report_plan_name, false)}"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_start_report_job(resp: http.Response) -> StartReportJobOutput ! Str {
-  var out = StartReportJobOutput{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "ReportJobId" => out.report_job_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StartReportJob.
-pub enum StartReportJobErr {
-  InvalidParameterValueException(e: InvalidParameterValueException)
-  MissingParameterValueException(e: MissingParameterValueException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ServiceUnavailableException(e: ServiceUnavailableException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StartReportJobErr) display() -> Str {
-  match e {
-    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
-    MissingParameterValueException(x) => "MissingParameterValueException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ServiceUnavailableException(x) => "ServiceUnavailableException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_report_job_error(resp: http.Response) -> StartReportJobErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
-      Ok(x) => return StartReportJobErr.InvalidParameterValueException(x)
-      Err(msg) => return StartReportJobErr.Deserialize(msg)
-    }
-    "MissingParameterValueException" => match read_error_missing_parameter_value_exception(resp, body) {
-      Ok(x) => return StartReportJobErr.MissingParameterValueException(x)
-      Err(msg) => return StartReportJobErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartReportJobErr.ResourceNotFoundException(x)
-      Err(msg) => return StartReportJobErr.Deserialize(msg)
-    }
-    "ServiceUnavailableException" => match read_error_service_unavailable_exception(resp, body) {
-      Ok(x) => return StartReportJobErr.ServiceUnavailableException(x)
-      Err(msg) => return StartReportJobErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartReportJobErr.Api(restjson.api_error(resp, body))
 }

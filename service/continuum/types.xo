@@ -2,8 +2,8 @@
 
 use std/json
 
-/// The request is not authorized. Verify that your credentials and request
-/// signature are valid and that you have permission to perform this action.
+/// You don't have permission to perform this action. Verify that your IAM
+/// policy includes the required permissions.
 pub struct AccessDeniedException {
   /// Error description.
   pub message: Str? = None
@@ -193,10 +193,36 @@ pub enum CollectorType: Str {
   Unknown(value: Str)
 }
 
-/// The request could not be completed due to a conflict with the current
-/// state of the resource.
+/// A single condition: a signal, an operator, and a value. The service
+/// checks that the operator and value are valid for the signal when the
+/// policy is created or updated.
+pub struct Condition {
+  /// The package attribute that the condition tests.
+  pub signal: Signal? = None
+  /// How the signal is compared with the value.
+  pub operator: Operator? = None
+  /// The value to compare the signal with. Omit it for the PRESENT operator,
+  /// which takes no value.
+  pub value: ConditionValue? = None
+}
+
+/// The value of a condition. Specify exactly one member, matching the
+/// signal and operator: packageIdentity for PACKAGE_IDENTITY with MATCHES,
+/// severity for INSPECTOR_SEVERITY with AT_LEAST, EQUALS, or NOT_EQUALS,
+/// stringValue for EQUALS or NOT_EQUALS, and stringSet for IN.
+pub enum ConditionValue {
+  PackageIdentity(value: PackageIdentity)
+  Severity(value: InspectorSeverity)
+  StringValue(value: Str)
+  StringSet(value: List[Str])
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// The request conflicts with the current state of the resource. Check the
+/// state of the resource and try again.
 pub struct ConflictException {
-  /// Description of the conflict.
+  /// Error description.
   pub message: Str? = None
 }
 
@@ -307,7 +333,8 @@ pub struct CreateEnvironmentConfiguration {
 
 /// Specifies the name and type-specific configuration of the new
 /// environment. Source and operating-policy settings belong to
-/// configuration.codeConfiguration.
+/// configuration.codeConfiguration. Pentest settings belong to
+/// configuration.pentestConfiguration.
 pub struct CreateEnvironmentInput {
   /// The customer-visible name of the environment.
   pub name: Str? = None
@@ -331,33 +358,156 @@ pub struct CreateEnvironmentOutput {
 
 /// Specifies the provider configuration and name for the new integration.
 pub struct CreateIntegrationInput {
-  /// An optional token identifying one create attempt within the caller's
-  /// account, Region, and operation. SDKs generate a token when omitted. If a
-  /// request reaches the service without a token, the service generates one
-  /// for that request. Each request without a token starts a new attempt. To
-  /// replay an attempt, supply the same token and identical input. Authorized
-  /// users and roles in the same account can retry an attempt this way. Token
-  /// records are retained for eight hours after success or terminal failure,
-  /// including after deletion of a successfully created integration.
-  /// Different input with the same token returns ValidationException.
+  /// Optional idempotency token identifying one create attempt within the
+  /// caller's account, Region, and operation. The service treats requests
+  /// with the same token and identical input as replays of the first attempt.
   pub client_token: Str? = None
-  /// The name for the integration.
+  /// Caller-provided name for the new integration. Unique per account.
   pub name: Str? = None
-  /// The provider-specific configuration required to create the integration.
-  /// Only one member may be specified.
+  /// Provider-specific configuration. Exactly one union member is set.
   pub provider_configuration: ProviderConfiguration? = None
+  /// Optional customer managed KMS key ID. If present, Continuum provisions a
+  /// Miyu CMK domain on this key and binds the integration's secrets to it.
+  pub kms_key_id: Str? = None
+  /// Tags to add to the integration when it's created.
+  pub tags: Map[Str, Str]? = None
 }
 
 /// Contains the original identifier, ARN, and creation time of the new or
 /// replayed integration. A replay can refer to an integration that has
 /// since been deleted.
 pub struct CreateIntegrationOutput {
-  /// The unique identifier of the created integration.
+  /// Unique identifier of the created integration.
   pub integration_id: Str? = None
-  /// The ARN of the created integration.
+  /// ARN of the created integration.
   pub integration_arn: Str? = None
-  /// The timestamp when the integration was created.
+  /// Time at which the integration was created.
   pub created_at: Time? = None
+  /// Identifier of the customer managed KMS key, in key ARN form, resolved
+  /// from the request's kmsKeyId. As in KMS responses, the key ID is returned
+  /// as the key ARN. Present only when the request supplied kmsKeyId.
+  pub kms_key_id: Str? = None
+  /// The tags on the integration.
+  pub tags: Map[Str, Str]? = None
+}
+
+/// Input for CreatePackageDecision .
+pub struct CreatePackageDecisionRequest {
+  /// The package URL (purl) of the package version to evaluate, such as
+  /// pkg:npm/lodash@4.17.21 .
+  pub purl: Str? = None
+  /// Idempotency token. Generated SDKs fill it automatically. Within one
+  /// hour, the same token with the same parameters returns the original
+  /// decision, and the same token with different parameters returns
+  /// ValidationException. Requests without a token are rejected with
+  /// ValidationException.
+  pub client_token: Str? = None
+}
+
+/// Output for CreatePackageDecision .
+pub struct CreatePackageDecisionResponse {
+  /// The ID of the decision. Use it with GetPackageDecision and
+  /// ListDecisionEvidence.
+  pub decision_id: Str? = None
+  /// The package URL (purl) that was evaluated, as accepted by the service.
+  pub canonical_purl: Str? = None
+  /// The result of policy evaluation: DENY when the malicious-package
+  /// baseline or a deny rule matched and no policy exception suppressed it,
+  /// otherwise ALLOW.
+  pub evaluated_action: PackageAction? = None
+  /// The action to take. It differs from evaluatedAction only when
+  /// enforcementMode is AUDIT: evaluatedAction is then DENY and
+  /// enforcementAction is ALLOW.
+  pub enforcement_action: PackageAction? = None
+  /// The strongest enforcement mode among matches that a policy exception
+  /// didn't suppress: ENFORCE for the malicious-package baseline or an
+  /// enforced rule, AUDIT for an audit-mode rule. NONE when there is no such
+  /// match, including when policy exceptions suppressed every match.
+  pub enforcement_mode: EnforcementMode? = None
+  /// Why the decision was made.
+  pub reason: DecisionReason? = None
+}
+
+/// Input for CreateSupplyChainPolicyException .
+pub struct CreateSupplyChainPolicyExceptionRequest {
+  /// The exception to create: the policy and rules it suppresses, the package
+  /// it applies to, a justification, and an expiry time.
+  pub exception: SupplyChainPolicyException? = None
+  /// Tags to add to the policy exception when it's created.
+  pub tags: Map[Str, Str]? = None
+  /// Idempotency token. Generated SDKs fill it automatically. Within one
+  /// hour, the same token with the same exception returns the exception it
+  /// created. The same token with a different exception, or after that
+  /// exception was deleted, returns ConflictException. Tags are not compared,
+  /// and a repeated create leaves the exception's tags unchanged.
+  pub client_token: Str? = None
+}
+
+/// Output for CreateSupplyChainPolicyException .
+pub struct CreateSupplyChainPolicyExceptionResponse {
+  /// Opaque identifier generated by the service.
+  pub id: Str? = None
+  /// The ARN of the policy exception.
+  pub arn: Str? = None
+  /// The policy exception as stored.
+  pub exception: SupplyChainPolicyException? = None
+  /// Computed from expiresAt at read time.
+  pub status: ExceptionStatus? = None
+  /// The time the policy exception was created.
+  pub created_at: Time? = None
+  /// The time the policy exception was last updated. Equal to createdAt for a
+  /// new exception.
+  pub updated_at: Time? = None
+  /// The tags on the policy exception.
+  pub tags: Map[Str, Str]? = None
+}
+
+/// Input for CreateSupplyChainPolicy .
+pub struct CreateSupplyChainPolicyRequest {
+  /// The policy to create: its name, description, and rules.
+  pub policy: SupplyChainPolicy? = None
+  /// Tags to add to the policy when it's created.
+  pub tags: Map[Str, Str]? = None
+  /// Idempotency token. Generated SDKs fill it automatically. Within one
+  /// hour, the same token with the same policy returns the policy it created.
+  /// The same token with a different policy, or after that policy was
+  /// deleted, returns ConflictException. Tags are not compared, and a
+  /// repeated create leaves the policy's tags unchanged.
+  pub client_token: Str? = None
+}
+
+/// Output for CreateSupplyChainPolicy .
+pub struct CreateSupplyChainPolicyResponse {
+  /// Opaque identifier generated by the service.
+  pub id: Str? = None
+  /// The ARN of the policy.
+  pub arn: Str? = None
+  /// The policy as stored.
+  pub policy: SupplyChainPolicy? = None
+  /// The time the policy was created.
+  pub created_at: Time? = None
+  /// The time the policy was last updated. Equal to createdAt for a new
+  /// policy.
+  pub updated_at: Time? = None
+  /// The tags on the policy.
+  pub tags: Map[Str, Str]? = None
+}
+
+/// One item of evidence recorded for a decision. Exactly one member is set.
+pub enum DecisionEvidence {
+  MandatoryBaseline(value: MandatoryBaselineEvidence)
+  PolicyRuleMatch(value: PolicyRuleMatchEvidence)
+  PolicyException(value: PolicyExceptionEvidence)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// Why a decision was made.
+pub enum DecisionReason: Str {
+  NoDenyMatch = "NO_DENY_MATCH"
+  MaliciousPackage = "MALICIOUS_PACKAGE"
+  PolicyRuleMatched = "POLICY_RULE_MATCHED"
+  Unknown(value: Str)
 }
 
 /// Specifies the Collector to delete.
@@ -378,8 +528,45 @@ pub struct DeleteIntegrationInput {
   pub integration_id: Str? = None
 }
 
-/// Cause of a PATCH delivery's current state; used only by
-/// DeliveryState.reason. These are outcomes of one delivery lifecycle, not
+/// Input for DeleteSupplyChainPolicyException .
+pub struct DeleteSupplyChainPolicyExceptionRequest {
+  /// The ID of the policy exception to delete.
+  pub id: Str? = None
+}
+
+/// Input for DeleteSupplyChainPolicy .
+pub struct DeleteSupplyChainPolicyRequest {
+  /// The ID of the policy to delete.
+  pub id: Str? = None
+}
+
+/// The state of a delivered pull or merge request, as Continuum last read
+/// it from GitHub or GitLab. Continuum reads it again each time a scan of
+/// the environment is queued.
+pub struct DeliveredChangeRequest {
+  /// Whether the pull or merge request is still open, was merged, or was
+  /// closed without being merged.
+  pub state: DeliveredChangeRequestState? = None
+  /// When it was merged. Present only when `state` is MERGED and the provider
+  /// reported the time.
+  pub merged_at: Time? = None
+  /// When it was closed, merged or not. Absent while it is open.
+  pub closed_at: Time? = None
+  /// When Continuum last read it from the provider.
+  pub checked_at: Time? = None
+}
+
+/// The state of a delivered pull or merge request.
+pub enum DeliveredChangeRequestState: Str {
+  Open = "OPEN"
+  Merged = "MERGED"
+  Closed = "CLOSED"
+  Unknown(value: Str)
+}
+
+/// Cause of a PATCH delivery's current state. Stored on
+/// DeliveryState.reason and summarized on IssuePatchDelivery for failed and
+/// skipped deliveries. These are outcomes of one delivery lifecycle, not
 /// shared operation error enums. The two existing skip-code wire values are
 /// retained for compatibility.
 pub enum DeliveryReason: Str {
@@ -464,6 +651,22 @@ pub enum DeliveryReason: Str {
   UnsupportedEnvironmentSchema = "UNSUPPORTED_ENVIRONMENT_SCHEMA"
   GithubDestinationNotEnabled = "github_destination_not_enabled"
   PatchCreationPolicyDisabled = "patch_creation_policy_disabled"
+  GithubAccessLost = "GITHUB_ACCESS_LOST"
+  GithubInstallationNotFound = "GITHUB_INSTALLATION_NOT_FOUND"
+  GitlabAccessDenied = "GITLAB_ACCESS_DENIED"
+  GitlabBaseNotFound = "GITLAB_BASE_NOT_FOUND"
+  GitlabBranchConflict = "GITLAB_BRANCH_CONFLICT"
+  GitlabBranchProtected = "GITLAB_BRANCH_PROTECTED"
+  GitlabNotFound = "GITLAB_NOT_FOUND"
+  GitlabProjectChanged = "GITLAB_PROJECT_CHANGED"
+  GitlabProjectNotFound = "GITLAB_PROJECT_NOT_FOUND"
+  GitlabRateLimited = "GITLAB_RATE_LIMITED"
+  GitlabRequestFailed = "GITLAB_REQUEST_FAILED"
+  GitlabRequestRejected = "GITLAB_REQUEST_REJECTED"
+  GitlabResponseInvalid = "GITLAB_RESPONSE_INVALID"
+  InvalidGitlabProvenance = "INVALID_GITLAB_PROVENANCE"
+  GitlabDestinationNotEnabled = "gitlab_destination_not_enabled"
+  GithubBranchCreationRefused = "GITHUB_BRANCH_CREATION_REFUSED"
   Unknown(value: Str)
 }
 
@@ -476,11 +679,20 @@ pub enum DeliveryStatus: Str {
   Unknown(value: Str)
 }
 
+/// The conditions of a rule. All of them must be true for the rule to
+/// match.
+pub struct DenyWhen {
+  /// The conditions, from 1 to 20. All of them must be true for the rule to
+  /// match.
+  pub all_of: List[Condition]? = None
+}
+
 /// Identity only. Future providers may add union members without
 /// duplicating state.
 pub enum DestinationTarget {
   S3(value: S3Target)
   Github(value: GitHubTarget)
+  Gitlab(value: GitLabTarget)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -491,6 +703,14 @@ pub struct DisassociateCollectorInput {
   pub environment_id: Str? = None
   /// The ARN of the Collector to disassociate from this Environment.
   pub collector_arn: Str? = None
+}
+
+/// The enforcement mode that applied to a decision.
+pub enum EnforcementMode: Str {
+  None = "NONE"
+  Audit = "AUDIT"
+  Enforce = "ENFORCE"
+  Unknown(value: Str)
 }
 
 /// Environment-level operating policy.
@@ -504,6 +724,12 @@ pub struct EnvironmentConfiguration {
   /// Whether Continuum creates a patch for a proposed remediation. Defaults
   /// to DISABLED.
   pub patch_creation_policy: PatchCreationPolicy? = None
+  /// Which findings Continuum pursues, by the severity reported when the
+  /// finding is created. Defaults to COMPREHENSIVE.
+  pub focus_mode: FocusMode? = None
+  /// Caps the new issues each scan may start. Absent, or maxIssuesPerScan 0,
+  /// means no cap. A change takes effect at the next scan.
+  pub issue_budget: IssueBudget? = None
 }
 
 /// Type-specific configuration and state returned by GetEnvironment and
@@ -538,7 +764,8 @@ pub struct EnvironmentNetworkConfiguration {
 pub struct EnvironmentRepositorySource {
   /// Integration that provides the selected repository.
   pub integration_id: Str? = None
-  /// Repository selected from that integration in owner/repository form.
+  /// Repository selected from that integration: owner/repository for GitHub,
+  /// or the project's full (possibly nested) path for GitLab.
   pub repository: Str? = None
   /// Branch used when a scan does not choose a more specific revision.
   pub default_branch: Str? = None
@@ -569,6 +796,14 @@ pub struct EnvironmentSourceConfiguration {
 /// The operational status of an environment.
 pub enum EnvironmentStatus: Str {
   Active = "ACTIVE"
+  Unknown(value: Str)
+}
+
+/// The lifecycle status of a policy exception, computed from expiresAt when
+/// the exception is read.
+pub enum ExceptionStatus: Str {
+  Active = "ACTIVE"
+  Expired = "EXPIRED"
   Unknown(value: Str)
 }
 
@@ -714,15 +949,17 @@ pub enum FindingSeverityId: Str {
 }
 
 /// The lifecycle status of a finding as it moves through Continuum's
-/// processing pipeline. CONFIRMED and DISCARDED are terminal states -- a
-/// CONFIRMED finding is promoted into a separate Issue (not yet
+/// processing pipeline. CONFIRMED, DISCARDED and NOT_PURSUED are terminal
+/// states -- a CONFIRMED finding is promoted into a separate Issue (not yet
 /// implemented), which owns the subsequent remediation lifecycle; the
-/// finding's own status does not change after that.
+/// finding's own status does not change after that. Clients must tolerate
+/// status values added in the future.
 pub enum FindingStatus: Str {
   Submitted = "SUBMITTED"
   Validating = "VALIDATING"
   Confirmed = "CONFIRMED"
   Discarded = "DISCARDED"
+  NotPursued = "NOT_PURSUED"
   Unknown(value: Str)
 }
 
@@ -787,6 +1024,10 @@ pub struct FindingSummary {
   pub category: Str? = None
   /// The file the finding is about, when it has a code location.
   pub file_path: Str? = None
+  /// May be present when status is NOT_PURSUED: why Continuum did not pursue
+  /// it. Only findings submitted with CreateCodeFinding are listed when not
+  /// pursued, so in practice FOCUS_MODE.
+  pub not_pursued_reason: NotPursuedReason? = None
 }
 
 /// What kind of finding this is, and who produced it.
@@ -877,6 +1118,25 @@ pub enum FlowVerdictValue: Str {
   Confirmed = "CONFIRMED"
   Denied = "DENIED"
   Inconclusive = "INCONCLUSIVE"
+  Unknown(value: Str)
+}
+
+/// Policy governing which findings Continuum pursues. This selects
+/// promotion scope, not finding visibility. In FOCUSED a finding that is
+/// not pursued is still created and still readable through GetCodeFinding
+/// and ListCodeFindings, reporting the severity its producer assigned, with
+/// status NOT_PURSUED. Continuum does not create an issue for it, so no
+/// exploitability validation, severity scoring or remediation runs. The
+/// policy is applied once, when a finding is created, using the
+/// environment's focus mode at that moment and the severity reported on the
+/// finding. It is never reapplied to existing findings: a finding not
+/// pursued under FOCUSED is not pursued later after a change to
+/// COMPREHENSIVE, and a finding waiting for a successful build follows the
+/// focus mode in force when it was created. A change affects only findings
+/// created after it.
+pub enum FocusMode: Str {
+  Comprehensive = "COMPREHENSIVE"
+  Focused = "FOCUSED"
   Unknown(value: Str)
 }
 
@@ -1026,6 +1286,10 @@ pub struct GetCodeFindingOutput {
   /// When processing finished, whether by creating an issue or discarding.
   /// Absent while the finding is still in flight.
   pub completed_at: Time? = None
+  /// May be present when status is NOT_PURSUED: why Continuum did not pursue
+  /// it. Only findings submitted with CreateCodeFinding are returned when not
+  /// pursued, so in practice FOCUS_MODE.
+  pub not_pursued_reason: NotPursuedReason? = None
 }
 
 /// Specifies the artifact to retrieve.
@@ -1236,6 +1500,43 @@ pub struct GetIntegrationOutput {
   pub created_at: Time? = None
   /// The timestamp when the integration was last updated.
   pub updated_at: Time? = None
+  /// Customer managed KMS key ID, if the integration was created with one.
+  pub kms_key_id: Str? = None
+  /// The tags on the integration.
+  pub tags: Map[Str, Str]? = None
+}
+
+/// Input for GetPackageDecision .
+pub struct GetPackageDecisionRequest {
+  /// The ID of the decision, as returned by CreatePackageDecision.
+  pub decision_id: Str? = None
+}
+
+/// Output for GetPackageDecision .
+pub struct GetPackageDecisionResponse {
+  /// The ID of the decision.
+  pub decision_id: Str? = None
+  /// The time the package was evaluated. Policy exceptions are applied based
+  /// on this time.
+  pub evaluated_at: Time? = None
+  /// The time the decision was recorded.
+  pub completed_at: Time? = None
+  /// The package URL (purl) that was evaluated, as accepted by the service.
+  pub canonical_purl: Str? = None
+  /// The result of policy evaluation: DENY when the malicious-package
+  /// baseline or a deny rule matched and no policy exception suppressed it,
+  /// otherwise ALLOW.
+  pub evaluated_action: PackageAction? = None
+  /// The action the caller was told to take. It differs from evaluatedAction
+  /// only when enforcementMode is AUDIT.
+  pub enforcement_action: PackageAction? = None
+  /// The strongest enforcement mode among matches that a policy exception
+  /// didn't suppress: ENFORCE for the malicious-package baseline or an
+  /// enforced rule, AUDIT for an audit-mode rule. NONE when there is no such
+  /// match, including when policy exceptions suppressed every match.
+  pub enforcement_mode: EnforcementMode? = None
+  /// Why the decision was made.
+  pub reason: DecisionReason? = None
 }
 
 /// Specifies the resource.
@@ -1251,23 +1552,110 @@ pub struct GetResourcePolicyOutput {
   pub revision_id: Str? = None
 }
 
+/// Input for GetSupplyChainManagedPolicy .
+pub struct GetSupplyChainManagedPolicyRequest {
+  /// The ID of the service-managed policy. ListSupplyChainPolicies returns
+  /// the IDs.
+  pub id: Str? = None
+}
+
+/// Output for GetSupplyChainManagedPolicy .
+pub struct GetSupplyChainManagedPolicyResponse {
+  /// The ID of the service-managed policy.
+  pub id: Str? = None
+  /// The ARN of the service-managed policy.
+  pub arn: Str? = None
+  /// The AWS service that manages the policy, as a service principal.
+  pub managed_by: Str? = None
+  /// The name, description, and rules of the policy.
+  pub policy: SupplyChainPolicy? = None
+}
+
+/// Input for GetSupplyChainPolicyException .
+pub struct GetSupplyChainPolicyExceptionRequest {
+  /// The ID of the policy exception.
+  pub id: Str? = None
+}
+
+/// Output for GetSupplyChainPolicyException .
+pub struct GetSupplyChainPolicyExceptionResponse {
+  /// The ID of the policy exception.
+  pub id: Str? = None
+  /// The ARN of the policy exception.
+  pub arn: Str? = None
+  /// The definition of the policy exception.
+  pub exception: SupplyChainPolicyException? = None
+  /// Computed from expiresAt at read time.
+  pub status: ExceptionStatus? = None
+  /// The time the policy exception was created.
+  pub created_at: Time? = None
+  /// The time the policy exception was last updated.
+  pub updated_at: Time? = None
+  /// The tags on the policy exception.
+  pub tags: Map[Str, Str]? = None
+}
+
+/// Input for GetSupplyChainPolicy .
+pub struct GetSupplyChainPolicyRequest {
+  /// The ID of the policy.
+  pub id: Str? = None
+}
+
+/// Output for GetSupplyChainPolicy .
+pub struct GetSupplyChainPolicyResponse {
+  /// The ID of the policy.
+  pub id: Str? = None
+  /// The ARN of the policy.
+  pub arn: Str? = None
+  /// The name, description, and rules of the policy.
+  pub policy: SupplyChainPolicy? = None
+  /// The time the policy was created.
+  pub created_at: Time? = None
+  /// The time the policy was last updated.
+  pub updated_at: Time? = None
+  /// The tags on the policy.
+  pub tags: Map[Str, Str]? = None
+}
+
+/// Input for GetVulnerability .
+pub struct GetVulnerabilityRequest {
+  /// The vulnerability ID, such as CVE-2024-1234 or an ID from
+  /// MandatoryBaselineEvidence.vulnerabilityIds.
+  pub vulnerability_id: Str? = None
+}
+
+/// Output for GetVulnerability .
+pub struct GetVulnerabilityResponse {
+  /// The vulnerability ID.
+  pub id: Str? = None
+  /// Whether Amazon Inspector classifies this vulnerability as malicious.
+  pub malicious: Bool? = None
+  /// Amazon Inspector's severity rating.
+  pub severity: VulnerabilitySeverity? = None
+  /// Amazon Inspector's analysis state.
+  pub analysis_state: VulnerabilityAnalysisState? = None
+  /// A description of the vulnerability.
+  pub description: Str? = None
+  /// The CWE numbers of the weaknesses behind the vulnerability.
+  pub cwes: List[Int]? = None
+  /// URLs of advisories that describe the vulnerability.
+  pub advisory_urls: List[Str]? = None
+}
+
 /// Write-only OAuth credentials used to authorize a GitHub.com integration.
 /// Not stored or returned after creation.
 pub struct GitHubAuthorizationConfiguration {
-  /// The OAuth authorization code returned by GitHub after the user
-  /// authorizes the application.
+  /// OAuth authorization code returned by GitHub after the user authorizes
+  /// the application.
   pub authorization_code: Str? = None
-  /// The `state` returned by GitHub in the OAuth callback. It must be the
-  /// state that StartIntegrationAuthorization returned to the same AWS
-  /// account, and the authorization request must have sent that call's
-  /// codeChallenge. The state can be redeemed once. A stage that enforces
-  /// authorization sessions rejects a missing, expired, already used, or
-  /// other-account state with ValidationException; restart the authorization
-  /// with StartIntegrationAuthorization.
+  /// Opaque `state` echoed back by GitHub in its OAuth callback. Must match
+  /// the state that StartIntegrationAuthorization returned to the same AWS
+  /// account; the authorization request must have sent that call's
+  /// codeChallenge. The state can be redeemed once.
   pub state: Str? = None
-  /// The redirect URL used to obtain the authorization code. Must match one
-  /// of the redirect URLs registered on the GitHub App. If omitted, the App's
-  /// default redirect URL is used. Not stored or returned after creation.
+  /// Optional redirect URL used to obtain the authorization code. Must match
+  /// one of the redirect URLs registered on the GitHub App. If omitted, the
+  /// App's default redirect URL is used. Not stored or returned.
   pub redirect_url: Str? = None
 }
 
@@ -1277,9 +1665,9 @@ pub struct GitHubConfiguration {
   /// OAuth authorization used to establish the integration. Required on
   /// create; not returned on read operations.
   pub authorization: GitHubAuthorizationConfiguration? = None
-  /// The name of the GitHub organization to associate with the integration.
-  /// If not specified, the integration is associated with the authenticated
-  /// user's personal account.
+  /// Optional name of the GitHub organization to associate with the
+  /// integration. If omitted, the integration is associated with the
+  /// authenticated user's personal account.
   pub organization_name: Str? = None
 }
 
@@ -1305,15 +1693,13 @@ pub struct GitHubTarget {
 
 /// Configuration for a GitLab integration using a pasted access token.
 pub struct GitLabConfiguration {
-  /// The HTTPS base URL of the GitLab instance (gitlab.com or self-managed).
+  /// HTTPS base URL of the GitLab instance (gitlab.com or self-managed).
   pub instance_url: Str? = None
   /// Whether the integration targets a group or a single project.
   pub target_type: GitLabTargetType? = None
-  /// The group or project path the integration targets.
+  /// Group or project path the integration targets.
   pub target_path: Str? = None
-  /// The GitLab access token (personal, group or project). Write-only; not
-  /// stored or returned after creation. If the token carries the self-rotate
-  /// scope, rotation is opted in and Continuum manages the token thereafter.
+  /// GitLab access token. Write-only; not stored or returned after creation.
   pub access_token: Str? = None
 }
 
@@ -1335,7 +1721,24 @@ pub struct GitLabDetails {
   pub expires_at: Time? = None
 }
 
-/// Whether the GitLab integration targets an entire group or a single
+/// The GitLab project a patch is delivered to, and the merge request that
+/// carries it once opened.
+pub struct GitLabTarget {
+  /// The project's full path (for example `group/subgroup/project`) as the
+  /// Build recorded it.
+  pub project_path: Str? = None
+  /// Project-scoped merge request number assigned by GitLab (the `!N` it
+  /// shows; its API calls it the IID).
+  pub merge_request_number: Int? = None
+  /// Canonical HTTPS URL returned by GitLab for the opened merge request.
+  /// Absent until publication has returned a merge request.
+  pub merge_request_uri: Str? = None
+  /// The head commit SHA of the merge request. Absent until the merge request
+  /// is opened.
+  pub head_sha: Str? = None
+}
+
+/// Whether a GitLab integration targets an entire group or a single
 /// project.
 pub enum GitLabTargetType: Str {
   Group = "GROUP"
@@ -1350,14 +1753,26 @@ pub enum GitLabTokenRotation: Str {
   Unknown(value: Str)
 }
 
-/// A provider whose OAuth authorization can be started with
-/// StartIntegrationAuthorization.
+/// An Amazon Inspector severity. UNTRIAGED is valid only with EQUALS and
+/// IN; it is rejected with AT_LEAST and NOT_EQUALS.
+pub enum InspectorSeverity: Str {
+  Low = "LOW"
+  Medium = "MEDIUM"
+  High = "HIGH"
+  Critical = "CRITICAL"
+  Untriaged = "UNTRIAGED"
+  Unknown(value: Str)
+}
+
+/// Provider accepted by StartIntegrationAuthorization. The authorization
+/// code the provider returns is redeemed by CreateIntegration's matching
+/// arm.
 pub enum IntegrationAuthorizationProviderType: Str {
   Github = "GITHUB"
   Unknown(value: Str)
 }
 
-/// A summary of an integration returned in list responses.
+/// Summary of a Continuum integration returned in list responses.
 pub struct IntegrationSummary {
   /// The unique identifier of the integration.
   pub integration_id: Str? = None
@@ -1373,9 +1788,12 @@ pub struct IntegrationSummary {
   pub created_at: Time? = None
   /// The timestamp when the integration was last updated.
   pub updated_at: Time? = None
+  /// ARN of the customer managed KMS key, if the integration was created with
+  /// one.
+  pub kms_key_id: Str? = None
 }
 
-/// The immutable provider type for an integration.
+/// Provider type for a Continuum integration.
 pub enum IntegrationType: Str {
   Github = "GITHUB"
   Gitlab = "GITLAB"
@@ -1383,8 +1801,7 @@ pub enum IntegrationType: Str {
   Unknown(value: Str)
 }
 
-/// The request couldn't be processed because of an internal server issue.
-/// Try again later. If the problem persists, contact AWS Support.
+/// An unexpected error occurred on the server. Try the request again.
 pub struct InternalServerException {
   /// Error description.
   pub message: Str? = None
@@ -1440,6 +1857,21 @@ pub enum IssueArtifactType: Str {
   Unknown(value: Str)
 }
 
+/// Per-scan cap on new issues. When a scan produces more pursued findings
+/// than the cap, Continuum starts issues for the highest-ranked findings
+/// (severity, then CVSS base score) after the scan completes, and records
+/// the rest as NOT_PURSUED with notPursuedReason ISSUE_BUDGET. Like
+/// scan-produced findings not pursued because of the focus mode, those
+/// findings are retained by the service but are not returned by
+/// GetCodeFinding or ListCodeFindings. The cap applies only to findings a
+/// scan produces, never to findings submitted with CreateCodeFinding. 0
+/// removes the cap. The cap in force when a scan starts applies to that
+/// scan; a change takes effect at the next scan.
+pub struct IssueBudget {
+  /// Maximum new issues per scan, 1 to 1000. 0 removes the cap.
+  pub max_issues_per_scan: Int? = None
+}
+
 /// Whether this issue has any evidence (formerly 'artifacts') attached.
 /// NONE = no evidence; AVAILABLE = at least one evidence item exists --
 /// call ListCodeIssueArtifacts to retrieve.
@@ -1469,6 +1901,9 @@ pub struct IssuePatchDelivery {
   /// Distinct reasons of the failed deliveries, in ascending order. Present
   /// only when failedCount is greater than zero.
   pub failure_reasons: List[DeliveryReason]? = None
+  /// Distinct modeled reasons of the skipped deliveries, in ascending order.
+  /// Absent when no skipped delivery has a reason.
+  pub skipped_reasons: List[DeliveryReason]? = None
 }
 
 /// Overall customer delivery result of an issue's patches.
@@ -1711,6 +2146,25 @@ pub struct ListCollectorsOutput {
   pub items: List[CollectorSummary]? = None
 }
 
+/// Input for ListDecisionEvidence .
+pub struct ListDecisionEvidenceRequest {
+  /// The ID of the decision, as returned by CreatePackageDecision.
+  pub decision_id: Str? = None
+  /// The maximum number of evidence items to return, from 1 to 100.
+  pub max_results: Int? = None
+  /// The token returned by a previous call, to get the next page of evidence.
+  pub next_token: Str? = None
+}
+
+/// Output for ListDecisionEvidence .
+pub struct ListDecisionEvidenceResponse {
+  /// The evidence recorded for the decision.
+  pub evidence: List[DecisionEvidence]? = None
+  /// The token to pass in the next call to get the next page of evidence.
+  /// Absent when there is no more evidence.
+  pub next_token: Str? = None
+}
+
 /// Specifies pagination parameters for listing environments.
 /// Response-filtering justification: filtering is intentionally omitted
 /// because every current consumer needs the canonical complete,
@@ -1744,10 +2198,10 @@ pub struct ListEnvironmentsOutput {
 
 /// Specifies pagination parameters for listing integrations.
 pub struct ListIntegrationsInput {
-  /// The maximum number of results to return in a single call.
+  /// Maximum number of integrations to return per page.
   pub max_results: Int? = None
-  /// A pagination token returned by a previous call. Set to null for the
-  /// first request; use the returned token for subsequent calls.
+  /// Pagination token returned by a previous call. Omit for the first
+  /// request.
   pub next_token: Str? = None
 }
 
@@ -1756,15 +2210,184 @@ pub struct ListIntegrationsInput {
 pub struct ListIntegrationsOutput {
   /// The integrations in the account, ordered by integrationId descending.
   pub items: List[IntegrationSummary]? = None
-  /// A pagination token to retrieve the next page of results. Absent when
-  /// there are no more results.
+  /// Pagination token for the next page. Absent when there are no more
+  /// results.
   pub next_token: Str? = None
 }
 
-/// The PKCE code challenge method (RFC 7636).
+/// Input for ListPackageDecisions .
+pub struct ListPackageDecisionsRequest {
+  /// Only return decisions completed at or after this time.
+  pub completed_after: Time? = None
+  /// Only return decisions completed before this time.
+  pub completed_before: Time? = None
+  /// The maximum number of decisions to return, from 1 to 100.
+  pub max_results: Int? = None
+  /// The token returned by a previous call, to get the next page of
+  /// decisions.
+  pub next_token: Str? = None
+}
+
+/// Output for ListPackageDecisions .
+pub struct ListPackageDecisionsResponse {
+  /// The decisions, newest first.
+  pub decisions: List[PackageDecisionSummary]? = None
+  /// The token to pass in the next call to get the next page of decisions.
+  /// Absent when there are no more decisions.
+  pub next_token: Str? = None
+}
+
+/// Input for ListSupplyChainPolicies .
+pub struct ListSupplyChainPoliciesRequest {
+  /// Filters the response by policy ownership. When omitted, both
+  /// customer-managed and service-managed policies are returned.
+  pub policy_type: SupplyChainPolicyType? = None
+  /// The maximum number of policies to return, from 1 to 100.
+  pub max_results: Int? = None
+  /// The token returned by a previous call, to get the next page of policies.
+  pub next_token: Str? = None
+}
+
+/// Output for ListSupplyChainPolicies .
+pub struct ListSupplyChainPoliciesResponse {
+  /// The policies, one entry per policy.
+  pub policies: List[PolicyListEntry]? = None
+  /// The token to pass in the next call to get the next page of policies.
+  /// Absent when there are no more policies.
+  pub next_token: Str? = None
+}
+
+/// Input for ListSupplyChainPolicyExceptions .
+pub struct ListSupplyChainPolicyExceptionsRequest {
+  /// The maximum number of policy exceptions to return, from 1 to 100.
+  pub max_results: Int? = None
+  /// The token returned by a previous call, to get the next page of policy
+  /// exceptions.
+  pub next_token: Str? = None
+}
+
+/// Output for ListSupplyChainPolicyExceptions .
+pub struct ListSupplyChainPolicyExceptionsResponse {
+  /// The policy exceptions.
+  pub exceptions: List[PolicyExceptionSummary]? = None
+  /// The token to pass in the next call to get the next page of policy
+  /// exceptions. Absent when there are no more policy exceptions.
+  pub next_token: Str? = None
+}
+
+pub struct ListTagsForResourceInput {
+  /// The ARN of the resource whose tags to return.
+  pub resource_arn: Str? = None
+}
+
+pub struct ListTagsForResourceOutput {
+  /// The tags on the resource, as a map of tag keys to tag values.
+  pub tags: Map[Str, Str]? = None
+}
+
+/// Metadata for a read-only policy managed by an AWS service.
+pub struct ManagedPolicySummary {
+  /// The ID of the service-managed policy.
+  pub id: Str? = None
+  /// Identifies this entry as a service-managed policy.
+  pub policy_type: SupplyChainPolicyType? = None
+  /// The ARN of the service-managed policy.
+  pub arn: Str? = None
+  /// The AWS service that manages the policy, as a service principal.
+  pub managed_by: Str? = None
+  /// The display name of the policy.
+  pub name: Str? = None
+}
+
+/// Evidence that the service-managed malicious-package baseline matched the
+/// package.
+pub struct MandatoryBaselineEvidence {
+  /// The ARN of the service-managed policy that matched.
+  pub baseline_arn: Str? = None
+  /// The vulnerability IDs that Amazon Inspector associated with the package
+  /// at evaluation time, returned unchanged. The list doesn't say which ID
+  /// caused the malicious verdict. Pass any of them to GetVulnerability.
+  pub vulnerability_ids: List[Str]? = None
+}
+
+/// Why Continuum did not pursue a finding. Present only on findings that
+/// are returned, so in practice on a finding submitted with
+/// CreateCodeFinding, with reason FOCUS_MODE. Clients must tolerate values
+/// added in the future.
+pub enum NotPursuedReason: Str {
+  FocusMode = "FOCUS_MODE"
+  IssueBudget = "ISSUE_BUDGET"
+  Unknown(value: Str)
+}
+
+/// PKCE code challenge method.
 pub enum OAuthCodeChallengeMethod: Str {
   S256 = "S256"
   Unknown(value: Str)
+}
+
+/// How a condition compares a signal with its value.
+pub enum Operator: Str {
+  Matches = "MATCHES"
+  AtLeast = "AT_LEAST"
+  Equals = "EQUALS"
+  NotEquals = "NOT_EQUALS"
+  In = "IN"
+  Present = "PRESENT"
+  Unknown(value: Str)
+}
+
+/// An action on a package.
+pub enum PackageAction: Str {
+  Allow = "ALLOW"
+  Deny = "DENY"
+  Unknown(value: Str)
+}
+
+/// A package decision returned by ListPackageDecisions.
+pub struct PackageDecisionSummary {
+  /// The ID of the decision.
+  pub decision_id: Str? = None
+  /// The time the package was evaluated. Policy exceptions are applied based
+  /// on this time.
+  pub evaluated_at: Time? = None
+  /// The time the decision was recorded.
+  pub completed_at: Time? = None
+  /// The package URL (purl) that was evaluated, as accepted by the service.
+  pub canonical_purl: Str? = None
+  /// The result of policy evaluation: DENY when the malicious-package
+  /// baseline or a deny rule matched and no policy exception suppressed it,
+  /// otherwise ALLOW.
+  pub evaluated_action: PackageAction? = None
+  /// The action the caller was told to take. It differs from evaluatedAction
+  /// only when enforcementMode is AUDIT.
+  pub enforcement_action: PackageAction? = None
+  /// The strongest enforcement mode among matches that a policy exception
+  /// didn't suppress: ENFORCE for the malicious-package baseline or an
+  /// enforced rule, AUDIT for an audit-mode rule. NONE when there is no such
+  /// match, including when policy exceptions suppressed every match.
+  pub enforcement_mode: EnforcementMode? = None
+  /// Why the decision was made.
+  pub reason: DecisionReason? = None
+}
+
+/// Identifies a package or a set of versions of a package. The ecosystem
+/// and name are required; the version members narrow the match when
+/// present. Omitting both version members matches every version.
+pub struct PackageIdentity {
+  /// The package ecosystem, such as npm or pypi .
+  pub ecosystem: Str? = None
+  /// The package name, as used in its ecosystem.
+  pub name: Str? = None
+  /// Exact version. Mutually exclusive with versionRange, validated
+  /// server-side.
+  pub version: Str? = None
+  /// A version range as one or more comparisons separated by commas, such as
+  /// &gt;=1.0, &lt;2.0 . Each comparison is = , &gt; , &gt;= , &lt; , or
+  /// &lt;= followed by a version in the ecosystem's own format. Ecosystem
+  /// shorthands such as ^1.0 or ~=1.2 aren't accepted. Mutually exclusive
+  /// with version.
+  pub version_range: Str? = None
 }
 
 /// Projected content for a PATCH artifact: the remediation patch for one
@@ -1813,6 +2436,11 @@ pub struct PatchDelivery {
   pub target_value: DestinationTarget? = None
   /// When the delivery status last changed.
   pub updated_at: Time? = None
+  /// The pull request (GitHub) or merge request (GitLab) this patch was
+  /// delivered as, as Continuum last read it from the provider. Absent until
+  /// Continuum first reads it, and for deliveries that are not a pull or
+  /// merge request.
+  pub change_request: DeliveredChangeRequest? = None
 }
 
 /// How a patch is encoded, which determines the command that applies it.
@@ -1837,6 +2465,83 @@ pub struct PerFindingResult {
   pub reasoning_chain: List[ReasoningStep]? = None
   /// Exploit artifact produced for this finding, when there was one.
   pub exploit_artifact: ValidationExploitArtifact? = None
+}
+
+/// The enforcement mode of a rule in a customer-managed policy.
+pub enum PolicyEnforcementMode: Str {
+  Audit = "AUDIT"
+  Enforce = "ENFORCE"
+  Unknown(value: Str)
+}
+
+/// Evidence that a policy exception applied to the decision.
+pub struct PolicyExceptionEvidence {
+  /// The ARN of the policy exception.
+  pub exception_arn: Str? = None
+  /// The ARN of the policy that the exception applies to.
+  pub policy_arn: Str? = None
+  /// The IDs of the rules that the exception suppressed.
+  pub rule_ids: List[Str]? = None
+}
+
+/// Metadata returned by ListSupplyChainPolicyExceptions. Use
+/// GetSupplyChainPolicyException to retrieve package scope and
+/// justification.
+pub struct PolicyExceptionSummary {
+  /// The ID of the policy exception.
+  pub id: Str? = None
+  /// The ARN of the policy exception.
+  pub arn: Str? = None
+  /// The display name of the policy exception.
+  pub name: Str? = None
+  /// The ARN of the policy that the exception applies to.
+  pub policy_arn: Str? = None
+  /// The IDs of the rules that the exception suppresses.
+  pub rule_ids: List[Str]? = None
+  /// Computed from expiresAt at read time.
+  pub status: ExceptionStatus? = None
+  /// The time the policy exception expires.
+  pub expires_at: Time? = None
+  /// The time the policy exception was created.
+  pub created_at: Time? = None
+  /// The time the policy exception was last updated.
+  pub updated_at: Time? = None
+}
+
+/// One customer-owned or service-managed policy returned by the list
+/// operation.
+pub enum PolicyListEntry {
+  Policy(value: PolicySummary)
+  ManagedPolicy(value: ManagedPolicySummary)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// Evidence that a rule in one of your policies matched the package.
+pub struct PolicyRuleMatchEvidence {
+  /// The ARN of the policy.
+  pub policy_arn: Str? = None
+  /// The ID of the rule that matched.
+  pub rule_id: Str? = None
+  /// The enforcement mode of the rule.
+  pub enforcement_mode: EnforcementMode? = None
+}
+
+/// Metadata returned by ListSupplyChainPolicies. Use GetSupplyChainPolicy
+/// to retrieve rules and description.
+pub struct PolicySummary {
+  /// The ID of the policy.
+  pub id: Str? = None
+  /// Identifies this entry as a customer-managed policy.
+  pub policy_type: SupplyChainPolicyType? = None
+  /// The ARN of the policy.
+  pub arn: Str? = None
+  /// The display name of the policy.
+  pub name: Str? = None
+  /// The time the policy was created.
+  pub created_at: Time? = None
+  /// The time the policy was last updated.
+  pub updated_at: Time? = None
 }
 
 /// One producer's conclusion about one subject on one scoring dimension.
@@ -1884,8 +2589,8 @@ pub struct PrevalidationSignalsBody {
   pub signals: List[PrevalidationSignal]? = None
 }
 
-/// Provider-specific configuration for creating an integration. Only one
-/// member may be specified.
+/// Provider-specific configuration for a Continuum integration. Exactly one
+/// member is set.
 pub enum ProviderConfiguration {
   Github(value: GitHubConfiguration)
   Gitlab(value: GitLabConfiguration)
@@ -1894,7 +2599,7 @@ pub enum ProviderConfiguration {
   Unknown(tag: Str)
 }
 
-/// Provider-specific details for an integration. Only one member will be
+/// Provider-specific details for an integration. Exactly one member is
 /// present.
 pub enum ProviderDetails {
   Github(value: GitHubDetails)
@@ -1958,25 +2663,40 @@ pub struct RemediationProposalBody {
 pub struct RemoveKubernetesClusterRole {
 }
 
-/// The specified resource was not found. Verify that the resource
-/// identifier is correct and that the resource exists.
+/// The resource you requested doesn't exist. Check the identifier and try
+/// again.
 pub struct ResourceNotFoundException {
-  /// Description of the resource that was not found.
+  /// Error description.
   pub message: Str? = None
+}
+
+/// A single deny rule. The rule matches a package when all of its
+/// conditions are true. When several rules match, the strongest enforcement
+/// mode wins.
+pub struct Rule {
+  /// The identifier of the rule, unique within the policy. Policy exceptions
+  /// and decision evidence refer to rules by this ID.
+  pub rule_id: Str? = None
+  /// What happens when the rule matches. ENFORCE denies the package. AUDIT
+  /// records the match and allows the package.
+  pub enforcement_mode: PolicyEnforcementMode? = None
+  /// The conditions that must all be true for the rule to match.
+  pub deny_when: DenyWhen? = None
 }
 
 /// Configuration for a customer-managed S3 integration.
 pub struct S3Configuration {
   /// Customer-managed source bucket name.
   pub bucket: Str? = None
-  /// Role Continuum will assume to read from the source bucket.
+  /// IAM role Continuum assumes to read from the source bucket.
   pub role_arn: Str? = None
-  /// Caller-provided external ID required by the role trust policy.
+  /// Caller-provided external ID required by the role's trust policy.
+  /// Sensitive; never returned on read operations.
   pub external_id: Str? = None
 }
 
 /// Public details for a customer-managed S3 integration. The sensitive
-/// external ID is intentionally omitted.
+/// external ID is omitted.
 pub struct S3Details {
   pub bucket: Str? = None
   pub role_arn: Str? = None
@@ -2027,15 +2747,25 @@ pub enum ScanStatus: Str {
   Unknown(value: Str)
 }
 
-/// The request would exceed a service quota. Review your quota and request
-/// an increase if needed.
+/// The request would exceed a service quota. Request a quota increase or
+/// reduce your usage, then try again.
 pub struct ServiceQuotaExceededException {
-  /// Description of the quota that was exceeded.
+  /// Error description.
   pub message: Str? = None
-  /// The quota code for the exceeded limit.
+  /// Code identifying the quota that would be exceeded.
   pub quota_code: Str? = None
-  /// The service code for the exceeded limit.
+  /// Code identifying the service that owns the quota.
   pub service_code: Str? = None
+}
+
+/// The package attribute that a condition tests. MALICIOUS is used only by
+/// service-managed policies and is rejected in customer-managed policies.
+pub enum Signal: Str {
+  PackageIdentity = "PACKAGE_IDENTITY"
+  InspectorSeverity = "INSPECTOR_SEVERITY"
+  Kev = "KEV"
+  Malicious = "MALICIOUS"
+  Unknown(value: Str)
 }
 
 /// The level of access exploitation requires.
@@ -2265,37 +2995,97 @@ pub struct SignalTargetValueDimension {
 /// Specifies the provider to authorize and, optionally, the name the new
 /// integration will use.
 pub struct StartIntegrationAuthorizationInput {
-  /// The provider to authorize. Only GITHUB is supported.
+  /// Provider to authorize.
   pub provider_type: IntegrationAuthorizationProviderType? = None
-  /// The name the integration will be created with. When specified, the
-  /// request fails with ConflictException if an integration with this name
-  /// already exists in the account, before the caller leaves for the
-  /// provider. The name is only checked: it is not reserved, stored, or
-  /// authorized. CreateIntegration requires its own name, checks it again,
-  /// and may use a different one.
+  /// Optional name the resulting integration will be created with. When set,
+  /// the service pre-reserves the name against the forwarded customer
+  /// account.
   pub name: Str? = None
 }
 
 /// Contains the values to send to the provider's authorization endpoint.
 pub struct StartIntegrationAuthorizationOutput {
-  /// An opaque value to send as the OAuth `state` parameter. Pass the value
-  /// the provider returns in its callback to CreateIntegration as
-  /// `authorization.state`.
+  /// Opaque value to send as the OAuth `state` parameter. Pass the value the
+  /// provider returns in its callback to CreateIntegration as
+  /// `providerConfiguration.github.authorization.state`.
   pub state: Str? = None
-  /// The PKCE code challenge to send as the OAuth `code_challenge` parameter.
+  /// PKCE code challenge to send as the OAuth `code_challenge` parameter.
   pub code_challenge: Str? = None
-  /// The PKCE challenge method to send as the OAuth `code_challenge_method`
+  /// PKCE challenge method to send as the OAuth `code_challenge_method`
   /// parameter.
   pub code_challenge_method: OAuthCodeChallengeMethod? = None
-  /// The time after which CreateIntegration no longer accepts this
-  /// authorization.
+  /// Time after which CreateIntegration no longer accepts this authorization.
+  /// Uses the same date-time wire format as every other Continuum integration
+  /// timestamp.
   pub expires_at: Time? = None
+}
+
+/// A deny-only policy owned by one account in one Region. A policy holds up
+/// to five rules, and each rule is evaluated on its own. A package is
+/// denied when an ENFORCE rule matches it and no active policy exception
+/// suppresses that rule.
+pub struct SupplyChainPolicy {
+  /// The display name of the policy.
+  pub name: Str? = None
+  /// A description of the policy.
+  pub description: Str? = None
+  /// The deny rules of the policy, from 1 to 5.
+  pub rules: List[Rule]? = None
+}
+
+/// Temporarily suppresses specific rules of exactly one referenced customer
+/// or service-managed policy. An exception never produces an allow
+/// decision.
+pub struct SupplyChainPolicyException {
+  /// Customer-chosen display name.
+  pub name: Str? = None
+  /// The ARN of the policy that the exception applies to, either a
+  /// customer-managed or a service-managed policy in the same account and
+  /// Region.
+  pub policy_arn: Str? = None
+  /// The IDs of the rules in that policy to suppress.
+  pub rule_ids: List[Str]? = None
+  /// The package that the exception applies to. Rules are suppressed only for
+  /// packages that match this identity.
+  pub package: PackageIdentity? = None
+  /// Why the exception is needed.
+  pub justification: Str? = None
+  /// Must be in the future and no later than 365 days after the exception was
+  /// originally created.
+  pub expires_at: Time? = None
+}
+
+/// Ownership class used to filter ListSupplyChainPolicies.
+pub enum SupplyChainPolicyType: Str {
+  CustomerManaged = "CUSTOMER_MANAGED"
+  ServiceManaged = "SERVICE_MANAGED"
+  Unknown(value: Str)
+}
+
+pub struct TagResourceInput {
+  /// The ARN of the resource to tag.
+  pub resource_arn: Str? = None
+  /// The tags to add, as a map of tag keys to tag values.
+  pub tags: Map[Str, Str]? = None
+}
+
+pub struct TagResourceOutput {
 }
 
 /// The request was denied due to request throttling.
 pub struct ThrottlingException {
   /// Description of the throttling error.
   pub message: Str? = None
+}
+
+pub struct UntagResourceInput {
+  /// The ARN of the resource to untag.
+  pub resource_arn: Str? = None
+  /// The keys of the tags to remove.
+  pub tag_keys: List[Str]? = None
+}
+
+pub struct UntagResourceOutput {
 }
 
 /// Mutable source and operating-policy settings for a code environment.
@@ -2307,7 +3097,9 @@ pub struct UpdateCodeConfiguration {
   /// policy; a network without allowedDomains allows no domains. Builds
   /// accepted before the change keep the domains they were accepted with.
   /// patchCreationPolicy replaces the patch creation policy. scanFrequency
-  /// updates scan cadence. Omitted members preserve their stored values.
+  /// updates scan cadence. focusMode replaces the focus mode and applies only
+  /// to findings created after the change; findings created before it are
+  /// unaffected. Omitted members preserve their stored values.
   pub environment_configuration: EnvironmentConfiguration? = None
 }
 
@@ -2354,13 +3146,15 @@ pub struct UpdateEnvironmentConfiguration {
   pub code_configuration: UpdateCodeConfiguration? = None
 }
 
-/// Specifies the mutable environment properties. Supply a name or a change
-/// under configuration.codeConfiguration. Its sourceConfiguration.s3Sources
+/// Specifies the mutable environment properties. Supply a name, a change
+/// under configuration.codeConfiguration, or
+/// configuration.pentestConfiguration. Its sourceConfiguration.s3Sources
 /// and sourceConfiguration.repositorySources replace the S3 source and
 /// repository selections. Its environmentConfiguration has patch semantics:
 /// omitted members preserve stored values, scanFrequency updates scan
-/// cadence, and network and patchCreationPolicy replace the corresponding
-/// policies.
+/// cadence, and network, patchCreationPolicy and focusMode replace the
+/// corresponding policies. A focusMode change applies only to findings
+/// created after it; findings created before it are unaffected.
 pub struct UpdateEnvironmentInput {
   /// The unique identifier of the environment to update.
   pub environment_id: Str? = None
@@ -2390,8 +3184,9 @@ pub struct UpdateEnvironmentOutput {
   /// The timestamp when the environment was created. Uses the existing
   /// GetEnvironment/ListEnvironments ISO-8601 wire format for this field.
   pub created_at: Time? = None
-  /// Type-specific state, including Collector details and the latest scan.
-  /// Read source and operating-policy settings through GetEnvironment.
+  /// Type-specific state, including Collector details, the latest scan, and
+  /// the pentest configuration. Read source and operating-policy settings
+  /// through GetEnvironment.
   pub configuration: EnvironmentConfigurationDetails? = None
 }
 
@@ -2399,7 +3194,7 @@ pub struct UpdateEnvironmentOutput {
 pub struct UpdateIntegrationInput {
   /// The unique identifier of the S3 integration to update.
   pub integration_id: Str? = None
-  /// The provider-specific changes to apply. The member must match the
+  /// Provider-specific changes to apply. The union member must match the
   /// integration's provider type, and only S3 integrations can be updated.
   pub provider_configuration: UpdateProviderConfiguration? = None
 }
@@ -2418,8 +3213,8 @@ pub struct UpdateIntegrationOutput {
   pub updated_at: Time? = None
 }
 
-/// Provider-specific changes for updating an integration. Only S3
-/// integrations can be updated, so S3 is the only member.
+/// Provider-specific changes for updating a Continuum integration. Only S3
+/// is supported.
 pub enum UpdateProviderConfiguration {
   S3(value: UpdateS3Configuration)
   /// A member this client does not know (a newer service's).
@@ -2429,13 +3224,59 @@ pub enum UpdateProviderConfiguration {
 /// Replacement credentials for a customer-managed S3 integration. The
 /// bucket cannot be changed.
 pub struct UpdateS3Configuration {
-  /// The role to use. Supply the current role when rotating only the external
-  /// ID. The caller must be allowed to pass this exact role to Continuum.
+  /// Role to use. Supply the current role when rotating only the external ID.
   pub role_arn: Str? = None
-  /// The replacement external ID used when assuming the supplied role. If
-  /// omitted, the existing external ID is preserved. This value is sensitive
-  /// and is never included in the public integration response.
+  /// If omitted, the existing external ID is preserved. Sensitive; never
+  /// included on read.
   pub external_id: Str? = None
+}
+
+/// Input for UpdateSupplyChainPolicyException .
+pub struct UpdateSupplyChainPolicyExceptionRequest {
+  /// The ID of the policy exception to update.
+  pub id: Str? = None
+  /// The updated policy exception. The name and policyArn must match the
+  /// existing exception.
+  pub exception: SupplyChainPolicyException? = None
+}
+
+/// Output for UpdateSupplyChainPolicyException .
+pub struct UpdateSupplyChainPolicyExceptionResponse {
+  /// The ID of the policy exception.
+  pub id: Str? = None
+  /// The ARN of the policy exception.
+  pub arn: Str? = None
+  /// The policy exception as stored after the update.
+  pub exception: SupplyChainPolicyException? = None
+  /// Computed from expiresAt at read time.
+  pub status: ExceptionStatus? = None
+  /// The time the policy exception was created.
+  pub created_at: Time? = None
+  /// The time of this update.
+  pub updated_at: Time? = None
+}
+
+/// Input for UpdateSupplyChainPolicy .
+pub struct UpdateSupplyChainPolicyRequest {
+  /// The ID of the policy to update.
+  pub id: Str? = None
+  /// The updated policy. The name must match the existing name, and the rules
+  /// must include every existing rule ID.
+  pub policy: SupplyChainPolicy? = None
+}
+
+/// Output for UpdateSupplyChainPolicy .
+pub struct UpdateSupplyChainPolicyResponse {
+  /// The ID of the policy.
+  pub id: Str? = None
+  /// The ARN of the policy.
+  pub arn: Str? = None
+  /// The policy as stored after the update.
+  pub policy: SupplyChainPolicy? = None
+  /// The time the policy was created.
+  pub created_at: Time? = None
+  /// The time of this update.
+  pub updated_at: Time? = None
 }
 
 /// How strong the evidence behind an exploitability verdict is, weakest
@@ -2484,13 +3325,20 @@ pub struct ValidationEvidenceBody {
   pub per_finding_results: List[PerFindingResult]? = None
 }
 
+/// The request isn't valid. Check the request parameters and try again.
 pub struct ValidationException {
+  /// Error description.
   pub message: Str? = None
+  /// The fields that failed validation, if the failure is about specific
+  /// fields.
   pub field_list: List[ValidationExceptionField]? = None
 }
 
+/// A field that failed validation.
 pub struct ValidationExceptionField {
+  /// The path to the field that failed validation.
   pub path: Str? = None
+  /// Why the field failed validation.
   pub message: Str? = None
 }
 
@@ -2509,6 +3357,12 @@ pub struct ValidationExecutedProof {
   /// distinguishable from `ValidationSourceAnalysis.inferredEffect`, which
   /// was not.
   pub observed_effect: ExploitEffect? = None
+  /// Agent-declared real boundary, conditions and substitutions. Absent: not
+  /// recorded.
+  pub setting: ValidationProofSetting? = None
+  /// Runtime before/after states of paths declared before the gate. Empty
+  /// means none declared. Absent: result materials were not recorded.
+  pub result_materials: List[ValidationProofResultMaterial]? = None
 }
 
 /// A concrete exploit payload and the effect validation observed from it.
@@ -2529,19 +3383,34 @@ pub struct ValidationExploitArtifact {
   pub effect: ExploitEffect? = None
 }
 
-/// The executed proof's program. Further members, such as command,
-/// workingDirectory and supportingInputs, can be added later as optional
-/// details.
+/// The whole declared harness and its invocation. Declaration completeness
+/// is not guaranteed.
 pub struct ValidationProofCode {
-  /// Proof program files, main file first, in their retained order.
+  /// Runtime pre-gate text of declared program files, helpers, payloads,
+  /// fixtures and configuration, in declaration order with the main file
+  /// first when retained. Zero-byte helpers are skipped; whitespace-only
+  /// nonempty files are retained. Legacy content has one unnamed payload
+  /// entry. Command present and no entry having a path means command-only:
+  /// one actual command entry.
   pub proof_code: List[ValidationProofMaterial]? = None
+  /// Exact command the existing gate ran. Absent: invocation was not
+  /// recorded.
+  pub command: Str? = None
+  /// Repository-relative gate directory; a single dot means root. Absent: not
+  /// recorded.
+  pub working_directory: Str? = None
 }
 
 /// One proof program file. Further members, such as path and purpose, can
 /// be added later as optional details.
 pub struct ValidationProofMaterial {
-  /// The file's non-blank text, exactly as retained.
+  /// Pre-gate file text, including whitespace-only files, or the actual
+  /// command for command-only.
   pub content: Str? = None
+  /// Where the file lived, relative to the validation workspace root, e.g.
+  /// ".scanner/harness/ctxmod.py". Absent on command-only entries or when not
+  /// recorded.
+  pub path: Str? = None
 }
 
 /// Retained run output. Further members, such as completion and
@@ -2550,6 +3419,43 @@ pub struct ValidationProofOutput {
   /// What the run printed: standard output and standard error merged, as
   /// retained. The text may be empty.
   pub console_output: Str? = None
+}
+
+pub enum ValidationProofResultChange: Str {
+  Created = "CREATED"
+  Modified = "MODIFIED"
+  Deleted = "DELETED"
+  Unchanged = "UNCHANGED"
+  Unknown(value: Str)
+}
+
+/// One predeclared result path, read by the runtime around the existing
+/// gate.
+pub struct ValidationProofResultMaterial {
+  /// Canonical workspace-relative path or sandbox /tmp/... path.
+  pub path: Str? = None
+  /// Computed by comparing runtime reads, never selected by the agent.
+  pub change: ValidationProofResultChange? = None
+  /// Present iff the result existed before the gate. Empty text is a real
+  /// zero-byte file. MODIFIED and DELETED require it. UNCHANGED has both
+  /// contents present and equal, or both absent.
+  pub before: Str? = None
+  /// Present iff the result existed after the gate. Empty text is a real
+  /// zero-byte file. CREATED and MODIFIED require it. UNCHANGED has both
+  /// contents present and equal, or both absent.
+  pub after: Str? = None
+}
+
+/// Agent-declared boundary, prerequisites and substitutions, not verified
+/// inventory.
+pub struct ValidationProofSetting {
+  /// What was exercised for real. Plain text, including literal technical
+  /// expressions.
+  pub test_boundary: Str? = None
+  /// Preconditions the agent declared. Empty means none declared.
+  pub conditions: List[Str]? = None
+  /// Mocks or substitutes the agent declared. Empty means none declared.
+  pub substitutions: List[Str]? = None
 }
 
 /// Proof of exploitability the validation agent produced by reading the
@@ -2563,6 +3469,24 @@ pub struct ValidationSourceAnalysis {
   /// nothing was executed, so this is reasoned from the source and must not
   /// be read as an observation. See `ValidationExecutedProof.observedEffect`.
   pub inferred_effect: ExploitEffect? = None
+  /// Mermaid flowchart of the entry-to-sink path. Absent: none produced.
+  pub diagram: Str? = None
+  /// Exact source lines cited by diagram nodes. Absent: none retained.
+  pub references: List[ValidationSourceReference]? = None
+}
+
+/// Source lines retained by the runtime, apart from secret redaction.
+pub struct ValidationSourceReference {
+  /// The diagram node supported by these lines.
+  pub node_id: Str? = None
+  /// File relative to the validation workspace root.
+  pub path: Str? = None
+  /// First line, one-based and inclusive.
+  pub start_line: Int? = None
+  /// Last line, inclusive. Absent means one line.
+  pub end_line: Int? = None
+  /// Exact source text read by the runtime, apart from secret redaction.
+  pub excerpt: Str? = None
 }
 
 /// How a validation run ended. Producer statuses map onto these; an
@@ -2574,4 +3498,27 @@ pub enum ValidationTerminalStatus: Str {
   NoSourceAvailable = "NO_SOURCE_AVAILABLE"
   Partial = "PARTIAL"
   Unknown(value: Str)
+}
+
+/// CycloneDX vulnerability impact analysis state.
+pub enum VulnerabilityAnalysisState: Str {
+  Resolved = "RESOLVED"
+  ResolvedWithPedigree = "RESOLVED_WITH_PEDIGREE"
+  Exploitable = "EXPLOITABLE"
+  InTriage = "IN_TRIAGE"
+  FalsePositive = "FALSE_POSITIVE"
+  NotAffected = "NOT_AFFECTED"
+  Unknown(value: Str)
+}
+
+/// CycloneDX vulnerability severity.
+pub enum VulnerabilitySeverity: Str {
+  Critical = "CRITICAL"
+  High = "HIGH"
+  Medium = "MEDIUM"
+  Low = "LOW"
+  Info = "INFO"
+  None = "NONE"
+  Unknown = "UNKNOWN"
+  UnknownValue(value: Str)
 }

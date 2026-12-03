@@ -4,8 +4,6 @@ use github.com/xo-lang/aws/endpoints
 
 /// The endpoint rule parameters: what `resolve_endpoint` decides on.
 pub struct EndpointParameters {
-  /// The AWS region used to dispatch the request.
-  pub region: Str? = None
   /// When true, use the dual-stack endpoint. If the configured endpoint
   /// does not support dual-stack, dispatching the request MAY return an
   /// error.
@@ -16,10 +14,104 @@ pub struct EndpointParameters {
   pub use_fips: Bool = false
   /// Override the endpoint used to send this request
   pub endpoint: Str? = None
+  /// The AWS region used to dispatch the request.
+  pub region: Str? = None
+  /// Set by the operations that the S3 Tables data plane serves, such as
+  /// PutRows, to select the data-plane endpoint. Left unset by every other
+  /// operation.
+  pub is_put_rows_endpoint: Bool? = None
+  /// The ARN of the table that the request addresses. Its account ID
+  /// becomes the first label of the data-plane hostname.
+  pub table_resource_arn: Str? = None
 }
 
 /// Resolves the endpoint for `params` from the service's endpoint rules.
 pub fn resolve_endpoint(params: EndpointParameters) -> endpoints.Endpoint ! endpoints.RuleErr {
+  if let Some(endpoint) = params.endpoint {
+    if params.is_put_rows_endpoint == Some(true) {
+      if let Some(parsed_endpoint) = endpoints.parse_url(endpoint) {
+        if let Some(override_authority_prefix) =
+            endpoints.substring(parsed_endpoint.authority, 0, 8, false) {
+          if override_authority_prefix == "putrows." {
+            if let Some(table_resource_arn) = params.table_resource_arn {
+              if let Some(parsed_table_resource_arn) = endpoints.parse_arn(table_resource_arn) {
+                if parsed_table_resource_arn.service == "s3tables" {
+                  let table_resource_account_id = parsed_table_resource_arn.account_id
+                  if endpoints.is_valid_host_label(table_resource_account_id, false) {
+                    return Ok(endpoints.Endpoint{
+                      url: "${parsed_endpoint.scheme}://${table_resource_account_id}." +
+                        "${parsed_endpoint.authority}${parsed_endpoint.path}",
+                    })
+                  }
+                }
+              }
+            }
+            return Err(endpoints.RuleErr{
+              msg: "The S3 Tables PutRows data-plane endpoint requires an s3tables ARN " +
+                "with a valid account ID",
+            })
+          }
+        }
+      }
+    }
+  }
+  if params.endpoint.is_none() && params.is_put_rows_endpoint == Some(true) {
+    if let Some(region) = params.region {
+      if let Some(partition_result) = endpoints.partition(region) {
+        if let Some(table_resource_arn) = params.table_resource_arn {
+          if let Some(parsed_table_resource_arn) = endpoints.parse_arn(table_resource_arn) {
+            if parsed_table_resource_arn.service == "s3tables" {
+              let table_resource_account_id = parsed_table_resource_arn.account_id
+              if endpoints.is_valid_host_label(table_resource_account_id, false) {
+                if !(parsed_table_resource_arn.partition == partition_result.name) {
+                  return Err(endpoints.RuleErr{
+                    msg: "The addressed ARN is in partition " +
+                      "${parsed_table_resource_arn.partition} but the client resolves " +
+                      "to ${partition_result.name}",
+                  })
+                }
+                if !(parsed_table_resource_arn.region == "${region}") {
+                  return Err(endpoints.RuleErr{
+                    msg: "The addressed ARN is in region " +
+                      "${parsed_table_resource_arn.region} but the client is configured " +
+                      "for ${region}",
+                  })
+                }
+                if params.use_fips {
+                  return Ok(endpoints.Endpoint{
+                    url: "https://${table_resource_account_id}.putrows.s3tables-data-fips." +
+                      "${region}.${partition_result.dual_stack_dns_suffix}",
+                    auth_schemes: [
+                      endpoints.AuthScheme{
+                        name: "sigv4",
+                        signing_name: "s3tables",
+                        signing_region: "${region}",
+                      },
+                    ],
+                  })
+                }
+                return Ok(endpoints.Endpoint{
+                  url: "https://${table_resource_account_id}.putrows.s3tables-data." +
+                    "${region}.${partition_result.dual_stack_dns_suffix}",
+                  auth_schemes: [
+                    endpoints.AuthScheme{
+                      name: "sigv4",
+                      signing_name: "s3tables",
+                      signing_region: "${region}",
+                    },
+                  ],
+                })
+              }
+            }
+          }
+        }
+        return Err(endpoints.RuleErr{
+          msg: "The S3 Tables PutRows data-plane endpoint requires an s3tables ARN with a " +
+            "valid account ID",
+        })
+      }
+    }
+  }
   if let Some(endpoint) = params.endpoint {
     if params.use_fips {
       return Err(endpoints.RuleErr{
@@ -47,7 +139,7 @@ pub fn resolve_endpoint(params: EndpointParameters) -> endpoints.Endpoint ! endp
           msg: "FIPS and DualStack are enabled, but this partition does not support one or both",
         })
       }
-      if params.use_fips {
+      if params.use_fips && !params.use_dual_stack {
         if partition_result.supports_fips {
           return Ok(endpoints.Endpoint{
             url: "https://s3tables-fips.${region}.${partition_result.dns_suffix}",
@@ -57,7 +149,7 @@ pub fn resolve_endpoint(params: EndpointParameters) -> endpoints.Endpoint ! endp
           msg: "FIPS is enabled but this partition does not support FIPS",
         })
       }
-      if params.use_dual_stack {
+      if !params.use_fips && params.use_dual_stack {
         if partition_result.supports_dual_stack {
           return Ok(endpoints.Endpoint{
             url: "https://s3tables.${region}.${partition_result.dual_stack_dns_suffix}",

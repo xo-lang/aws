@@ -289,6 +289,28 @@ fn from_json_cancel_query_input(v: json.Value) -> CancelQueryInput ! Str {
   Ok(out)
 }
 
+fn json_of_compute_configuration(v: ComputeConfiguration) -> json.Value {
+  match v {
+    ProvisionedGraph(x) => json.Value.Object([("provisionedGraph", json_of_provisioned_graph_configuration(x))])
+    GraphSession(x) => json.Value.Object([("graphSession", json_of_graph_session_configuration(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_compute_configuration(v: json.Value) -> ComputeConfiguration ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "provisionedGraph" => Ok(ComputeConfiguration.ProvisionedGraph(from_json_provisioned_graph_configuration(fv)?))
+      "graphSession" => Ok(ComputeConfiguration.GraphSession(from_json_graph_session_configuration(fv)?))
+      _ => Ok(ComputeConfiguration.Unknown(k))
+    }
+  }
+  Err("ComputeConfiguration: no member set")
+}
+
 fn json_of_conflict_exception(v: ConflictException) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.message {
@@ -341,6 +363,9 @@ fn json_of_create_graph_input(v: CreateGraphInput) -> json.Value {
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -359,6 +384,7 @@ fn from_json_create_graph_input(v: json.Value) -> CreateGraphInput ! Str {
       "replicaCount" => out.replica_count = jsonv.read_int(fv)?
       "deletionProtection" => out.deletion_protection = jsonv.read_bool(fv)?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       _ => {}
     }
   }
@@ -387,6 +413,9 @@ fn json_of_create_graph_output(v: CreateGraphOutput) -> json.Value {
   }
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
+  }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
   }
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
@@ -429,6 +458,7 @@ fn from_json_create_graph_output(v: json.Value) -> CreateGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -768,6 +798,9 @@ fn json_of_delete_graph_output(v: DeleteGraphOutput) -> json.Value {
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
   }
@@ -809,6 +842,7 @@ fn from_json_delete_graph_output(v: json.Value) -> DeleteGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -1456,6 +1490,9 @@ fn json_of_get_graph_output(v: GetGraphOutput) -> json.Value {
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
   }
@@ -1497,6 +1534,7 @@ fn from_json_get_graph_output(v: json.Value) -> GetGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -1917,6 +1955,28 @@ fn from_json_graph_data_summary(v: json.Value) -> GraphDataSummary ! Str {
   Ok(out)
 }
 
+fn json_of_graph_session_configuration(v: GraphSessionConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.min_memory {
+    fs.push(("minMemory", json.Value.Int(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_graph_session_configuration(v: json.Value) -> GraphSessionConfiguration ! Str {
+  var out = GraphSessionConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "minMemory" => out.min_memory = jsonv.read_int(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_graph_snapshot_summary(v: GraphSnapshotSummary) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.id {
@@ -2011,6 +2071,9 @@ fn json_of_graph_summary(v: GraphSummary) -> json.Value {
   if let Some(x) = v.deletion_protection {
     fs.push(("deletionProtection", json.Value.Bool(x)))
   }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -2031,6 +2094,7 @@ fn from_json_graph_summary(v: json.Value) -> GraphSummary ! Str {
       "replicaCount" => out.replica_count = jsonv.read_int(fv)?
       "kmsKeyIdentifier" => out.kms_key_identifier = jsonv.read_str(fv)?
       "deletionProtection" => out.deletion_protection = jsonv.read_bool(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       _ => {}
     }
   }
@@ -2789,6 +2853,28 @@ fn from_json_private_graph_endpoint_summary_list(v: json.Value) -> List[PrivateG
   Ok(out)
 }
 
+fn json_of_provisioned_graph_configuration(v: ProvisionedGraphConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.memory {
+    fs.push(("memory", json.Value.Int(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_provisioned_graph_configuration(v: json.Value) -> ProvisionedGraphConfiguration ! Str {
+  var out = ProvisionedGraphConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "memory" => out.memory = jsonv.read_int(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_query_summary(v: QuerySummary) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.id {
@@ -2892,6 +2978,9 @@ fn json_of_reset_graph_output(v: ResetGraphOutput) -> json.Value {
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
   }
@@ -2933,6 +3022,7 @@ fn from_json_reset_graph_output(v: json.Value) -> ResetGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -2980,6 +3070,9 @@ fn json_of_restore_graph_from_snapshot_input(v: RestoreGraphFromSnapshotInput) -
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   if let Some(x) = v.deletion_protection {
     fs.push(("deletionProtection", json.Value.Bool(x)))
   }
@@ -3005,6 +3098,7 @@ fn from_json_restore_graph_from_snapshot_input(v: json.Value) -> RestoreGraphFro
       "snapshotIdentifier" => out.snapshot_identifier = jsonv.read_str(fv)?
       "graphName" => out.graph_name = jsonv.read_str(fv)?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "deletionProtection" => out.deletion_protection = jsonv.read_bool(fv)?
       "tags" => out.tags = from_json_tag_map(fv)?
       "replicaCount" => out.replica_count = jsonv.read_int(fv)?
@@ -3037,6 +3131,9 @@ fn json_of_restore_graph_from_snapshot_output(v: RestoreGraphFromSnapshotOutput)
   }
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
+  }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
   }
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
@@ -3079,6 +3176,7 @@ fn from_json_restore_graph_from_snapshot_output(v: json.Value) -> RestoreGraphFr
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -3300,6 +3398,9 @@ fn json_of_start_graph_output(v: StartGraphOutput) -> json.Value {
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
   }
@@ -3341,6 +3442,7 @@ fn from_json_start_graph_output(v: json.Value) -> StartGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -3500,6 +3602,9 @@ fn json_of_stop_graph_output(v: StopGraphOutput) -> json.Value {
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
   }
@@ -3541,6 +3646,7 @@ fn from_json_stop_graph_output(v: json.Value) -> StopGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -3736,6 +3842,9 @@ fn json_of_update_graph_input(v: UpdateGraphInput) -> json.Value {
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   if let Some(x) = v.deletion_protection {
     fs.push(("deletionProtection", json.Value.Bool(x)))
   }
@@ -3752,6 +3861,7 @@ fn from_json_update_graph_input(v: json.Value) -> UpdateGraphInput ! Str {
       "graphIdentifier" => out.graph_identifier = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "deletionProtection" => out.deletion_protection = jsonv.read_bool(fv)?
       _ => {}
     }
@@ -3781,6 +3891,9 @@ fn json_of_update_graph_output(v: UpdateGraphOutput) -> json.Value {
   }
   if let Some(x) = v.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
+  }
+  if let Some(x) = v.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
   }
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
@@ -3823,6 +3936,7 @@ fn from_json_update_graph_output(v: json.Value) -> UpdateGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -4427,6 +4541,9 @@ pub fn serialize_create_graph(ep: rest.Endpoint, input: CreateGraphInput, idempo
   if let Some(x) = input.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = input.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/json"))
   if !body.is_empty() {
@@ -4459,6 +4576,7 @@ pub fn deserialize_create_graph(resp: http.Response) -> CreateGraphOutput ! Str 
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -4532,7 +4650,15 @@ pub fn deserialize_create_graph_error(resp: http.Response) -> CreateGraphErr {
   CreateGraphErr.Api(restjson.api_error(resp, body))
 }
 
-/// Creates a new Neptune Analytics graph.
+/// Creates a new Neptune Analytics graph. Neptune Analytics supports two
+/// types of graphs, selected using computeConfiguration : Provisioned
+/// graphs use dedicated compute that is always available. Use provisioned
+/// graphs for workloads that require higher memory or predictable latency.
+/// Graph sessions use ephemeral compute that is bootstrapped when a query
+/// is sent to the graph. The compute is automatically stopped after a few
+/// minutes with no traffic. The next query sent to the graph bootstraps the
+/// compute again, so queries that bootstrap the compute are subject to cold
+/// start latency.
 pub fn (c: Client) create_graph(input: CreateGraphInput) -> CreateGraphOutput ! CreateGraphErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_create_graph(c.params, input)) ?? e => return Err(CreateGraphErr.InvalidInput(e))
   var req = serialize_create_graph(ep, input, "") ?? e => return Err(CreateGraphErr.InvalidInput(e))
@@ -4849,7 +4975,11 @@ pub fn deserialize_create_graph_using_import_task_error(resp: http.Response) -> 
 /// Creates a new Neptune Analytics graph and imports data into it, either
 /// from Amazon Simple Storage Service (S3) or from a Neptune database or a
 /// Neptune database snapshot. The data can be loaded from files in S3 that
-/// in either the Gremlin CSV format or the openCypher load format .
+/// in either the Gremlin CSV format or the openCypher load format . Graph
+/// session cannot be created using this API. Create an empty Graph Session
+/// using CreateGraph or restore a snapshot as Graph Session using
+/// RestoreGraphFromSnapshot and use neptune.load CALL procedure to load
+/// data into the Graph Session instead.
 pub fn (c: Client) create_graph_using_import_task(input: CreateGraphUsingImportTaskInput) -> CreateGraphUsingImportTaskOutput ! CreateGraphUsingImportTaskErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_create_graph_using_import_task(c.params, input)) ?? e => return Err(CreateGraphUsingImportTaskErr.InvalidInput(e))
   var req = serialize_create_graph_using_import_task(ep, input, "") ?? e => return Err(CreateGraphUsingImportTaskErr.InvalidInput(e))
@@ -5062,6 +5192,7 @@ pub fn deserialize_delete_graph(resp: http.Response) -> DeleteGraphOutput ! Str 
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -5733,6 +5864,7 @@ pub fn deserialize_get_graph(resp: http.Response) -> GetGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -7337,6 +7469,7 @@ pub fn deserialize_reset_graph(resp: http.Response) -> ResetGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -7451,6 +7584,9 @@ pub fn serialize_restore_graph_from_snapshot(ep: rest.Endpoint, input: RestoreGr
   if let Some(x) = input.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = input.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   if let Some(x) = input.deletion_protection {
     fs.push(("deletionProtection", json.Value.Bool(x)))
   }
@@ -7495,6 +7631,7 @@ pub fn deserialize_restore_graph_from_snapshot(resp: http.Response) -> RestoreGr
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -7791,6 +7928,7 @@ pub fn deserialize_start_graph(resp: http.Response) -> StartGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -7864,7 +8002,9 @@ pub fn deserialize_start_graph_error(resp: http.Response) -> StartGraphErr {
   StartGraphErr.Api(restjson.api_error(resp, body))
 }
 
-/// Starts the specific graph.
+/// Starts the specific graph. Graph sessions are started automatically when
+/// a query is sent to the graph. While this API is supported for graph
+/// sessions, it isn't required.
 pub fn (c: Client) start_graph(input: StartGraphInput) -> StartGraphOutput ! StartGraphErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_start_graph(c.params, input)) ?? e => return Err(StartGraphErr.InvalidInput(e))
   var req = serialize_start_graph(ep, input, "") ?? e => return Err(StartGraphErr.InvalidInput(e))
@@ -8020,7 +8160,8 @@ pub fn deserialize_start_import_task_error(resp: http.Response) -> StartImportTa
 
 /// Import data into existing Neptune Analytics graph from Amazon Simple
 /// Storage Service (S3). The graph needs to be empty and in the AVAILABLE
-/// state.
+/// state. Graph sessions don't support this API. Use neptune.load CALL
+/// procedure to load data into the Graph Session instead.
 pub fn (c: Client) start_import_task(input: StartImportTaskInput) -> StartImportTaskOutput ! StartImportTaskErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_start_import_task(c.params, input)) ?? e => return Err(StartImportTaskErr.InvalidInput(e))
   var req = serialize_start_import_task(ep, input, "") ?? e => return Err(StartImportTaskErr.InvalidInput(e))
@@ -8084,6 +8225,7 @@ pub fn deserialize_stop_graph(resp: http.Response) -> StopGraphOutput ! Str {
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?
@@ -8157,7 +8299,9 @@ pub fn deserialize_stop_graph_error(resp: http.Response) -> StopGraphErr {
   StopGraphErr.Api(restjson.api_error(resp, body))
 }
 
-/// Stops the specific graph.
+/// Stops the specific graph. Graph sessions are stopped automatically after
+/// a few minutes with no traffic. While this API is supported for graph
+/// sessions, it isn't required.
 pub fn (c: Client) stop_graph(input: StopGraphInput) -> StopGraphOutput ! StopGraphErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_stop_graph(c.params, input)) ?? e => return Err(StopGraphErr.InvalidInput(e))
   var req = serialize_stop_graph(ep, input, "") ?? e => return Err(StopGraphErr.InvalidInput(e))
@@ -8423,6 +8567,9 @@ pub fn serialize_update_graph(ep: rest.Endpoint, input: UpdateGraphInput, idempo
   if let Some(x) = input.provisioned_memory {
     fs.push(("provisionedMemory", json.Value.Int(x)))
   }
+  if let Some(x) = input.compute_configuration {
+    fs.push(("computeConfiguration", json_of_compute_configuration(x)))
+  }
   if let Some(x) = input.deletion_protection {
     fs.push(("deletionProtection", json.Value.Bool(x)))
   }
@@ -8458,6 +8605,7 @@ pub fn deserialize_update_graph(resp: http.Response) -> UpdateGraphOutput ! Str 
       "statusReason" => out.status_reason = jsonv.read_str(fv)?
       "createTime" => out.create_time = jsonv.read_time(fv, "epoch-seconds")?
       "provisionedMemory" => out.provisioned_memory = jsonv.read_int(fv)?
+      "computeConfiguration" => out.compute_configuration = from_json_compute_configuration(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
       "publicConnectivity" => out.public_connectivity = jsonv.read_bool(fv)?
       "vectorSearchConfiguration" => out.vector_search_configuration = from_json_vector_search_configuration(fv)?

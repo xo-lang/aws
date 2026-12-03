@@ -2571,6 +2571,116 @@ fn from_json_content_summary_list(v: json.Value) -> List[ContentSummary] ! Str {
   Ok(out)
 }
 
+fn json_of_context_configuration(v: ContextConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.entries {
+    fs.push(("entries", json_of_context_configuration_list(x)))
+  }
+  if let Some(x) = v.max_merged_context_characters {
+    fs.push(("maxMergedContextCharacters", json.Value.Int(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_context_configuration(v: json.Value) -> ContextConfiguration ! Str {
+  var out = ContextConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "entries" => out.entries = from_json_context_configuration_list(fv)?
+      "maxMergedContextCharacters" => out.max_merged_context_characters = jsonv.read_int(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_context_configuration_entry(v: ContextConfigurationEntry) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.destination_configuration {
+    fs.push(("destinationConfiguration", json_of_destination_configuration(x)))
+  }
+  if let Some(x) = v.data_configuration {
+    fs.push(("dataConfiguration", json_of_data_configuration(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_context_configuration_entry(v: json.Value) -> ContextConfigurationEntry ! Str {
+  var out = ContextConfigurationEntry{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "destinationConfiguration" => out.destination_configuration = from_json_destination_configuration(fv)?
+      "dataConfiguration" => out.data_configuration = from_json_data_configuration(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_context_configuration_list(v: List[ContextConfigurationEntry]) -> json.Value {
+  json.Value.List(v.map(fn(x: ContextConfigurationEntry) -> json.Value { json_of_context_configuration_entry(x) }))
+}
+
+fn from_json_context_configuration_list(v: json.Value) -> List[ContextConfigurationEntry] ! Str {
+  var out: List[ContextConfigurationEntry] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_context_configuration_entry(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_context_data_destination_configuration(v: ContextDataDestinationConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.key {
+    fs.push(("key", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_context_data_destination_configuration(v: json.Value) -> ContextDataDestinationConfiguration ! Str {
+  var out = ContextDataDestinationConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "key" => out.key = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_context_fulfillment_configuration(v: ContextFulfillmentConfiguration) -> json.Value {
+  match v {
+    DataRequestFulfillmentConfiguration(x) => json.Value.Object([("dataRequestFulfillmentConfiguration", json_of_data_request_fulfillment_configuration(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_context_fulfillment_configuration(v: json.Value) -> ContextFulfillmentConfiguration ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "dataRequestFulfillmentConfiguration" => Ok(ContextFulfillmentConfiguration.DataRequestFulfillmentConfiguration(from_json_data_request_fulfillment_configuration(fv)?))
+      _ => Ok(ContextFulfillmentConfiguration.Unknown(k))
+    }
+  }
+  Err("ContextFulfillmentConfiguration: no member set")
+}
+
 fn json_of_conversation_context(v: ConversationContext) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.self_service_conversation_history {
@@ -4029,6 +4139,32 @@ fn from_json_customer_profile_attributes(v: json.Value) -> CustomerProfileAttrib
   Ok(out)
 }
 
+fn json_of_data_configuration(v: DataConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.context_fulfillment_timing {
+    fs.push(("contextFulfillmentTiming", json.Value.Str(x)))
+  }
+  if let Some(x) = v.context_fulfillment_configuration {
+    fs.push(("contextFulfillmentConfiguration", json_of_context_fulfillment_configuration(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_data_configuration(v: json.Value) -> DataConfiguration ! Str {
+  var out = DataConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "contextFulfillmentTiming" => out.context_fulfillment_timing = jsonv.read_str(fv)?
+      "contextFulfillmentConfiguration" => out.context_fulfillment_configuration = from_json_context_fulfillment_configuration(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_data_details(v: DataDetails) -> json.Value {
   match v {
     ContentData(x) => json.Value.Object([("contentData", json_of_content_data_details(x))])
@@ -4095,6 +4231,32 @@ fn from_json_data_reference(v: json.Value) -> DataReference ! Str {
     }
   }
   Err("DataReference: no member set")
+}
+
+fn json_of_data_request_fulfillment_configuration(v: DataRequestFulfillmentConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.data_request_type {
+    fs.push(("dataRequestType", json.Value.Str(x)))
+  }
+  if let Some(x) = v.max_single_context_characters {
+    fs.push(("maxSingleContextCharacters", json.Value.Int(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_data_request_fulfillment_configuration(v: json.Value) -> DataRequestFulfillmentConfiguration ! Str {
+  var out = DataRequestFulfillmentConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "dataRequestType" => out.data_request_type = jsonv.read_str(fv)?
+      "maxSingleContextCharacters" => out.max_single_context_characters = jsonv.read_int(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
 }
 
 fn json_of_data_summary(v: DataSummary) -> json.Value {
@@ -4812,6 +4974,52 @@ fn from_json_dependency_failed_exception(v: json.Value) -> DependencyFailedExcep
     }
   }
   Ok(out)
+}
+
+fn json_of_destination_configuration(v: DestinationConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.destination_type {
+    fs.push(("destinationType", json.Value.Str(x)))
+  }
+  if let Some(x) = v.destination {
+    fs.push(("destination", json_of_destination_type_configuration(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_destination_configuration(v: json.Value) -> DestinationConfiguration ! Str {
+  var out = DestinationConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "destinationType" => out.destination_type = jsonv.read_str(fv)?
+      "destination" => out.destination = from_json_destination_type_configuration(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_destination_type_configuration(v: DestinationTypeConfiguration) -> json.Value {
+  match v {
+    ContextData(x) => json.Value.Object([("contextData", json_of_context_data_destination_configuration(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_destination_type_configuration(v: json.Value) -> DestinationTypeConfiguration ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "contextData" => Ok(DestinationTypeConfiguration.ContextData(from_json_context_data_destination_configuration(fv)?))
+      _ => Ok(DestinationTypeConfiguration.Unknown(k))
+    }
+  }
+  Err("DestinationTypeConfiguration: no member set")
 }
 
 fn json_of_document(v: Document) -> json.Value {
@@ -9767,6 +9975,9 @@ fn json_of_orchestration_ai_agent_configuration(v: OrchestrationAIAgentConfigura
   if let Some(x) = v.tool_configurations {
     fs.push(("toolConfigurations", json_of_tool_configuration_list(x)))
   }
+  if let Some(x) = v.context_configuration {
+    fs.push(("contextConfiguration", json_of_context_configuration(x)))
+  }
   if let Some(x) = v.multi_agent_configurations {
     fs.push(("multiAgentConfigurations", json_of_multi_agent_configuration_list(x)))
   }
@@ -9795,6 +10006,7 @@ fn from_json_orchestration_ai_agent_configuration(v: json.Value) -> Orchestratio
       "orchestrationAIPromptId" => out.orchestration_ai_prompt_id = jsonv.read_str(fv)?
       "orchestrationAIGuardrailId" => out.orchestration_ai_guardrail_id = jsonv.read_str(fv)?
       "toolConfigurations" => out.tool_configurations = from_json_tool_configuration_list(fv)?
+      "contextConfiguration" => out.context_configuration = from_json_context_configuration(fv)?
       "multiAgentConfigurations" => out.multi_agent_configurations = from_json_multi_agent_configuration_list(fv)?
       "connectInstanceArn" => out.connect_instance_arn = jsonv.read_str(fv)?
       "locale" => out.locale = jsonv.read_str(fv)?
@@ -13969,220 +14181,6 @@ fn from_json_tool_configuration(v: json.Value) -> ToolConfiguration ! Str {
       "userInteractionConfiguration" => out.user_interaction_configuration = from_json_user_interaction_configuration(fv)?
       _ => {}
     }
-  }
-  Ok(out)
-}
-
-fn json_of_tool_configuration_list(v: List[ToolConfiguration]) -> json.Value {
-  json.Value.List(v.map(fn(x: ToolConfiguration) -> json.Value { json_of_tool_configuration(x) }))
-}
-
-fn from_json_tool_configuration_list(v: json.Value) -> List[ToolConfiguration] ! Str {
-  var out: List[ToolConfiguration] = []
-  for fv in jsonv.items(v)? {
-    if fv == json.Value.Null {
-      // a dense list skips nulls
-      continue
-    }
-    out.push(from_json_tool_configuration(fv)?)
-  }
-  Ok(out)
-}
-
-fn json_of_tool_example_list(v: List[Str]) -> json.Value {
-  json.Value.List(v.map(fn(x: Str) -> json.Value { json.Value.Str(x) }))
-}
-
-fn from_json_tool_example_list(v: json.Value) -> List[Str] ! Str {
-  var out: List[Str] = []
-  for fv in jsonv.items(v)? {
-    if fv == json.Value.Null {
-      // a dense list skips nulls
-      continue
-    }
-    out.push(jsonv.read_str(fv)?)
-  }
-  Ok(out)
-}
-
-fn json_of_tool_instruction(v: ToolInstruction) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.instruction {
-    fs.push(("instruction", json.Value.Str(x)))
-  }
-  if let Some(x) = v.examples {
-    fs.push(("examples", json_of_tool_example_list(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_tool_instruction(v: json.Value) -> ToolInstruction ! Str {
-  var out = ToolInstruction{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "instruction" => out.instruction = jsonv.read_str(fv)?
-      "examples" => out.examples = from_json_tool_example_list(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_tool_output_configuration(v: ToolOutputConfiguration) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.output_variable_name_override {
-    fs.push(("outputVariableNameOverride", json.Value.Str(x)))
-  }
-  if let Some(x) = v.session_data_namespace {
-    fs.push(("sessionDataNamespace", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_tool_output_configuration(v: json.Value) -> ToolOutputConfiguration ! Str {
-  var out = ToolOutputConfiguration{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "outputVariableNameOverride" => out.output_variable_name_override = jsonv.read_str(fv)?
-      "sessionDataNamespace" => out.session_data_namespace = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_tool_output_filter(v: ToolOutputFilter) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.json_path {
-    fs.push(("jsonPath", json.Value.Str(x)))
-  }
-  if let Some(x) = v.output_configuration {
-    fs.push(("outputConfiguration", json_of_tool_output_configuration(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_tool_output_filter(v: json.Value) -> ToolOutputFilter ! Str {
-  var out = ToolOutputFilter{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "jsonPath" => out.json_path = jsonv.read_str(fv)?
-      "outputConfiguration" => out.output_configuration = from_json_tool_output_configuration(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_tool_output_filter_list(v: List[ToolOutputFilter]) -> json.Value {
-  json.Value.List(v.map(fn(x: ToolOutputFilter) -> json.Value { json_of_tool_output_filter(x) }))
-}
-
-fn from_json_tool_output_filter_list(v: json.Value) -> List[ToolOutputFilter] ! Str {
-  var out: List[ToolOutputFilter] = []
-  for fv in jsonv.items(v)? {
-    if fv == json.Value.Null {
-      // a dense list skips nulls
-      continue
-    }
-    out.push(from_json_tool_output_filter(fv)?)
-  }
-  Ok(out)
-}
-
-fn json_of_tool_override_constant_input_value(v: ToolOverrideConstantInputValue) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.type_value {
-    fs.push(("type", json.Value.Str(x)))
-  }
-  if let Some(x) = v.value {
-    fs.push(("value", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_tool_override_constant_input_value(v: json.Value) -> ToolOverrideConstantInputValue ! Str {
-  var out = ToolOverrideConstantInputValue{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "type" => out.type_value = jsonv.read_str(fv)?
-      "value" => out.value = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_tool_override_input_value(v: ToolOverrideInputValue) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.json_path {
-    fs.push(("jsonPath", json.Value.Str(x)))
-  }
-  if let Some(x) = v.value {
-    fs.push(("value", json_of_tool_override_input_value_configuration(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_tool_override_input_value(v: json.Value) -> ToolOverrideInputValue ! Str {
-  var out = ToolOverrideInputValue{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "jsonPath" => out.json_path = jsonv.read_str(fv)?
-      "value" => out.value = from_json_tool_override_input_value_configuration(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_tool_override_input_value_configuration(v: ToolOverrideInputValueConfiguration) -> json.Value {
-  match v {
-    Constant(x) => json.Value.Object([("constant", json_of_tool_override_constant_input_value(x))])
-    Unknown(_) => json.Value.Object([])
-  }
-}
-
-fn from_json_tool_override_input_value_configuration(v: json.Value) -> ToolOverrideInputValueConfiguration ! Str {
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null || k == "__type" {
-      continue
-    }
-    return match k {
-      "constant" => Ok(ToolOverrideInputValueConfiguration.Constant(from_json_tool_override_constant_input_value(fv)?))
-      _ => Ok(ToolOverrideInputValueConfiguration.Unknown(k))
-    }
-  }
-  Err("ToolOverrideInputValueConfiguration: no member set")
-}
-
-fn json_of_tool_override_input_value_list(v: List[ToolOverrideInputValue]) -> json.Value {
-  json.Value.List(v.map(fn(x: ToolOverrideInputValue) -> json.Value { json_of_tool_override_input_value(x) }))
-}
-
-fn from_json_tool_override_input_value_list(v: json.Value) -> List[ToolOverrideInputValue] ! Str {
-  var out: List[ToolOverrideInputValue] = []
-  for fv in jsonv.items(v)? {
-    if fv == json.Value.Null {
-      // a dense list skips nulls
-      continue
-    }
-    out.push(from_json_tool_override_input_value(fv)?)
   }
   Ok(out)
 }

@@ -308,6 +308,60 @@ pub enum ColumnNullable: Str {
   UnknownValue(value: Str)
 }
 
+pub enum CompatibilityConfidence: Str {
+  NoTranslationNeeded = "NO_TRANSLATION_NEEDED"
+  TranslatedToTargetDialect = "TRANSLATED_TO_TARGET_DIALECT"
+  TranslationNeedsHumanReview = "TRANSLATION_NEEDS_HUMAN_REVIEW"
+  Unknown(value: Str)
+}
+
+/// Identifies the original query that a DuckDB query was translated from as
+/// part of a compatibility validation.
+pub struct CompatibilityContext {
+  /// The unique ID of the translation.
+  pub id: Str? = None
+  /// The ID of the original query execution that was translated.
+  pub source_query_execution_id: Str? = None
+  /// The name of the workgroup that ran the original query.
+  pub source_work_group: Str? = None
+}
+
+/// The result of translating a query to DuckDB, and of validating the
+/// translated query, if performed.
+pub struct CompatibilityResult {
+  /// The unique ID of the translation.
+  pub id: Str? = None
+  /// The translated query string for DuckDB.
+  pub target_query: Str? = None
+  /// The status of the translation, and of the validation if one was run.
+  /// Valid values are SUCCEEDED and FAILED .
+  pub status: CompatibilityStatus? = None
+  /// The confidence that the translated query is equivalent to the original
+  /// query. Valid values are NO_TRANSLATION_NEEDED ,
+  /// TRANSLATED_TO_TARGET_DIALECT , and TRANSLATION_NEEDS_HUMAN_REVIEW .
+  pub confidence: CompatibilityConfidence? = None
+  /// The ID of a previous query execution whose translation result was reused
+  /// for this query, if any.
+  pub source_query_execution_id: Str? = None
+  /// The ID of the query execution that ran the translated query on DuckDB
+  /// for validation.
+  pub target_query_execution_id: Str? = None
+  /// The IDs of all query executions that were attempted to validate the
+  /// translated query on DuckDB. Present only when the translated query was
+  /// validated.
+  pub target_query_execution_attempts: List[Str]? = None
+  /// A JSON-formatted summary of the validation, including execution and data
+  /// validation checks, the checks that passed and failed, and the execution
+  /// times of the original and translated queries.
+  pub result_summary: Str? = None
+}
+
+pub enum CompatibilityStatus: Str {
+  Succeeded = "SUCCEEDED"
+  Failed = "FAILED"
+  Unknown(value: Str)
+}
+
 pub enum ConnectionType: Str {
   Dynamodb = "DYNAMODB"
   Mysql = "MYSQL"
@@ -494,8 +548,8 @@ pub struct CreateSystemTableConfigurationInput {
   /// The system table configuration to create. The only accepted value is ALL
   /// , the reserved keyword that enables all system tables for the account.
   pub table_name: SystemTableName? = None
-  /// The Amazon Resource Name (ARN) of the AWS Key Management Service (AWS
-  /// KMS) key to use for encrypting the system table data.
+  /// The Amazon Resource Name (ARN) of the Key Management Service (KMS) key
+  /// to use for encrypting the system table data.
   pub kms_key_arn: Str? = None
   /// The tags to add to the system table configuration.
   pub tags: List[Tag]? = None
@@ -504,8 +558,8 @@ pub struct CreateSystemTableConfigurationInput {
 pub struct CreateSystemTableConfigurationOutput {
   /// The system table configuration that was created. Always ALL .
   pub table_name: SystemTableName? = None
-  /// The Amazon Resource Name (ARN) of the AWS Key Management Service (AWS
-  /// KMS) key used for encrypting the system table data.
+  /// The Amazon Resource Name (ARN) of the Key Management Service (KMS) key
+  /// used for encrypting the system table data.
   pub kms_key_arn: Str? = None
   /// The date and time the system table configuration was created.
   pub created_at: Time? = None
@@ -1031,6 +1085,25 @@ pub struct GetQueryExecutionOutput {
   pub query_execution: QueryExecution? = None
 }
 
+pub struct GetQueryResultStreamInput {
+  /// The unique ID of the query execution.
+  pub query_execution_id: Str? = None
+  /// An optional byte range header. Format: bytes=N-M . When specified,
+  /// returns HTTP 206 with the requested byte slice.
+  pub range: Str? = None
+}
+
+pub struct GetQueryResultStreamOutput {
+  /// The raw binary stream of query result data.
+  pub body: Bytes? = None
+  /// The MIME type of the result data.
+  pub content_type: Str? = None
+  /// The content range for partial responses (HTTP 206).
+  pub content_range: Str? = None
+  /// Indicates the server accepts byte-range requests. Value: bytes .
+  pub accept_ranges: Str? = None
+}
+
 pub struct GetQueryResultsInput {
   /// The unique ID of the query execution.
   pub query_execution_id: Str? = None
@@ -1146,8 +1219,8 @@ pub struct GetSystemTableConfigurationInput {
 pub struct GetSystemTableConfigurationOutput {
   /// The system table configuration. Always ALL .
   pub table_name: SystemTableName? = None
-  /// The Amazon Resource Name (ARN) of the AWS Key Management Service (AWS
-  /// KMS) key used for encrypting the system table data.
+  /// The Amazon Resource Name (ARN) of the Key Management Service (KMS) key
+  /// used for encrypting the system table data.
   pub kms_key_arn: Str? = None
   /// The date and time the system table configuration was created.
   pub created_at: Time? = None
@@ -1737,6 +1810,26 @@ pub struct NamedQuery {
   pub named_query_id: Str? = None
   /// The name of the workgroup that contains the named query.
   pub work_group: Str? = None
+  /// The result of translating the named query to DuckDB, if a translation
+  /// has been performed.
+  pub compatibility_result: NamedQueryCompatibilityResult? = None
+}
+
+/// The result of translating a named query to DuckDB.
+pub struct NamedQueryCompatibilityResult {
+  /// The unique ID of the translation.
+  pub id: Str? = None
+  /// The translated query string for DuckDB.
+  pub target_query: Str? = None
+  /// The status of the translation. Valid values are SUCCEEDED and FAILED .
+  pub status: CompatibilityStatus? = None
+  /// The confidence that the translated query is equivalent to the original
+  /// query. Valid values are NO_TRANSLATION_NEEDED ,
+  /// TRANSLATED_TO_TARGET_DIALECT , and TRANSLATION_NEEDS_HUMAN_REVIEW .
+  pub confidence: CompatibilityConfidence? = None
+  /// A JSON-formatted summary of the translation, including any validation
+  /// checks that were run and their results.
+  pub result_summary: Str? = None
 }
 
 /// Contains metadata for notebook, including the notebook name, ID,
@@ -1849,6 +1942,17 @@ pub struct QueryExecution {
   pub substatement_type: Str? = None
   /// Specifies whether Amazon S3 access grants are enabled for query results.
   pub query_results_s3_access_grants_configuration: QueryResultsS3AccessGrantsConfiguration? = None
+  /// The effective engine configuration that was applied to the query, such
+  /// as the minimum and maximum number of DPUs used when the query runs in a
+  /// capacity reservation.
+  pub engine_configuration: EngineConfiguration? = None
+  /// The result of translating this query to DuckDB, and of validating the
+  /// translated query, if performed. Returned only for queries in the
+  /// SUCCEEDED state.
+  pub compatibility_result: CompatibilityResult? = None
+  /// For a query that ran on DuckDB as part of a compatibility validation,
+  /// identifies the original query that it was translated from.
+  pub compatibility_context: CompatibilityContext? = None
 }
 
 /// The database and data catalog context in which the query execution
@@ -1908,6 +2012,9 @@ pub struct QueryExecutionStatistics {
   /// The number of Data Processing Units (DPUs) that Athena used to run the
   /// query.
   pub dpu_count: Float? = None
+  /// The compute that the query consumed, in DPU-milliseconds (the number of
+  /// DPUs multiplied by the time, in milliseconds, that they were used).
+  pub dpu_consumed_in_millis: Int? = None
 }
 
 /// The completion date, current state, submission time, and state change
@@ -2039,6 +2146,13 @@ pub struct QueryStagePlanNode {
   pub children: List[QueryStagePlanNode]? = None
   /// Source plan node IDs.
   pub remote_sources: List[Str]? = None
+}
+
+/// The byte range specified in the Range header cannot be satisfied for the
+/// query result. Returned with HTTP status code 416.
+pub struct RangeNotSatisfiableException {
+  /// A message describing why the requested range cannot be satisfied.
+  pub message: Str? = None
 }
 
 /// A resource, such as a workgroup, was not found.
@@ -2391,6 +2505,11 @@ pub struct StartQueryExecutionInput {
   /// these are used only with StartSession to configure Apache Spark-based
   /// sessions.
   pub engine_configuration: EngineConfiguration? = None
+  /// The engine version to run this query on, overriding the engine version
+  /// of the workgroup for this query only. Possible values are determined by
+  /// the output of ListEngineVersions . AUTO is not supported. If not
+  /// specified, the query runs on the engine version of the workgroup.
+  pub engine_version: Str? = None
 }
 
 pub struct StartQueryExecutionOutput {
@@ -2760,18 +2879,18 @@ pub struct UpdateSystemTableConfigurationInput {
   /// The system table configuration to update. The only accepted value is ALL
   /// .
   pub table_name: SystemTableName? = None
-  /// The Amazon Resource Name (ARN) of the AWS Key Management Service (AWS
-  /// KMS) key to use for encrypting the system table data. The encryption key
-  /// is immutable while the system table exists, so a change takes effect
-  /// only after the table has been deleted.
+  /// The Amazon Resource Name (ARN) of the Key Management Service (KMS) key
+  /// to use for encrypting the system table data. The encryption key is
+  /// immutable while the system table exists, so a change takes effect only
+  /// after the table has been deleted.
   pub kms_key_arn: Str? = None
 }
 
 pub struct UpdateSystemTableConfigurationOutput {
   /// The system table configuration. Always ALL .
   pub table_name: SystemTableName? = None
-  /// The Amazon Resource Name (ARN) of the AWS Key Management Service (AWS
-  /// KMS) key used for encrypting the system table data.
+  /// The Amazon Resource Name (ARN) of the Key Management Service (KMS) key
+  /// used for encrypting the system table data.
   pub kms_key_arn: Str? = None
   /// The date and time the system table configuration was created.
   pub created_at: Time? = None

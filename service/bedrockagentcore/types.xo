@@ -242,6 +242,49 @@ pub struct Amount {
   pub currency: Currency? = None
 }
 
+/// How to interpret the checkout amount for a payment intent. EXACT charges
+/// the exact totalAmount (default, immediate buyer-present purchase). UPTO
+/// treats totalAmount as a ceiling: off-session charges accumulate up to
+/// it, and the service rejects any charge that would take the total above
+/// it. Used by the save-and-reuse standing-instruction flow.
+pub enum AmountMode: Str {
+  Exact = "EXACT"
+  Upto = "UPTO"
+  Unknown(value: Str)
+}
+
+/// Request structure for authorizing a payment intent
+pub struct AuthorizePaymentIntentRequest {
+  /// The user ID associated with this payment intent.
+  pub user_id: Str? = None
+  /// The agent name associated with this request, used for observability.
+  pub agent_name: Str? = None
+  /// The ARN of the payment manager that owns this payment intent.
+  pub payment_manager_arn: Str? = None
+  /// The ID of the payment intent to authorize (must be in INITIATED status).
+  pub payment_intent_id: Str? = None
+  /// Optional callback result returned by the payment partner after browser
+  /// interaction. Stripe and PayPal do not require it in the current flow;
+  /// Amazon Pay uses it.
+  pub partner_callback_result: Str? = None
+  /// Idempotency token to ensure request uniqueness.
+  pub client_token: Str? = None
+}
+
+/// Response structure for authorizing a payment intent
+pub struct AuthorizePaymentIntentResponse {
+  /// The updated payment intent (status AUTHORIZED for FUTURE, CAPTURED for
+  /// INSTANT). For INSTANT, if the provider accepted the capture but has not
+  /// settled it (capture status CAPTURE_PENDING), the intent stays INITIATED;
+  /// call AuthorizePaymentIntent again to refresh it. Its
+  /// partnerAuthorizationReference carries the provider authorization
+  /// reference.
+  pub payment_intent: PaymentIntent? = None
+  /// The capture created when captureStrategy=INSTANT (funds captured at
+  /// authorization).
+  pub capture: Capture? = None
+}
+
 /// The configuration for a stream that enables programmatic control of a
 /// browser session in Amazon Bedrock AgentCore. This stream provides a
 /// bidirectional communication channel for sending commands to the browser
@@ -278,7 +321,7 @@ pub struct AvailableLimits {
   pub updated_at: Time? = None
 }
 
-/// Optional settings for an AWS Billing payment.
+/// Optional settings for an Amazon Web Services Billing payment.
 pub struct AwsBillingPaymentOptions {
   /// The agent's public key for Demonstrating Proof of Possession (DPoP), as
   /// described in RFC 9449. If you specify a key, the payment token is bound
@@ -288,24 +331,26 @@ pub struct AwsBillingPaymentOptions {
   pub dpop_jwk: DpopJwk? = None
 }
 
-/// The input for an AWS Billing x402 payment. The payment pays an AWS
-/// Marketplace seller's x402 (HTTP 402) payment requirement and is billed
-/// to the AWS account that owns the payment manager, through the payment
-/// manager's AWS Billing payment connector.
+/// The input for an Amazon Web Services Billing x402 payment. The payment
+/// pays an Amazon Web Services Marketplace seller's x402 (HTTP 402) payment
+/// requirement and is billed to the Amazon Web Services account that owns
+/// the payment manager, through the payment manager's Amazon Web Services
+/// Billing payment connector.
 pub struct AwsBillingX402PaymentInput {
   /// The x402 protocol version of the seller's HTTP 402 response, from its
   /// x402Version field. For example, 2 .
   pub version: Str? = None
-  /// The seller's x402 payment requirement for AWS Billing, passed unchanged
-  /// as a JSON object. The service reads the seller-signed quote token from
-  /// extra.quoteToken and returns a ValidationException if it is missing or
-  /// invalid. Any change to the quote token invalidates its signature.
+  /// The seller's x402 payment requirement for Amazon Web Services Billing,
+  /// passed unchanged as a JSON object. The service reads the seller-signed
+  /// quote token from extra.quoteToken and returns a ValidationException if
+  /// it is missing or invalid. Any change to the quote token invalidates its
+  /// signature.
   pub payload: json.Value? = None
-  /// Optional settings for the AWS Billing payment.
+  /// Optional settings for the Amazon Web Services Billing payment.
   pub options: AwsBillingPaymentOptions? = None
 }
 
-/// The output of an AWS Billing x402 payment.
+/// The output of an Amazon Web Services Billing x402 payment.
 pub struct AwsBillingX402PaymentOutput {
   /// The x402 protocol version. This is the same value as the version in the
   /// request.
@@ -615,6 +660,36 @@ pub struct BrowserSessionSummary {
   pub last_updated_at: Time? = None
 }
 
+/// Buyer Approval state for the current PaymentIntent version.
+pub enum BuyerApprovalStatus: Str {
+  BuyerApprovalRequired = "BUYER_APPROVAL_REQUIRED"
+  BuyerApprovalInProgress = "BUYER_APPROVAL_IN_PROGRESS"
+  BuyerApprovalConfirmed = "BUYER_APPROVAL_CONFIRMED"
+  BuyerApprovalRejected = "BUYER_APPROVAL_REJECTED"
+  BuyerApprovalExpired = "BUYER_APPROVAL_EXPIRED"
+  Unknown(value: Str)
+}
+
+/// Request structure for cancelling a payment intent
+pub struct CancelPaymentIntentRequest {
+  /// The user ID associated with this payment intent.
+  pub user_id: Str? = None
+  /// The agent name associated with this request, used for observability.
+  pub agent_name: Str? = None
+  /// The ARN of the payment manager that owns this payment intent.
+  pub payment_manager_arn: Str? = None
+  /// The ID of the payment intent to cancel.
+  pub payment_intent_id: Str? = None
+  /// Idempotency token to ensure request uniqueness.
+  pub client_token: Str? = None
+}
+
+/// Response structure for cancelling a payment intent
+pub struct CancelPaymentIntentResponse {
+  /// The updated payment intent (status CANCELLED).
+  pub payment_intent: PaymentIntent? = None
+}
+
 pub enum CapacityProviderSessionStatus: Str {
   Provisioning = "Provisioning"
   Deprovisioning = "Deprovisioning"
@@ -622,6 +697,78 @@ pub enum CapacityProviderSessionStatus: Str {
   Deleting = "Deleting"
   Deleted = "Deleted"
   Stopped = "Stopped"
+  Unknown(value: Str)
+}
+
+/// A capture of previously-authorized funds against a payment intent.
+/// Created by CapturePaymentIntent (FUTURE) or at Authorize (INSTANT).
+pub struct Capture {
+  /// The AgentCore identifier for this capture.
+  pub capture_id: Str? = None
+  /// The amount captured.
+  pub capture_amount: PaymentIntentAmount? = None
+  /// The status of this capture.
+  pub status: CaptureStatus? = None
+  /// The provider capture reference (Stripe the pi/charge, PayPal/Amazon Pay
+  /// capture id).
+  pub partner_capture_reference: Str? = None
+  /// The timestamp when this capture was created.
+  pub created_at: Time? = None
+  /// The timestamp when this capture was last updated.
+  pub updated_at: Time? = None
+}
+
+/// Request structure for capturing a payment intent
+pub struct CapturePaymentIntentRequest {
+  /// The user ID associated with this payment intent.
+  pub user_id: Str? = None
+  /// The agent name associated with this request, used for observability.
+  pub agent_name: Str? = None
+  /// The ARN of the payment manager that owns this payment intent.
+  pub payment_manager_arn: Str? = None
+  /// The ID of the payment intent to capture (must be in AUTHORIZED or
+  /// PARTIALLY_CAPTURED status).
+  pub payment_intent_id: Str? = None
+  /// The amount to capture. Omit to capture the remaining authorized amount.
+  pub capture_amount: PaymentIntentAmount? = None
+  /// Idempotency token identifying this capture. AWS SDKs and the CLI
+  /// generate one automatically. An intent can be captured more than once
+  /// (partial captures), so the service cannot tell a retry from a new
+  /// capture on its own: the token is what makes them distinguishable. Reuse
+  /// the same clientToken when retrying the same capture (the original result
+  /// is returned and the provider is not charged again); a new clientToken
+  /// always requests a new capture.
+  pub client_token: Str? = None
+}
+
+/// Response structure for capturing a payment intent
+pub struct CapturePaymentIntentResponse {
+  /// The updated payment intent (status CAPTURED or PARTIALLY_CAPTURED;
+  /// capturedAmount rolled up).
+  pub payment_intent: PaymentIntent? = None
+  /// The capture that was created.
+  pub capture: Capture? = None
+}
+
+/// The status of a capture.
+pub enum CaptureStatus: Str {
+  CapturePending = "CAPTURE_PENDING"
+  Captured = "CAPTURED"
+  Failed = "FAILED"
+  Unknown(value: Str)
+}
+
+/// Capture timing strategy for a payment intent. INSTANT captures funds at
+/// authorization FUTURE holds funds for a later CapturePaymentIntent. SETUP
+/// saves a payment method with no charge (save-and-reuse). The service
+/// starts a Stripe-hosted Checkout Session in setup mode; later
+/// CapturePaymentIntent calls charge the saved method off-session, one or
+/// more times, until the charges total the UPTO ceiling. SETUP is supported
+/// for Stripe connectors only.
+pub enum CaptureStrategy: Str {
+  Instant = "INSTANT"
+  Future = "FUTURE"
+  Setup = "SETUP"
   Unknown(value: Str)
 }
 
@@ -1056,6 +1203,35 @@ pub struct CreateABTestResponse {
   pub created_at: Time? = None
 }
 
+/// Request structure for creating a Buyer Approval URL.
+pub struct CreateBuyerApprovalUrlRequest {
+  /// The user ID associated with this payment intent.
+  pub user_id: Str? = None
+  /// The agent name associated with this request, used for observability.
+  pub agent_name: Str? = None
+  /// The ARN of the payment manager that owns this payment intent.
+  pub payment_manager_arn: Str? = None
+  /// The ID of the payment intent whose current version requires approval.
+  pub payment_intent_id: Str? = None
+  /// The exact origin that is permitted to embed the Buyer Approval widget.
+  pub parent_origin: Str? = None
+  /// Idempotency token used to replay the original created URL response.
+  pub client_token: Str? = None
+}
+
+/// Response structure containing the opaque Buyer Approval URL.
+pub struct CreateBuyerApprovalUrlResponse {
+  /// The ID of the payment intent the buyer approval URL is for.
+  pub payment_intent_id: Str? = None
+  /// The version of the payment intent that the buyer approves through this
+  /// URL.
+  pub payment_intent_version: Int? = None
+  /// The URL that opens buyer approval for the payment intent.
+  pub buyer_approval_url: Str? = None
+  /// Deadline for the first redemption of this URL.
+  pub expires_at: Time? = None
+}
+
 pub struct CreateEventInput {
   /// The identifier of the AgentCore Memory resource in which to create the
   /// event.
@@ -1120,6 +1296,31 @@ pub struct CreatePaymentInstrumentRequest {
 pub struct CreatePaymentInstrumentResponse {
   /// The created payment instrument.
   pub payment_instrument: PaymentInstrument? = None
+}
+
+/// Request structure for creating a payment intent
+pub struct CreatePaymentIntentRequest {
+  /// The user ID associated with this payment intent.
+  pub user_id: Str? = None
+  /// The agent name associated with this request, used for observability.
+  pub agent_name: Str? = None
+  /// The ARN of the payment manager that owns this payment intent.
+  pub payment_manager_arn: Str? = None
+  /// The connector used for this payment intent.
+  pub payment_connector_id: Str? = None
+  /// The checkout details for this payment intent including line items and
+  /// total amount.
+  pub checkout_details: PaymentIntentCheckoutDetails? = None
+  /// The capture timing strategy (INSTANT | FUTURE).
+  pub capture_strategy: CaptureStrategy? = None
+  /// Idempotency token to ensure request uniqueness.
+  pub client_token: Str? = None
+}
+
+/// Response structure for creating a payment intent
+pub struct CreatePaymentIntentResponse {
+  /// The payment intent that you created.
+  pub payment_intent: PaymentIntent? = None
 }
 
 /// Request structure for creating a payment session.
@@ -2520,6 +2721,24 @@ pub struct GetPaymentInstrumentResponse {
   pub payment_instrument: PaymentInstrument? = None
 }
 
+/// Request structure for getting a payment intent
+pub struct GetPaymentIntentRequest {
+  /// The user ID associated with this payment intent.
+  pub user_id: Str? = None
+  /// The agent name associated with this request, used for observability.
+  pub agent_name: Str? = None
+  /// The ARN of the payment manager that owns this payment intent.
+  pub payment_manager_arn: Str? = None
+  /// The ID of the payment intent to retrieve.
+  pub payment_intent_id: Str? = None
+}
+
+/// Response structure for getting a payment intent
+pub struct GetPaymentIntentResponse {
+  /// The requested payment intent.
+  pub payment_intent: PaymentIntent? = None
+}
+
 /// Request structure for getting a payment session.
 pub struct GetPaymentSessionRequest {
   /// The user ID associated with this payment session.
@@ -3301,6 +3520,38 @@ pub enum IngestPayloadType {
   Json(value: MemoryJsonData)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
+}
+
+/// Request structure for initiating a payment intent with a connector
+pub struct InitiatePaymentIntentRequest {
+  /// The user ID associated with this payment intent.
+  pub user_id: Str? = None
+  /// The agent name associated with this request, used for observability.
+  pub agent_name: Str? = None
+  /// The ARN of the payment manager that owns this payment intent.
+  pub payment_manager_arn: Str? = None
+  /// The ID of the payment intent to initiate.
+  pub payment_intent_id: Str? = None
+  /// Idempotency token to ensure request uniqueness.
+  pub client_token: Str? = None
+}
+
+/// Response structure for initiating a payment intent
+pub struct InitiatePaymentIntentResponse {
+  /// The ARN of the payment manager.
+  pub payment_manager_arn: Str? = None
+  /// The ID of the payment connector that was initiated.
+  pub payment_connector_id: Str? = None
+  /// The ID of the payment intent that was initiated.
+  pub payment_intent_id: Str? = None
+  /// The partner reference identifier needed for frontend rendering.
+  pub partner_intent_reference: Str? = None
+  /// Partner intent data needed for frontend rendering (stringified JSON or
+  /// encrypted string). For the SETUP capture strategy (save-and-reuse), this
+  /// carries the Stripe-hosted Checkout Session URL the buyer opens to save a
+  /// payment method with no charge — the setup Checkout Session is created
+  /// here, during InitiatePaymentIntent, not at CreatePaymentIntent.
+  pub partner_intent_data: json.Value? = None
 }
 
 /// Inline ground truth data containing assertions, expected trajectories,
@@ -4472,6 +4723,18 @@ pub struct MemoryRecordUpdateInput {
   pub metadata: Map[Str, MemoryRecordMetadataValue]? = None
 }
 
+/// A merchant (payee) that receives the payment. Copied into the Payment
+/// Mandate `payee` from trusted server state when the buyer confirms; the
+/// agent does not supply it at authorization.
+pub struct Merchant {
+  /// The merchant name. The widget shows it to the buyer on the Trusted
+  /// Surface.
+  pub name: Str? = None
+  /// The optional website URL. The widget shows it so the buyer can confirm
+  /// the payee.
+  pub website: Str? = None
+}
+
 /// Metadata information associated with this message.
 pub struct MessageMetadata {
   /// The identifier of the event associated with this message.
@@ -4704,6 +4967,38 @@ pub enum OutputConfig {
   Unknown(tag: Str)
 }
 
+/// PayPal API environment. LIVE for production (api-m.paypal.com), SANDBOX
+/// for test (api-m.sandbox.paypal.com).
+pub enum PayPalEnvironmentType: Str {
+  Live = "LIVE"
+  Sandbox = "SANDBOX"
+  Unknown(value: Str)
+}
+
+/// PayPal token request. Takes no parameters. The service mints a
+/// short-lived OAuth2 bearer from the credential provider's PayPal client
+/// ID and client secret.
+pub struct PayPalTokenRequestInput {
+}
+
+/// PayPal token response carrying the short-lived OAuth2 bearer and the
+/// environment it is valid in.
+pub struct PayPalTokenResponseOutput {
+  /// Bearer credential for the Authorization header. A short-lived OAuth2
+  /// access token minted from the merchant's clientId/clientSecret. The
+  /// caller applies it as `Authorization: Bearer `.
+  pub bearer_token: Str? = None
+  /// Unix timestamp (seconds) when the bearer token expires.
+  pub token_expiry: Int? = None
+  /// Space-delimited OAuth2 scopes granted to the token, when PayPal returns
+  /// them.
+  pub scope: Str? = None
+  /// The provider's PayPal environment. The bearer is valid only against this
+  /// environment's API: https://api-m.paypal.com for LIVE,
+  /// https://api-m.sandbox.paypal.com for SANDBOX.
+  pub environment: PayPalEnvironmentType? = None
+}
+
 /// Contains the payload content for an event.
 pub enum PayloadType {
   Conversational(value: Conversational)
@@ -4796,6 +5091,134 @@ pub enum PaymentInstrumentType: Str {
   Unknown(value: Str)
 }
 
+/// Represents a payment intent
+pub struct PaymentIntent {
+  /// The unique identifier for this payment intent.
+  pub payment_intent_id: Str? = None
+  /// The ARN of the payment manager that owns this payment intent.
+  pub payment_manager_arn: Str? = None
+  /// The immutable version represented by this response.
+  pub version: Int? = None
+  /// Buyer Approval state for the current PaymentIntent version.
+  pub buyer_approval_status: BuyerApprovalStatus? = None
+  /// The single connector selected when this payment intent was created.
+  pub payment_connector_id: Str? = None
+  /// The checkout details for this payment intent.
+  pub checkout_details: PaymentIntentCheckoutDetails? = None
+  /// The current status of this payment intent.
+  pub status: PaymentIntentStatus? = None
+  /// The capture timing strategy for this intent (INSTANT | FUTURE). Set at
+  /// CreatePaymentIntent.
+  pub capture_strategy: CaptureStrategy? = None
+  /// The amount held at Authorize (for FUTURE); normally equal to
+  /// checkoutDetails.totalAmount.
+  pub authorized_amount: PaymentIntentAmount? = None
+  /// The cumulative amount captured across all captures (aggregate roll-up).
+  pub captured_amount: PaymentIntentAmount? = None
+  /// The PSP session reference created by InitiatePaymentIntent.
+  pub partner_intent_reference: Str? = None
+  /// The provider authorization reference produced at Authorize (Stripe pi_,
+  /// PayPal authorization_id, Amazon Pay chargeId). Consumed by
+  /// CapturePaymentIntent and CancelPaymentIntent.
+  pub partner_authorization_reference: Str? = None
+  /// The captures created against this intent (populated on Get). Empty until
+  /// first capture.
+  pub captures: List[Capture]? = None
+  /// The timestamp when this payment intent was created.
+  pub created_at: Time? = None
+  /// The timestamp when this payment intent was last updated.
+  pub updated_at: Time? = None
+}
+
+/// Money amount with currency for payment intents, captures, and the
+/// mandates and buyer approvals that bind to them. Separate from `Amount`,
+/// which payment sessions use, so the currencies supported for traditional
+/// commerce can grow without widening session budgets.
+pub struct PaymentIntentAmount {
+  /// The numeric value of the amount.
+  pub value: Str? = None
+  /// The currency code for this amount.
+  pub currency: PaymentIntentCurrency? = None
+}
+
+/// The non-item parts of a payment intent's total. Each amount is optional,
+/// must be zero or more, and must be in the same currency as `totalAmount`.
+pub struct PaymentIntentAmountBreakdown {
+  /// The shipping charge for the order.
+  pub shipping: PaymentIntentAmount? = None
+  /// The tax charged on the order.
+  pub tax: PaymentIntentAmount? = None
+  /// The discount applied to the order, as a positive amount that is
+  /// subtracted from the total.
+  pub discount: PaymentIntentAmount? = None
+}
+
+/// Checkout details for a payment intent
+pub struct PaymentIntentCheckoutDetails {
+  /// The line items included in this payment intent. When present, the
+  /// service requires the sum of `amount` × `quantity` across them, plus
+  /// `amountBreakdown.shipping` and `amountBreakdown.tax`, minus
+  /// `amountBreakdown.discount`, to equal `totalAmount`, or, for a SETUP
+  /// intent whose `totalAmount` is an UPTO ceiling, not to exceed it.
+  pub line_items: List[PaymentLineItem]? = None
+  /// The total amount for this payment intent.
+  pub total_amount: PaymentIntentAmount? = None
+  /// The shipping, tax and discount that make up `totalAmount` alongside the
+  /// line items. Optional; absent means none of them apply.
+  pub amount_breakdown: PaymentIntentAmountBreakdown? = None
+  /// How to interpret totalAmount. EXACT (default) charges totalAmount
+  /// exactly. UPTO treats totalAmount as a ceiling for the save-and-reuse
+  /// flow: off-session charges accumulate up to it, and the service rejects
+  /// any charge that would take the total above it. Optional; absent means
+  /// EXACT, so existing callers are unaffected.
+  pub amount_mode: AmountMode? = None
+  /// The URL to redirect to after payment selection.
+  pub return_url: Str? = None
+  /// The merchant's reference identifier. The service sends it to the payment
+  /// provider. Optional.
+  pub reference_id: Str? = None
+  /// The merchant (payee) that receives this payment. The service copies it
+  /// into the Payment Mandate `payee` when the buyer confirms, so the payee
+  /// is trusted server state — the agent does not supply it at
+  /// authorization.
+  pub merchant: Merchant? = None
+}
+
+/// Currency codes supported for payment intents. The charge currency must
+/// be one the merchant's payment partner account accepts.
+pub enum PaymentIntentCurrency: Str {
+  Usd = "USD"
+  Eur = "EUR"
+  Unknown(value: Str)
+}
+
+/// The status of a payment intent
+pub enum PaymentIntentStatus: Str {
+  Created = "CREATED"
+  Initiated = "INITIATED"
+  Authorized = "AUTHORIZED"
+  PartiallyCaptured = "PARTIALLY_CAPTURED"
+  Captured = "CAPTURED"
+  Failed = "FAILED"
+  Cancelled = "CANCELLED"
+  SavePending = "SAVE_PENDING"
+  Saved = "SAVED"
+  SaveFailed = "SAVE_FAILED"
+  ReauthRequired = "REAUTH_REQUIRED"
+  PaymentDeclined = "PAYMENT_DECLINED"
+  Unknown(value: Str)
+}
+
+/// A line item in a payment intent
+pub struct PaymentLineItem {
+  /// The SKU identifier for this line item.
+  pub sku: Str? = None
+  /// The quantity of this line item. Defaults to 1 if not specified.
+  pub quantity: Int? = None
+  /// The unit price of one item. The line total is `amount` × `quantity`.
+  pub amount: PaymentIntentAmount? = None
+}
+
 /// The payment output details, which vary by payment type.
 pub enum PaymentOutput {
   CryptoX402(value: CryptoX402PaymentOutput)
@@ -4859,6 +5282,8 @@ pub enum PaymentStatus: Str {
 pub enum PaymentTokenRequestInput {
   CoinbaseCdpTokenRequest(value: CoinbaseCdpTokenRequestInput)
   StripePrivyTokenRequest(value: StripePrivyTokenRequestInput)
+  StripeTokenRequest(value: StripeTokenRequestInput)
+  PayPalTokenRequest(value: PayPalTokenRequestInput)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -4867,6 +5292,8 @@ pub enum PaymentTokenRequestInput {
 pub enum PaymentTokenResponseOutput {
   CoinbaseCdpTokenResponse(value: CoinbaseCdpTokenResponseOutput)
   StripePrivyTokenResponse(value: StripePrivyTokenResponseOutput)
+  StripeTokenResponse(value: StripeTokenResponseOutput)
+  PayPalTokenResponse(value: PayPalTokenResponseOutput)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -4903,8 +5330,8 @@ pub struct ProcessPaymentRequest {
   /// payment types, specify the ID of a payment instrument that you created.
   /// For the AWS_BILLING_X402 payment type, specify the service-managed
   /// instrument ID aws.agentcorepayments.awsbilling.v1 . You don't create
-  /// this instrument; it's available for any payment manager that has an AWS
-  /// Billing payment connector.
+  /// this instrument; it's available for any payment manager that has an
+  /// Amazon Web Services Billing payment connector.
   pub payment_instrument_id: Str? = None
   /// The type of payment to process.
   pub payment_type: PaymentType? = None
@@ -4995,9 +5422,9 @@ pub struct PublishedDateFilter {
   /// The earliest publication time of the results, inclusive.
   pub published_after: Time? = None
   /// The latest publication time of the results, inclusive. A date without a
-  /// time, such as one passed to the AWS CLI, means midnight UTC. To include
-  /// a whole day, use the last second of that day, for example
-  /// 2026-01-31T23:59:59Z .
+  /// time, such as one passed to the Amazon Web Services CLI, means midnight
+  /// UTC. To include a whole day, use the last second of that day, for
+  /// example 2026-01-31T23:59:59Z .
   pub published_before: Time? = None
 }
 
@@ -6097,6 +6524,37 @@ pub struct StripePrivyTokenResponseOutput {
   /// Base64-encoded Basic Auth token (appId:appSecret) for the Authorization
   /// header.
   pub basic_auth_token: Str? = None
+}
+
+/// Stripe token request. Intentionally empty: the vend takes no parameters.
+/// The member exists because paymentTokenRequest is @required and a union
+/// needs exactly one member set, so a Stripe caller has to select this one.
+/// Nothing about the request varies the result. No requestPath: unlike
+/// Coinbase and Privy, Stripe is a bearer partner, so the declared path
+/// cannot constrain anything. A signature is valid only over the call it
+/// was computed for; a restricted key is not, and the caller can send it to
+/// any path Stripe accepts. What limits a restricted key is the scope the
+/// merchant set on it in the Stripe Dashboard. No requestHost: there is a
+/// single Stripe host, api.stripe.com, in live and test mode alike, and the
+/// mode comes from the key rather than from the caller.
+pub struct StripeTokenRequestInput {
+}
+
+/// Stripe token response carrying the bearer credential for the
+/// Authorization header. One member, because that is all a bearer partner
+/// needs. A MANUAL restricted key does not expire and only the merchant can
+/// revoke it, so there is no expiry to report. Task 06's QUICK_CREATE
+/// tokens do expire; adding an optional expiry member then is additive and
+/// breaks no client.
+pub struct StripeTokenResponseOutput {
+  /// Bearer credential for the Authorization header. A merchant-created
+  /// restricted key (rk_live_* or rk_test_*) for a MANUAL connector. The
+  /// caller applies it as `Authorization: Bearer `.
+  pub bearer_token: Str? = None
+  /// Stripe publishable key (pk_live_* or pk_test_*). Present only when one
+  /// is stored on the provider. Public by design, so the caller returns it to
+  /// the browser for the Payment Element.
+  pub publishable_key: Str? = None
 }
 
 /// Returned when you attempt a wallet operation against a Coinbase

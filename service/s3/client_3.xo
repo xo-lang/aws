@@ -9,6 +9,299 @@ use github.com/xo-lang/aws/protocol/restxml
 use github.com/xo-lang/aws/protocol/xmlv
 use github.com/xo-lang/aws/transport
 
+pub fn deserialize_get_object_attributes(resp: http.Response) -> GetObjectAttributesOutput ! Str {
+  var out = GetObjectAttributesOutput{}
+  let body = if resp.body.is_empty() { xmlv.empty() } else { xmlv.parse_body(resp.body)? }
+  if let Some(hv) = rest.first_header(resp, "x-amz-delete-marker") {
+    out.delete_marker = (rest.go_parse_bool(hv) ?? e => return Err(e))
+  }
+  if let Some(hv) = rest.first_header(resp, "Last-Modified") {
+    out.last_modified = (rest.parse_http_date(hv) ?? return Err("bad timestamp header"))
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-version-id") {
+    out.version_id = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-request-charged") {
+    out.request_charged = RequestCharged.from(hv)
+  }
+  for c in xmlv.elements(body) {
+    match c.name.local {
+      "ETag" => out.e_tag = c.text()
+      "Checksum" => out.checksum = xml_read_checksum(c)?
+      "ObjectParts" => out.object_parts = xml_read_get_object_attributes_parts(c)?
+      "StorageClass" => out.storage_class = StorageClass.from(c.text())
+      "ObjectSize" => out.object_size = xmlv.read_int(c.text())?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of GetObjectAttributes.
+pub enum GetObjectAttributesErr {
+  NoSuchKey(e: NoSuchKey)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: GetObjectAttributesErr) display() -> Str {
+  match e {
+    NoSuchKey(x) => "NoSuchKey: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_get_object_attributes_error(resp: http.Response) -> GetObjectAttributesErr {
+  let body = restxml.error_element(resp.body) ?? xmlv.empty()
+  match restxml.error_code(resp) {
+    "NoSuchKey" => match read_error_no_such_key(resp, body) {
+      Ok(x) => return GetObjectAttributesErr.NoSuchKey(x)
+      Err(msg) => return GetObjectAttributesErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+
+  GetObjectAttributesErr.Api(restxml.api_error(resp))
+}
+
+/// Retrieves all of the metadata from an object without returning the
+/// object itself. This operation is useful if you're interested only in an
+/// object's metadata. GetObjectAttributes combines the functionality of
+/// HeadObject and ListParts . All of the data returned with both of those
+/// individual calls can be returned with a single call to
+/// GetObjectAttributes . Directory buckets - For directory buckets, you
+/// must make requests for this API operation to the Zonal endpoint. These
+/// endpoints support virtual-hosted-style requests in the format https://
+/// amzn-s3-demo-bucket .s3express- zone-id . region-code .amazonaws.com/
+/// key-name . Path-style requests are not supported. For more information
+/// about endpoints in Availability Zones, see Regional and Zonal endpoints
+/// for directory buckets in Availability Zones in the Amazon S3 User Guide
+/// . For more information about endpoints in Local Zones, see Concepts for
+/// directory buckets in Local Zones in the Amazon S3 User Guide .
+/// Permissions General purpose bucket permissions - To use
+/// GetObjectAttributes , you must have READ access to the object. The other
+/// permissions that you need to use this operation depend on whether the
+/// bucket is versioned and if a version ID is passed in the
+/// GetObjectAttributes request. If you pass a version ID in your request,
+/// you need both the s3:GetObjectVersion and s3:GetObjectVersionAttributes
+/// permissions. If you do not pass a version ID in your request, you need
+/// the s3:GetObject and s3:GetObjectAttributes permissions. For more
+/// information, see Specifying Permissions in a Policy in the Amazon S3
+/// User Guide . If the object that you request does not exist, the error
+/// Amazon S3 returns depends on whether you also have the s3:ListBucket
+/// permission. If you have the s3:ListBucket permission on the bucket,
+/// Amazon S3 returns an HTTP status code 404 Not Found ("no such key")
+/// error. If you don't have the s3:ListBucket permission, Amazon S3 returns
+/// an HTTP status code 403 Forbidden ("access denied") error. Directory
+/// bucket permissions - To grant access to this API operation on a
+/// directory bucket, we recommend that you use the CreateSession API
+/// operation for session-based authorization. Specifically, you grant the
+/// s3express:CreateSession permission to the directory bucket in a bucket
+/// policy or an IAM identity-based policy. Then, you make the CreateSession
+/// API call on the bucket to obtain a session token. With the session token
+/// in your request header, you can make API requests to this operation.
+/// After the session token expires, you make another CreateSession API call
+/// to generate a new session token for use. Amazon Web Services CLI or SDKs
+/// create session and refresh the session token automatically to avoid
+/// service interruptions when a session expires. For more information about
+/// authorization, see CreateSession . If the object is encrypted with
+/// SSE-KMS, you must also have the kms:GenerateDataKey and kms:Decrypt
+/// permissions in IAM identity-based policies and KMS key policies for the
+/// KMS key. Encryption Encryption request headers, like
+/// x-amz-server-side-encryption , should not be sent for HEAD requests if
+/// your object uses server-side encryption with Key Management Service
+/// (KMS) keys (SSE-KMS), dual-layer server-side encryption with Amazon Web
+/// Services KMS keys (DSSE-KMS), or server-side encryption with Amazon S3
+/// managed encryption keys (SSE-S3). The x-amz-server-side-encryption
+/// header is used when you PUT an object to S3 and want to specify the
+/// encryption method. If you include this header in a GET request for an
+/// object that uses these types of keys, you’ll get an HTTP 400 Bad
+/// Request error. It's because the encryption method can't be changed when
+/// you retrieve the object. If you encrypted an object when you stored the
+/// object in Amazon S3 by using server-side encryption with
+/// customer-provided encryption keys (SSE-C), then when you retrieve the
+/// metadata from the object, you must use the following headers. These
+/// headers provide the server with the encryption key required to retrieve
+/// the object's metadata. The headers are:
+/// x-amz-server-side-encryption-customer-algorithm
+/// x-amz-server-side-encryption-customer-key
+/// x-amz-server-side-encryption-customer-key-MD5 For more information about
+/// SSE-C, see Server-Side Encryption (Using Customer-Provided Encryption
+/// Keys) in the Amazon S3 User Guide . Directory bucket permissions - For
+/// directory buckets, there are only two supported options for server-side
+/// encryption: server-side encryption with Amazon S3 managed keys (SSE-S3)
+/// ( AES256 ) and server-side encryption with KMS keys (SSE-KMS) ( aws:kms
+/// ). We recommend that the bucket's default encryption uses the desired
+/// encryption configuration and you don't override the bucket default
+/// encryption in your CreateSession requests or PUT object requests. Then,
+/// new objects are automatically encrypted with the desired encryption
+/// settings. For more information, see Protecting data with server-side
+/// encryption in the Amazon S3 User Guide . For more information about the
+/// encryption overriding behaviors in directory buckets, see Specifying
+/// server-side encryption with KMS for new object uploads . Versioning
+/// Directory buckets - S3 Versioning isn't enabled and supported for
+/// directory buckets. For this API operation, only the null value of the
+/// version ID is supported by directory buckets. You can only specify null
+/// to the versionId query parameter in the request. Conditional request
+/// headers Consider the following when using request headers: If both of
+/// the If-Match and If-Unmodified-Since headers are present in the request
+/// as follows, then Amazon S3 returns the HTTP status code 200 OK and the
+/// data requested: If-Match condition evaluates to true .
+/// If-Unmodified-Since condition evaluates to false . For more information
+/// about conditional requests, see RFC 7232 . If both of the If-None-Match
+/// and If-Modified-Since headers are present in the request as follows,
+/// then Amazon S3 returns the HTTP status code 304 Not Modified :
+/// If-None-Match condition evaluates to false . If-Modified-Since condition
+/// evaluates to true . For more information about conditional requests, see
+/// RFC 7232 . HTTP Host header syntax Directory buckets - The HTTP Host
+/// header syntax is Bucket-name .s3express- zone-id . region-code
+/// .amazonaws.com . The following actions are related to
+/// GetObjectAttributes : GetObject GetObjectAcl GetObjectLegalHold
+/// GetObjectLockConfiguration GetObjectRetention GetObjectTagging
+/// HeadObject ListParts You must URL encode any signed header values that
+/// contain spaces. For example, if your header value is my file.txt ,
+/// containing two spaces after my , you must URL encode this value to
+/// my%20%20file.txt .
+pub fn (c: Client) get_object_attributes(input: GetObjectAttributesRequest) -> GetObjectAttributesOutput ! GetObjectAttributesErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_get_object_attributes(c.params, input)) ?? e => return Err(GetObjectAttributesErr.InvalidInput(e))
+  let signing = match c.express_session(routed) {
+    Ok(v) => v
+    Err(transport.PrecallErr.Send(e)) => return Err(GetObjectAttributesErr.Send(e))
+    Err(transport.PrecallErr.Api(e)) => return Err(GetObjectAttributesErr.Api(e))
+    Err(transport.PrecallErr.InvalidInput(m)) => return Err(GetObjectAttributesErr.InvalidInput(m))
+    Err(transport.PrecallErr.Deserialize(m)) => return Err(GetObjectAttributesErr.Deserialize(m))
+  }
+  var req = serialize_get_object_attributes(ep, input, "") ?? e => return Err(GetObjectAttributesErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restxml.classify) ?? e => return Err(GetObjectAttributesErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_get_object_attributes_error(resp))
+  }
+  deserialize_get_object_attributes(resp) ?? e => Err(GetObjectAttributesErr.Deserialize(e))
+}
+
+pub fn endpoint_params_get_object_legal_hold(base: EndpointParameters, input: GetObjectLegalHoldRequest) -> EndpointParameters {
+  var p = base
+  if let Some(x) = input.bucket {
+    p.bucket = x
+  }
+  p
+}
+
+/// The HTTP request of GetObjectLegalHold.
+pub fn serialize_get_object_legal_hold(ep: rest.Endpoint, input: GetObjectLegalHoldRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = [("legal-hold", "")]
+  if input.bucket.is_none() {
+    return Err("input member Bucket is required")
+  }
+  let label_key = match input.key {
+    Some(v) => v
+    None => return Err("input member Key is required")
+  }
+  if label_key == "" {
+    return Err("input member Key must not be empty")
+  }
+  if let Some(v) = input.version_id {
+    qs.push(("versionId", v))
+  }
+  if let Some(v) = input.request_payer {
+    headers.push(("x-amz-request-payer", v.value()))
+  }
+  if let Some(v) = input.expected_bucket_owner {
+    headers.push(("x-amz-expected-bucket-owner", v))
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/${rest.escape(label_key, true)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+    error_in_2xx: true,
+  })
+}
+
+pub fn deserialize_get_object_legal_hold(resp: http.Response) -> GetObjectLegalHoldOutput ! Str {
+  var out = GetObjectLegalHoldOutput{}
+  if !resp.body.is_empty() {
+    out.legal_hold = xml_read_object_lock_legal_hold(xmlv.parse_body(resp.body)?)?
+  }
+  Ok(out)
+}
+
+/// The errors of GetObjectLegalHold.
+pub enum GetObjectLegalHoldErr {
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: GetObjectLegalHoldErr) display() -> Str {
+  match e {
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_get_object_legal_hold_error(resp: http.Response) -> GetObjectLegalHoldErr {
+  let body = restxml.error_element(resp.body) ?? xmlv.empty()
+  let _ = body
+  GetObjectLegalHoldErr.Api(restxml.api_error(resp))
+}
+
+/// This operation is not supported for directory buckets. Gets an object's
+/// current legal hold status. For more information, see Locking Objects .
+/// This functionality is not supported for Amazon S3 on Outposts. The
+/// following action is related to GetObjectLegalHold : GetObjectAttributes
+/// You must URL encode any signed header values that contain spaces. For
+/// example, if your header value is my file.txt , containing two spaces
+/// after my , you must URL encode this value to my%20%20file.txt .
+pub fn (c: Client) get_object_legal_hold(input: GetObjectLegalHoldRequest) -> GetObjectLegalHoldOutput ! GetObjectLegalHoldErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_get_object_legal_hold(c.params, input)) ?? e => return Err(GetObjectLegalHoldErr.InvalidInput(e))
+  let signing = match c.express_session(routed) {
+    Ok(v) => v
+    Err(transport.PrecallErr.Send(e)) => return Err(GetObjectLegalHoldErr.Send(e))
+    Err(transport.PrecallErr.Api(e)) => return Err(GetObjectLegalHoldErr.Api(e))
+    Err(transport.PrecallErr.InvalidInput(m)) => return Err(GetObjectLegalHoldErr.InvalidInput(m))
+    Err(transport.PrecallErr.Deserialize(m)) => return Err(GetObjectLegalHoldErr.Deserialize(m))
+  }
+  var req = serialize_get_object_legal_hold(ep, input, "") ?? e => return Err(GetObjectLegalHoldErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restxml.classify) ?? e => return Err(GetObjectLegalHoldErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_get_object_legal_hold_error(resp))
+  }
+  deserialize_get_object_legal_hold(resp) ?? e => Err(GetObjectLegalHoldErr.Deserialize(e))
+}
+
 pub fn endpoint_params_get_object_lock_configuration(base: EndpointParameters, input: GetObjectLockConfigurationRequest) -> EndpointParameters {
   var p = base
   if let Some(x) = input.bucket {
@@ -459,6 +752,272 @@ pub fn (c: Client) get_object_torrent(input: GetObjectTorrentRequest) -> GetObje
     return Err(deserialize_get_object_torrent_error(resp))
   }
   deserialize_get_object_torrent(resp) ?? e => Err(GetObjectTorrentErr.Deserialize(e))
+}
+
+pub fn endpoint_params_get_part(base: EndpointParameters, input: GetPartRequest) -> EndpointParameters {
+  var p = base
+  if let Some(x) = input.bucket {
+    p.bucket = x
+  }
+  if let Some(x) = input.key {
+    p.key = x
+  }
+  p
+}
+
+/// The HTTP request of GetPart.
+pub fn serialize_get_part(ep: rest.Endpoint, input: GetPartRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = [("part", "")]
+  if input.bucket.is_none() {
+    return Err("input member Bucket is required")
+  }
+  let label_key = match input.key {
+    Some(v) => v
+    None => return Err("input member Key is required")
+  }
+  if label_key == "" {
+    return Err("input member Key must not be empty")
+  }
+  if let Some(v) = input.range {
+    headers.push(("Range", v))
+  }
+  if let Some(v) = input.request_payer {
+    headers.push(("x-amz-request-payer", v.value()))
+  }
+  if let Some(v) = input.upload_id {
+    qs.push(("uploadId", v))
+  }
+  if let Some(v) = input.part_number {
+    qs.push(("partNumber", "${v}"))
+  }
+  if let Some(v) = input.expected_bucket_owner {
+    headers.push(("x-amz-expected-bucket-owner", v))
+  }
+  if let Some(v) = input.checksum_mode {
+    headers.push(("x-amz-checksum-mode", v.value()))
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/${rest.escape(label_key, true)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_get_part(resp: http.Response) -> GetPartOutput ! Str {
+  var out = GetPartOutput{}
+  if let Some(hv) = rest.first_header(resp, "accept-ranges") {
+    out.accept_ranges = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "Content-Length") {
+    out.content_length = (rest.go_parse_int(hv, 64) ?? e => return Err(e))
+  }
+  if let Some(hv) = rest.first_header(resp, "ETag") {
+    out.e_tag = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-multipart-upload-status") {
+    out.multipart_upload_status = MultipartUploadStatus.from(hv)
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-crc32") {
+    out.checksum_crc32 = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-crc32c") {
+    out.checksum_crc32_c = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-crc64nvme") {
+    out.checksum_crc64_nvme = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-sha1") {
+    out.checksum_sha1 = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-sha256") {
+    out.checksum_sha256 = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-sha512") {
+    out.checksum_sha512 = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-md5") {
+    out.checksum_md5 = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-xxhash64") {
+    out.checksum_xxhash64 = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-xxhash3") {
+    out.checksum_xxhash3 = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-checksum-xxhash128") {
+    out.checksum_xxhash128 = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-version-id") {
+    out.version_id = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "Content-Range") {
+    out.content_range = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-server-side-encryption") {
+    out.server_side_encryption = ServerSideEncryption.from(hv)
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-server-side-encryption-aws-kms-key-id") {
+    out.sse_kms_key_id = hv
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-server-side-encryption-bucket-key-enabled") {
+    out.bucket_key_enabled = (rest.go_parse_bool(hv) ?? e => return Err(e))
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-storage-class") {
+    out.storage_class = StorageClass.from(hv)
+  }
+  if let Some(hv) = rest.first_header(resp, "x-amz-request-charged") {
+    out.request_charged = RequestCharged.from(hv)
+  }
+  if !resp.body.is_empty() {
+    out.body = resp.body
+  }
+  Ok(out)
+}
+
+/// The errors of GetPart.
+pub enum GetPartErr {
+  InvalidObjectState(e: InvalidObjectState)
+  NoSuchBucket(e: NoSuchBucket)
+  NoSuchPart(e: NoSuchPart)
+  NoSuchUpload(e: NoSuchUpload)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: GetPartErr) display() -> Str {
+  match e {
+    InvalidObjectState(x) => "InvalidObjectState: ${x:?}"
+    NoSuchBucket(x) => "NoSuchBucket: ${x:?}"
+    NoSuchPart(x) => "NoSuchPart: ${x:?}"
+    NoSuchUpload(x) => "NoSuchUpload: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_get_part_error(resp: http.Response) -> GetPartErr {
+  let body = restxml.error_element(resp.body) ?? xmlv.empty()
+  match restxml.error_code(resp) {
+    "InvalidObjectState" => match read_error_invalid_object_state(resp, body) {
+      Ok(x) => return GetPartErr.InvalidObjectState(x)
+      Err(msg) => return GetPartErr.Deserialize(msg)
+    }
+    "NoSuchBucket" => match read_error_no_such_bucket(resp, body) {
+      Ok(x) => return GetPartErr.NoSuchBucket(x)
+      Err(msg) => return GetPartErr.Deserialize(msg)
+    }
+    "NoSuchPart" => match read_error_no_such_part(resp, body) {
+      Ok(x) => return GetPartErr.NoSuchPart(x)
+      Err(msg) => return GetPartErr.Deserialize(msg)
+    }
+    "NoSuchUpload" => match read_error_no_such_upload(resp, body) {
+      Ok(x) => return GetPartErr.NoSuchUpload(x)
+      Err(msg) => return GetPartErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+
+  GetPartErr.Api(restxml.api_error(resp))
+}
+
+/// Retrieves a single part of an in-progress or completed multipart upload.
+/// Before retrieving any part corresponding to an upload ID, a multipart
+/// upload must be initiated (see CreateMultipartUpload ). In response to
+/// the initiate request, S3 returns an upload ID, a unique identifier that
+/// must be included in the GetPart request. Part numbers can be any number
+/// from 1 to 10,000, inclusive. A part number uniquely identifies a part
+/// and also defines its position within the object being created. The
+/// GetPart request must specify the full key name for the object. To
+/// retrieve a specific range of bytes from a part, use the Range header to
+/// specify the byte range (for example, bytes=0-9 ). Both the
+/// virtual-hosted-style requests and the path-style requests are supported.
+/// For a virtual hosted-style request example, the object
+/// photos/2006/February/sample.jpg is specified as
+/// /photos/2006/February/sample.jpg . For a path-style request example, the
+/// object photos/2006/February/sample.jpg in the bucket named examplebucket
+/// is specified as /examplebucket/photos/2006/February/sample.jpg . For
+/// more information about request types, see HTTP Host Header Bucket
+/// Specification in the Amazon S3 User Guide . Permissions General purpose
+/// bucket permissions - The s3:GetObject permission is required to use
+/// GetPart for unversioned objects or uploads. For versioned objects or
+/// uploads, the s3:GetObjectVersion permission is required instead. For all
+/// requests to in-progress multipart uploads, the s3:GetIncompleteUpload
+/// permission is also required. For more information, see Specifying
+/// permissions in a policy in the Amazon S3 User Guide . Storage classes
+/// For completed multipart uploads, GetPart does not support retrieving a
+/// part from an object that is stored in the S3 Glacier Flexible Retrieval
+/// storage class, the S3 Glacier Deep Archive storage class, or the S3
+/// Intelligent-Tiering storage class. Such requests will return an
+/// InvalidObjectState error. Restoring is not supported for GetPart . For
+/// more information about storage classes, see Using Amazon S3 storage
+/// classes in the Amazon S3 User Guide . Encryption Encryption request
+/// headers, like x-amz-server-side-encryption , should not be sent for the
+/// GetPart requests, if your object uses server-side encryption with Amazon
+/// S3 managed encryption keys (SSE-S3), server-side encryption with Key
+/// Management Service (KMS) keys (SSE-KMS), or dual-layer server-side
+/// encryption with Amazon Web Services KMS keys (DSSE-KMS). If you include
+/// the header in your GetPart requests for the object that uses these types
+/// of keys, you’ll get an HTTP 400 Bad Request error. Server-side
+/// encryption with customer-provided keys (SSE-C) is not supported for
+/// GetPart . GetPart is only supported for Amazon S3 general purpose
+/// buckets. It is not supported for Amazon S3 on Outposts , S3 directory
+/// buckets , and S3 Access Points . GetPart is only supported for multipart
+/// uploads that were initiated after November 29, 2026, 00:00 UTC. GetPart
+/// is also not supported for multipart uploads completed with
+/// non-consecutive part numbers. Use GetObject instead. The following
+/// operations are related to GetPart : CreateMultipartUpload UploadPart
+/// CompleteMultipartUpload AbortMultipartUpload ListParts
+/// ListMultipartUploads You must URL encode any signed header values that
+/// contain spaces. For example, if your header value is my file.txt ,
+/// containing two spaces after my , you must URL encode this value to
+/// my%20%20file.txt .
+pub fn (c: Client) get_part(input: GetPartRequest) -> GetPartOutput ! GetPartErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_get_part(c.params, input)) ?? e => return Err(GetPartErr.InvalidInput(e))
+  let signing = match c.express_session(routed) {
+    Ok(v) => v
+    Err(transport.PrecallErr.Send(e)) => return Err(GetPartErr.Send(e))
+    Err(transport.PrecallErr.Api(e)) => return Err(GetPartErr.Api(e))
+    Err(transport.PrecallErr.InvalidInput(m)) => return Err(GetPartErr.InvalidInput(m))
+    Err(transport.PrecallErr.Deserialize(m)) => return Err(GetPartErr.Deserialize(m))
+  }
+  var req = serialize_get_part(ep, input, "") ?? e => return Err(GetPartErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  // response checksums: asked for unless the call set its mode, then checked
+  let validate = input.checksum_mode.is_some() || c.validate_checksums
+  if validate && input.checksum_mode.is_none() {
+    req.headers.push(("x-amz-checksum-mode", "ENABLED"))
+  }
+  let resp = transport.send(c.transport, req, signing, restxml.classify) ?? e => return Err(GetPartErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_get_part_error(resp))
+  }
+  if validate {
+    if let Err(e) = checksum.validate(resp.headers.entries(), resp.body) {
+      return Err(GetPartErr.Deserialize("the body's ${e.algorithm} ${e.actual} does not match the response's ${e.expected}"))
+    }
+  }
+  deserialize_get_part(resp) ?? e => Err(GetPartErr.Deserialize(e))
 }
 
 pub fn endpoint_params_get_public_access_block(base: EndpointParameters, input: GetPublicAccessBlockRequest) -> EndpointParameters {
@@ -3749,6 +4308,120 @@ pub fn (c: Client) put_bucket_cors(input: PutBucketCorsRequest) -> () ! PutBucke
     return Err(deserialize_put_bucket_cors_error(resp))
   }
   deserialize_put_bucket_cors(resp) ?? e => Err(PutBucketCorsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_bucket_default_storage_class(base: EndpointParameters, input: PutBucketDefaultStorageClassRequest) -> EndpointParameters {
+  var p = base
+  p.use_s3_express_control_endpoint = true
+  if let Some(x) = input.bucket {
+    p.bucket = x
+  }
+  p
+}
+
+/// The HTTP request of PutBucketDefaultStorageClass.
+pub fn serialize_put_bucket_default_storage_class(ep: rest.Endpoint, input: PutBucketDefaultStorageClassRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = [("default-storage-class", "")]
+  if input.bucket.is_none() {
+    return Err("input member Bucket is required")
+  }
+  if let Some(v) = input.content_md5 {
+    headers.push(("Content-MD5", v))
+  }
+  if let Some(v) = input.checksum_algorithm {
+    headers.push(("x-amz-sdk-checksum-algorithm", v.value()))
+  }
+  if let Some(v) = input.expected_bucket_owner {
+    headers.push(("x-amz-expected-bucket-owner", v))
+  }
+  var body = b""
+  if let Some(v) = input.default_storage_class_configuration {
+    body = xml_body_default_storage_class_configuration(v, "DefaultStorageClassConfiguration", [("xmlns", "http://s3.amazonaws.com/doc/2006-03-01/")])
+    headers.push(("Content-Type", "application/xml"))
+  }
+  checksum.add(headers, body, input.checksum_algorithm.map(fn(a: ChecksumAlgorithm) -> Str { a.value() }), true)?
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+    error_in_2xx: true,
+  })
+}
+
+pub fn deserialize_put_bucket_default_storage_class(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of PutBucketDefaultStorageClass.
+pub enum PutBucketDefaultStorageClassErr {
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutBucketDefaultStorageClassErr) display() -> Str {
+  match e {
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_bucket_default_storage_class_error(resp: http.Response) -> PutBucketDefaultStorageClassErr {
+  let body = restxml.error_element(resp.body) ?? xmlv.empty()
+  let _ = body
+  PutBucketDefaultStorageClassErr.Api(restxml.api_error(resp))
+}
+
+/// This operation is not supported for directory buckets. Sets the default
+/// storage class of the general purpose bucket. Amazon S3 uses the default
+/// storage class for new objects that you write to the bucket without the
+/// x-amz-storage-class request header. A storage class that you specify on
+/// the write request takes precedence over the bucket default. For more
+/// information, see Setting the default storage class for a bucket in the
+/// Amazon S3 User Guide . Changing the default storage class applies only
+/// to objects that you write after you change it. Amazon S3 doesn't change
+/// the storage class of objects that are already in the bucket. There is no
+/// operation to delete the default storage class. To revert the bucket to
+/// its original default, set the storage class to STANDARD . To use this
+/// operation, you must have the s3:PutBucketDefaultStorageClass permission.
+/// The following operations are related to PutBucketDefaultStorageClass :
+/// GetBucketDefaultStorageClass PutObject CopyObject CreateMultipartUpload
+pub fn (c: Client) put_bucket_default_storage_class(input: PutBucketDefaultStorageClassRequest) -> () ! PutBucketDefaultStorageClassErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_put_bucket_default_storage_class(c.params, input)) ?? e => return Err(PutBucketDefaultStorageClassErr.InvalidInput(e))
+  let signing = match c.express_session(routed) {
+    Ok(v) => v
+    Err(transport.PrecallErr.Send(e)) => return Err(PutBucketDefaultStorageClassErr.Send(e))
+    Err(transport.PrecallErr.Api(e)) => return Err(PutBucketDefaultStorageClassErr.Api(e))
+    Err(transport.PrecallErr.InvalidInput(m)) => return Err(PutBucketDefaultStorageClassErr.InvalidInput(m))
+    Err(transport.PrecallErr.Deserialize(m)) => return Err(PutBucketDefaultStorageClassErr.Deserialize(m))
+  }
+  var req = serialize_put_bucket_default_storage_class(ep, input, "") ?? e => return Err(PutBucketDefaultStorageClassErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restxml.classify) ?? e => return Err(PutBucketDefaultStorageClassErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_bucket_default_storage_class_error(resp))
+  }
+  deserialize_put_bucket_default_storage_class(resp) ?? e => Err(PutBucketDefaultStorageClassErr.Deserialize(e))
 }
 
 pub fn endpoint_params_put_bucket_encryption(base: EndpointParameters, input: PutBucketEncryptionRequest) -> EndpointParameters {
@@ -9146,275 +9819,4 @@ pub fn endpoint_params_write_get_object_response(base: EndpointParameters, input
   var p = base
   p.use_object_lambda_endpoint = true
   p
-}
-
-/// The HTTP request of WriteGetObjectResponse.
-pub fn serialize_write_get_object_response(ep: rest.Endpoint, input: WriteGetObjectResponseRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  if let Some(v) = input.request_route {
-    headers.push(("x-amz-request-route", v))
-  }
-  if let Some(v) = input.request_token {
-    headers.push(("x-amz-request-token", v))
-  }
-  if let Some(v) = input.status_code {
-    headers.push(("x-amz-fwd-status", "${v}"))
-  }
-  if let Some(v) = input.error_code {
-    headers.push(("x-amz-fwd-error-code", v))
-  }
-  if let Some(v) = input.error_message {
-    headers.push(("x-amz-fwd-error-message", v))
-  }
-  if let Some(v) = input.accept_ranges {
-    headers.push(("x-amz-fwd-header-accept-ranges", v))
-  }
-  if let Some(v) = input.cache_control {
-    headers.push(("x-amz-fwd-header-Cache-Control", v))
-  }
-  if let Some(v) = input.content_disposition {
-    headers.push(("x-amz-fwd-header-Content-Disposition", v))
-  }
-  if let Some(v) = input.content_encoding {
-    headers.push(("x-amz-fwd-header-Content-Encoding", v))
-  }
-  if let Some(v) = input.content_language {
-    headers.push(("x-amz-fwd-header-Content-Language", v))
-  }
-  if let Some(v) = input.content_length {
-    headers.push(("Content-Length", "${v}"))
-  }
-  if let Some(v) = input.content_range {
-    headers.push(("x-amz-fwd-header-Content-Range", v))
-  }
-  if let Some(v) = input.content_type {
-    headers.push(("x-amz-fwd-header-Content-Type", v))
-  }
-  if let Some(v) = input.checksum_crc32 {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-crc32", v))
-  }
-  if let Some(v) = input.checksum_crc32_c {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-crc32c", v))
-  }
-  if let Some(v) = input.checksum_crc64_nvme {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-crc64nvme", v))
-  }
-  if let Some(v) = input.checksum_sha1 {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-sha1", v))
-  }
-  if let Some(v) = input.checksum_sha256 {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-sha256", v))
-  }
-  if let Some(v) = input.checksum_sha512 {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-sha512", v))
-  }
-  if let Some(v) = input.checksum_md5 {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-md5", v))
-  }
-  if let Some(v) = input.checksum_xxhash64 {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-xxhash64", v))
-  }
-  if let Some(v) = input.checksum_xxhash3 {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-xxhash3", v))
-  }
-  if let Some(v) = input.checksum_xxhash128 {
-    headers.push(("x-amz-fwd-header-x-amz-checksum-xxhash128", v))
-  }
-  if let Some(v) = input.delete_marker {
-    headers.push(("x-amz-fwd-header-x-amz-delete-marker", "${v}"))
-  }
-  if let Some(v) = input.e_tag {
-    headers.push(("x-amz-fwd-header-ETag", v))
-  }
-  if let Some(v) = input.expires {
-    headers.push(("x-amz-fwd-header-Expires", v))
-  }
-  if let Some(v) = input.expiration {
-    headers.push(("x-amz-fwd-header-x-amz-expiration", v))
-  }
-  if let Some(v) = input.last_modified {
-    headers.push(("x-amz-fwd-header-Last-Modified", rest.http_date(v)))
-  }
-  if let Some(v) = input.missing_meta {
-    headers.push(("x-amz-fwd-header-x-amz-missing-meta", "${v}"))
-  }
-  if let Some(v) = input.object_lock_mode {
-    headers.push(("x-amz-fwd-header-x-amz-object-lock-mode", v.value()))
-  }
-  if let Some(v) = input.object_lock_legal_hold_status {
-    headers.push(("x-amz-fwd-header-x-amz-object-lock-legal-hold", v.value()))
-  }
-  if let Some(v) = input.object_lock_retain_until_date {
-    headers.push(("x-amz-fwd-header-x-amz-object-lock-retain-until-date", rest.date_time(v)))
-  }
-  if let Some(v) = input.parts_count {
-    headers.push(("x-amz-fwd-header-x-amz-mp-parts-count", "${v}"))
-  }
-  if let Some(v) = input.replication_status {
-    headers.push(("x-amz-fwd-header-x-amz-replication-status", v.value()))
-  }
-  if let Some(v) = input.request_charged {
-    headers.push(("x-amz-fwd-header-x-amz-request-charged", v.value()))
-  }
-  if let Some(v) = input.restore {
-    headers.push(("x-amz-fwd-header-x-amz-restore", v))
-  }
-  if let Some(v) = input.server_side_encryption {
-    headers.push(("x-amz-fwd-header-x-amz-server-side-encryption", v.value()))
-  }
-  if let Some(v) = input.sse_customer_algorithm {
-    headers.push(("x-amz-fwd-header-x-amz-server-side-encryption-customer-algorithm", v))
-  }
-  if let Some(v) = input.sse_kms_key_id {
-    headers.push(("x-amz-fwd-header-x-amz-server-side-encryption-aws-kms-key-id", v))
-  }
-  if let Some(v) = input.sse_customer_key_md5 {
-    headers.push(("x-amz-fwd-header-x-amz-server-side-encryption-customer-key-MD5", v))
-  }
-  if let Some(v) = input.storage_class {
-    headers.push(("x-amz-fwd-header-x-amz-storage-class", v.value()))
-  }
-  if let Some(v) = input.tag_count {
-    headers.push(("x-amz-fwd-header-x-amz-tagging-count", "${v}"))
-  }
-  if let Some(v) = input.version_id {
-    headers.push(("x-amz-fwd-header-x-amz-version-id", v))
-  }
-  if let Some(v) = input.bucket_key_enabled {
-    headers.push(("x-amz-fwd-header-x-amz-server-side-encryption-bucket-key-enabled", "${v}"))
-  }
-  if let Some(hm) = input.metadata {
-    let named = headers.map(fn(h: (Str, Str)) -> Str { h.0.to_lower() })
-    for (k, v) in hm.entries() {
-      if !named.contains("x-amz-meta-${k.to_lower()}") {
-        headers.push(("x-amz-meta-${k}", v))
-      }
-    }
-  }
-  var body = b""
-  var upload: aws.Upload? = None
-  var trailer: Str? = None
-  if let Some(u) = input.body_stream {
-    if u.length.is_none() {
-      return Err("WriteGetObjectResponse needs the length of body_stream")
-    }
-    upload = Some(u)
-    headers.push(("Content-Type", "application/octet-stream"))
-  }
-  if let Some(v) = input.body {
-    body = v
-    headers.push(("Content-Type", "application/octet-stream"))
-  }
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  let host_request_route = input.request_route ?? return Err("input member RequestRoute is required")
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: "${host_request_route}.${ep.host}",
-    port: ep.port,
-    path: rest.join_path(ep.path, "/WriteGetObjectResponse"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-    upload: upload,
-    trailer_checksum: trailer,
-    error_in_2xx: true,
-  })
-}
-
-pub fn deserialize_write_get_object_response(resp: http.Response) -> () ! Str {
-  let _ = resp
-  Ok(())
-}
-
-/// The errors of WriteGetObjectResponse.
-pub enum WriteGetObjectResponseErr {
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: WriteGetObjectResponseErr) display() -> Str {
-  match e {
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_write_get_object_response_error(resp: http.Response) -> WriteGetObjectResponseErr {
-  let body = restxml.error_element(resp.body) ?? xmlv.empty()
-  let _ = body
-  WriteGetObjectResponseErr.Api(restxml.api_error(resp))
-}
-
-/// This operation is not supported for directory buckets. Passes
-/// transformed objects to a GetObject operation when using Object Lambda
-/// access points. For information about Object Lambda access points, see
-/// Transforming objects with Object Lambda access points in the Amazon S3
-/// User Guide . This operation supports metadata that can be returned by
-/// GetObject , in addition to RequestRoute , RequestToken , StatusCode ,
-/// ErrorCode , and ErrorMessage . The GetObject response metadata is
-/// supported so that the WriteGetObjectResponse caller, typically an Lambda
-/// function, can provide the same metadata when it internally invokes
-/// GetObject . When WriteGetObjectResponse is called by a customer-owned
-/// Lambda function, the metadata returned to the end user GetObject call
-/// might differ from what Amazon S3 would normally return. You can include
-/// any number of metadata headers. When including a metadata header, it
-/// should be prefaced with x-amz-meta . For example,
-/// x-amz-meta-my-custom-header: MyCustomValue . The primary use case for
-/// this is to forward GetObject metadata. Amazon Web Services provides some
-/// prebuilt Lambda functions that you can use with S3 Object Lambda to
-/// detect and redact personally identifiable information (PII) and
-/// decompress S3 objects. These Lambda functions are available in the
-/// Amazon Web Services Serverless Application Repository, and can be
-/// selected through the Amazon Web Services Management Console when you
-/// create your Object Lambda access point. Example 1: PII Access Control -
-/// This Lambda function uses Amazon Comprehend, a natural language
-/// processing (NLP) service using machine learning to find insights and
-/// relationships in text. It automatically detects personally identifiable
-/// information (PII) such as names, addresses, dates, credit card numbers,
-/// and social security numbers from documents in your Amazon S3 bucket.
-/// Example 2: PII Redaction - This Lambda function uses Amazon Comprehend,
-/// a natural language processing (NLP) service using machine learning to
-/// find insights and relationships in text. It automatically redacts
-/// personally identifiable information (PII) such as names, addresses,
-/// dates, credit card numbers, and social security numbers from documents
-/// in your Amazon S3 bucket. Example 3: Decompression - The Lambda function
-/// S3ObjectLambdaDecompression, is equipped to decompress objects stored in
-/// S3 in one of six compressed file formats including bzip2, gzip, snappy,
-/// zlib, zstandard and ZIP. For information on how to view and use these
-/// functions, see Using Amazon Web Services built Lambda functions in the
-/// Amazon S3 User Guide . You must URL encode any signed header values that
-/// contain spaces. For example, if your header value is my file.txt ,
-/// containing two spaces after my , you must URL encode this value to
-/// my%20%20file.txt .
-pub fn (c: Client) write_get_object_response(input: WriteGetObjectResponseRequest) -> () ! WriteGetObjectResponseErr uses (net.dial, clock, rand) {
-  let (ep, routed, extra) = c.route(endpoint_params_write_get_object_response(c.params, input)) ?? e => return Err(WriteGetObjectResponseErr.InvalidInput(e))
-  let signing = match c.express_session(routed) {
-    Ok(v) => v
-    Err(transport.PrecallErr.Send(e)) => return Err(WriteGetObjectResponseErr.Send(e))
-    Err(transport.PrecallErr.Api(e)) => return Err(WriteGetObjectResponseErr.Api(e))
-    Err(transport.PrecallErr.InvalidInput(m)) => return Err(WriteGetObjectResponseErr.InvalidInput(m))
-    Err(transport.PrecallErr.Deserialize(m)) => return Err(WriteGetObjectResponseErr.Deserialize(m))
-  }
-  var req = serialize_write_get_object_response(ep, input, "") ?? e => return Err(WriteGetObjectResponseErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restxml.classify) ?? e => return Err(WriteGetObjectResponseErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_write_get_object_response_error(resp))
-  }
-  deserialize_write_get_object_response(resp) ?? e => Err(WriteGetObjectResponseErr.Deserialize(e))
 }

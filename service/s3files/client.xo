@@ -351,6 +351,66 @@ fn from_json_create_file_system_response(v: json.Value) -> CreateFileSystemRespo
   Ok(out)
 }
 
+fn json_of_create_mount_session_request(v: CreateMountSessionRequest) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.file_system_id {
+    fs.push(("fileSystemId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.preferred_availability_zone_id {
+    fs.push(("preferredAvailabilityZoneId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.network_origin {
+    fs.push(("networkOrigin", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_create_mount_session_request(v: json.Value) -> CreateMountSessionRequest ! Str {
+  var out = CreateMountSessionRequest{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "fileSystemId" => out.file_system_id = jsonv.read_str(fv)?
+      "preferredAvailabilityZoneId" => out.preferred_availability_zone_id = jsonv.read_str(fv)?
+      "networkOrigin" => out.network_origin = NetworkOrigin.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_create_mount_session_response(v: CreateMountSessionResponse) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.file_system_id {
+    fs.push(("fileSystemId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.preferred_availability_zone_id {
+    fs.push(("preferredAvailabilityZoneId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.endpoints {
+    fs.push(("endpoints", json_of_mount_session_endpoints(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_create_mount_session_response(v: json.Value) -> CreateMountSessionResponse ! Str {
+  var out = CreateMountSessionResponse{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "fileSystemId" => out.file_system_id = jsonv.read_str(fv)?
+      "preferredAvailabilityZoneId" => out.preferred_availability_zone_id = jsonv.read_str(fv)?
+      "endpoints" => out.endpoints = from_json_mount_session_endpoints(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_create_mount_target_request(v: CreateMountTargetRequest) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.file_system_id {
@@ -1461,6 +1521,64 @@ fn from_json_list_tags_for_resource_response(v: json.Value) -> ListTagsForResour
   Ok(out)
 }
 
+fn json_of_mount_session_endpoint(v: MountSessionEndpoint) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.availability_zone_id {
+    fs.push(("availabilityZoneId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.ipv4_address {
+    fs.push(("ipv4Address", json.Value.Str(x)))
+  }
+  if let Some(x) = v.ipv6_address {
+    fs.push(("ipv6Address", json.Value.Str(x)))
+  }
+  if let Some(x) = v.port {
+    fs.push(("port", json.Value.Int(x)))
+  }
+  if let Some(x) = v.mount_token {
+    fs.push(("mountToken", json.Value.Str(x)))
+  }
+  if let Some(x) = v.issued_at {
+    fs.push(("issuedAt", jsonv.time(x, "epoch-seconds")))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_mount_session_endpoint(v: json.Value) -> MountSessionEndpoint ! Str {
+  var out = MountSessionEndpoint{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "availabilityZoneId" => out.availability_zone_id = jsonv.read_str(fv)?
+      "ipv4Address" => out.ipv4_address = jsonv.read_str(fv)?
+      "ipv6Address" => out.ipv6_address = jsonv.read_str(fv)?
+      "port" => out.port = jsonv.read_int(fv)?
+      "mountToken" => out.mount_token = jsonv.read_str(fv)?
+      "issuedAt" => out.issued_at = jsonv.read_time(fv, "epoch-seconds")?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_mount_session_endpoints(v: List[MountSessionEndpoint]) -> json.Value {
+  json.Value.List(v.map(fn(x: MountSessionEndpoint) -> json.Value { json_of_mount_session_endpoint(x) }))
+}
+
+fn from_json_mount_session_endpoints(v: json.Value) -> List[MountSessionEndpoint] ! Str {
+  var out: List[MountSessionEndpoint] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_mount_session_endpoint(fv)?)
+  }
+  Ok(out)
+}
+
 fn json_of_mount_targets(v: List[ListMountTargetsDescription]) -> json.Value {
   json.Value.List(v.map(fn(x: ListMountTargetsDescription) -> json.Value { json_of_list_mount_targets_description(x) }))
 }
@@ -2362,6 +2480,141 @@ pub fn (c: Client) create_file_system(input: CreateFileSystemRequest) -> CreateF
     return Err(deserialize_create_file_system_error(resp))
   }
   deserialize_create_file_system(resp) ?? e => Err(CreateFileSystemErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_mount_session(base: EndpointParameters, input: CreateMountSessionRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateMountSession.
+pub fn serialize_create_mount_session(ep: rest.Endpoint, input: CreateMountSessionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_file_system_id = match input.file_system_id {
+    Some(v) => v
+    None => return Err("input member fileSystemId is required")
+  }
+  if label_file_system_id == "" {
+    return Err("input member fileSystemId must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.preferred_availability_zone_id {
+    fs.push(("preferredAvailabilityZoneId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.network_origin {
+    fs.push(("networkOrigin", json.Value.Str(x.value())))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/file-systems/${rest.escape(label_file_system_id, false)}/mount-sessions"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_mount_session(resp: http.Response) -> CreateMountSessionResponse ! Str {
+  var out = CreateMountSessionResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "fileSystemId" => out.file_system_id = jsonv.read_str(fv)?
+      "preferredAvailabilityZoneId" => out.preferred_availability_zone_id = jsonv.read_str(fv)?
+      "endpoints" => out.endpoints = from_json_mount_session_endpoints(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of CreateMountSession.
+pub enum CreateMountSessionErr {
+  ConflictException(e: ConflictException)
+  InternalServerException(e: InternalServerException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ValidationException(e: ValidationException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: CreateMountSessionErr) display() -> Str {
+  match e {
+    ConflictException(x) => "ConflictException: ${x:?}"
+    InternalServerException(x) => "InternalServerException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_create_mount_session_error(resp: http.Response) -> CreateMountSessionErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return CreateMountSessionErr.ConflictException(x)
+      Err(msg) => return CreateMountSessionErr.Deserialize(msg)
+    }
+    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
+      Ok(x) => return CreateMountSessionErr.InternalServerException(x)
+      Err(msg) => return CreateMountSessionErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return CreateMountSessionErr.ResourceNotFoundException(x)
+      Err(msg) => return CreateMountSessionErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return CreateMountSessionErr.ValidationException(x)
+      Err(msg) => return CreateMountSessionErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return CreateMountSessionErr.ThrottlingException(x)
+      Err(msg) => return CreateMountSessionErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  CreateMountSessionErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates a mount session for an S3 File System and returns a set of
+/// endpoints that you can use to mount the file system. Each endpoint
+/// includes an IP address, a port, and a mount token that a client presents
+/// when it connects to the endpoint.
+pub fn (c: Client) create_mount_session(input: CreateMountSessionRequest) -> CreateMountSessionResponse ! CreateMountSessionErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_mount_session(c.params, input)) ?? e => return Err(CreateMountSessionErr.InvalidInput(e))
+  var req = serialize_create_mount_session(ep, input, "") ?? e => return Err(CreateMountSessionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateMountSessionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_mount_session_error(resp))
+  }
+  deserialize_create_mount_session(resp) ?? e => Err(CreateMountSessionErr.Deserialize(e))
 }
 
 pub fn endpoint_params_create_mount_target(base: EndpointParameters, input: CreateMountTargetRequest) -> EndpointParameters {

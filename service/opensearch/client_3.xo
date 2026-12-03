@@ -8,6 +8,129 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn endpoint_params_update_clone(base: EndpointParameters, input: UpdateCloneRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of UpdateClone.
+pub fn serialize_update_clone(ep: rest.Endpoint, input: UpdateCloneRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.traffic_split_options {
+    fs.push(("TrafficSplitOptions", json_of_traffic_split_request_options(x)))
+  }
+  if let Some(x) = input.cutover_options {
+    fs.push(("CutoverOptions", json_of_cutover_request_options(x)))
+  }
+  if let Some(x) = input.retention_options {
+    fs.push(("RetentionOptions", json_of_retention_options(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/clone"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_update_clone(resp: http.Response) -> UpdateCloneResponse ! Str {
+  var out = UpdateCloneResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "DomainName" => out.domain_name = jsonv.read_str(fv)?
+      "ChangeId" => out.change_id = jsonv.read_str(fv)?
+      "CutoverOptions" => out.cutover_options = from_json_cutover_options(fv)?
+      "TrafficSplitOptions" => out.traffic_split_options = from_json_traffic_split_options(fv)?
+      "RetentionOptions" => out.retention_options = from_json_retention_options(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of UpdateClone.
+pub enum UpdateCloneErr {
+  BaseException(e: BaseException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: UpdateCloneErr) display() -> Str {
+  match e {
+    BaseException(x) => "BaseException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_update_clone_error(resp: http.Response) -> UpdateCloneErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BaseException" => match read_error_base_exception(resp, body) {
+      Ok(x) => return UpdateCloneErr.BaseException(x)
+      Err(msg) => return UpdateCloneErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return UpdateCloneErr.DisabledOperationException(x)
+      Err(msg) => return UpdateCloneErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return UpdateCloneErr.InternalException(x)
+      Err(msg) => return UpdateCloneErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return UpdateCloneErr.ResourceNotFoundException(x)
+      Err(msg) => return UpdateCloneErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return UpdateCloneErr.ValidationException(x)
+      Err(msg) => return UpdateCloneErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  UpdateCloneErr.Api(restjson.api_error(resp, body))
+}
+
 /// Manages a cloned blue/green upgrade that is in progress on a domain. Use
 /// it to shift a percentage of search traffic to the cloned cluster, to cut
 /// over to the cloned cluster or back to the primary cluster, or to change
@@ -361,6 +484,9 @@ pub fn serialize_update_domain_config(ep: rest.Endpoint, input: UpdateDomainConf
   }
   if let Some(x) = input.log_publishing_options {
     fs.push(("LogPublishingOptions", json_of_log_publishing_options(x)))
+  }
+  if let Some(x) = input.catalog_options {
+    fs.push(("CatalogOptions", json_of_catalog_options(x)))
   }
   if let Some(x) = input.encryption_at_rest_options {
     fs.push(("EncryptionAtRestOptions", json_of_encryption_at_rest_options(x)))

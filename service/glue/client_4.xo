@@ -8,6 +8,679 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+fn read_error_version_mismatch_exception(resp: http.Response, body: json.Value) -> VersionMismatchException ! Str {
+  let _ = (resp, body)
+  var out = VersionMismatchException{}
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Message" => out.message = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+pub fn endpoint_params_associate_glossary_terms(base: EndpointParameters, input: AssociateGlossaryTermsRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of AssociateGlossaryTerms.
+pub fn serialize_associate_glossary_terms(ep: rest.Endpoint, input: AssociateGlossaryTermsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.asset_identifier {
+    fs.push(("AssetIdentifier", json.Value.Str(x)))
+  }
+  if let Some(x) = input.iterable_form_name {
+    fs.push(("IterableFormName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.item_identifier {
+    fs.push(("ItemIdentifier", json.Value.Str(x)))
+  }
+  if let Some(x) = input.glossary_term_identifiers {
+    fs.push(("GlossaryTermIdentifiers", json_of_glossary_term_id_list(x)))
+  }
+  if let Some(x) = input.client_token {
+    fs.push(("ClientToken", json.Value.Str(x)))
+  } else if idempotency_token != "" {
+    fs.push(("ClientToken", json.Value.Str(idempotency_token)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.AssociateGlossaryTerms"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_associate_glossary_terms(resp: http.Response) -> AssociateGlossaryTermsResponse ! Str {
+  var out = AssociateGlossaryTermsResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "AssetId" => out.asset_id = jsonv.read_str(fv)?
+      "IterableFormName" => out.iterable_form_name = jsonv.read_str(fv)?
+      "ItemId" => out.item_id = jsonv.read_str(fv)?
+      "GlossaryTerms" => out.glossary_terms = from_json_glossary_term_id_output_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of AssociateGlossaryTerms.
+pub enum AssociateGlossaryTermsErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConcurrentModificationException(e: ConcurrentModificationException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: AssociateGlossaryTermsErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConcurrentModificationException(x) => "ConcurrentModificationException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_associate_glossary_terms_error(resp: http.Response) -> AssociateGlossaryTermsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return AssociateGlossaryTermsErr.AccessDeniedException(x)
+      Err(msg) => return AssociateGlossaryTermsErr.Deserialize(msg)
+    }
+    "ConcurrentModificationException" => match read_error_concurrent_modification_exception(resp, body) {
+      Ok(x) => return AssociateGlossaryTermsErr.ConcurrentModificationException(x)
+      Err(msg) => return AssociateGlossaryTermsErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return AssociateGlossaryTermsErr.EntityNotFoundException(x)
+      Err(msg) => return AssociateGlossaryTermsErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return AssociateGlossaryTermsErr.InternalServiceException(x)
+      Err(msg) => return AssociateGlossaryTermsErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return AssociateGlossaryTermsErr.InvalidInputException(x)
+      Err(msg) => return AssociateGlossaryTermsErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return AssociateGlossaryTermsErr.ThrottlingException(x)
+      Err(msg) => return AssociateGlossaryTermsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  AssociateGlossaryTermsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Associates one or more glossary terms with an asset in Glue Data
+/// Catalog.
+pub fn (c: Client) associate_glossary_terms(input: AssociateGlossaryTermsRequest) -> AssociateGlossaryTermsResponse ! AssociateGlossaryTermsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_associate_glossary_terms(c.params, input)) ?? e => return Err(AssociateGlossaryTermsErr.InvalidInput(e))
+  var req = serialize_associate_glossary_terms(ep, input, rest.uuid(c.rand)) ?? e => return Err(AssociateGlossaryTermsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(AssociateGlossaryTermsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_associate_glossary_terms_error(resp))
+  }
+  deserialize_associate_glossary_terms(resp) ?? e => Err(AssociateGlossaryTermsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_batch_create_partition(base: EndpointParameters, input: BatchCreatePartitionRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of BatchCreatePartition.
+pub fn serialize_batch_create_partition(ep: rest.Endpoint, input: BatchCreatePartitionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.catalog_id {
+    fs.push(("CatalogId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.database_name {
+    fs.push(("DatabaseName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.table_name {
+    fs.push(("TableName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.partition_input_list {
+    fs.push(("PartitionInputList", json_of_partition_input_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.BatchCreatePartition"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_batch_create_partition(resp: http.Response) -> BatchCreatePartitionResponse ! Str {
+  var out = BatchCreatePartitionResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Errors" => out.errors = from_json_partition_errors(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of BatchCreatePartition.
+pub enum BatchCreatePartitionErr {
+  AlreadyExistsException(e: AlreadyExistsException)
+  ConcurrentModificationException(e: ConcurrentModificationException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  GlueEncryptionException(e: GlueEncryptionException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  ResourceNumberLimitExceededException(e: ResourceNumberLimitExceededException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: BatchCreatePartitionErr) display() -> Str {
+  match e {
+    AlreadyExistsException(x) => "AlreadyExistsException: ${x:?}"
+    ConcurrentModificationException(x) => "ConcurrentModificationException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    GlueEncryptionException(x) => "GlueEncryptionException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    ResourceNumberLimitExceededException(x) => "ResourceNumberLimitExceededException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_batch_create_partition_error(resp: http.Response) -> BatchCreatePartitionErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AlreadyExistsException" => match read_error_already_exists_exception(resp, body) {
+      Ok(x) => return BatchCreatePartitionErr.AlreadyExistsException(x)
+      Err(msg) => return BatchCreatePartitionErr.Deserialize(msg)
+    }
+    "ConcurrentModificationException" => match read_error_concurrent_modification_exception(resp, body) {
+      Ok(x) => return BatchCreatePartitionErr.ConcurrentModificationException(x)
+      Err(msg) => return BatchCreatePartitionErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return BatchCreatePartitionErr.EntityNotFoundException(x)
+      Err(msg) => return BatchCreatePartitionErr.Deserialize(msg)
+    }
+    "GlueEncryptionException" => match read_error_glue_encryption_exception(resp, body) {
+      Ok(x) => return BatchCreatePartitionErr.GlueEncryptionException(x)
+      Err(msg) => return BatchCreatePartitionErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return BatchCreatePartitionErr.InternalServiceException(x)
+      Err(msg) => return BatchCreatePartitionErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return BatchCreatePartitionErr.InvalidInputException(x)
+      Err(msg) => return BatchCreatePartitionErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return BatchCreatePartitionErr.OperationTimeoutException(x)
+      Err(msg) => return BatchCreatePartitionErr.Deserialize(msg)
+    }
+    "ResourceNumberLimitExceededException" => match read_error_resource_number_limit_exceeded_exception(resp, body) {
+      Ok(x) => return BatchCreatePartitionErr.ResourceNumberLimitExceededException(x)
+      Err(msg) => return BatchCreatePartitionErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  BatchCreatePartitionErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates one or more partitions in a batch operation.
+pub fn (c: Client) batch_create_partition(input: BatchCreatePartitionRequest) -> BatchCreatePartitionResponse ! BatchCreatePartitionErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_batch_create_partition(c.params, input)) ?? e => return Err(BatchCreatePartitionErr.InvalidInput(e))
+  var req = serialize_batch_create_partition(ep, input, "") ?? e => return Err(BatchCreatePartitionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(BatchCreatePartitionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_batch_create_partition_error(resp))
+  }
+  deserialize_batch_create_partition(resp) ?? e => Err(BatchCreatePartitionErr.Deserialize(e))
+}
+
+pub fn endpoint_params_batch_delete_connection(base: EndpointParameters, input: BatchDeleteConnectionRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of BatchDeleteConnection.
+pub fn serialize_batch_delete_connection(ep: rest.Endpoint, input: BatchDeleteConnectionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.catalog_id {
+    fs.push(("CatalogId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.connection_name_list {
+    fs.push(("ConnectionNameList", json_of_delete_connection_name_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.BatchDeleteConnection"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_batch_delete_connection(resp: http.Response) -> BatchDeleteConnectionResponse ! Str {
+  var out = BatchDeleteConnectionResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Succeeded" => out.succeeded = from_json_name_string_list(fv)?
+      "Errors" => out.errors = from_json_error_by_name(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of BatchDeleteConnection.
+pub enum BatchDeleteConnectionErr {
+  InternalServiceException(e: InternalServiceException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: BatchDeleteConnectionErr) display() -> Str {
+  match e {
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_batch_delete_connection_error(resp: http.Response) -> BatchDeleteConnectionErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return BatchDeleteConnectionErr.InternalServiceException(x)
+      Err(msg) => return BatchDeleteConnectionErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return BatchDeleteConnectionErr.OperationTimeoutException(x)
+      Err(msg) => return BatchDeleteConnectionErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  BatchDeleteConnectionErr.Api(restjson.api_error(resp, body))
+}
+
+/// Deletes a list of connection definitions from the Data Catalog.
+pub fn (c: Client) batch_delete_connection(input: BatchDeleteConnectionRequest) -> BatchDeleteConnectionResponse ! BatchDeleteConnectionErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_batch_delete_connection(c.params, input)) ?? e => return Err(BatchDeleteConnectionErr.InvalidInput(e))
+  var req = serialize_batch_delete_connection(ep, input, "") ?? e => return Err(BatchDeleteConnectionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(BatchDeleteConnectionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_batch_delete_connection_error(resp))
+  }
+  deserialize_batch_delete_connection(resp) ?? e => Err(BatchDeleteConnectionErr.Deserialize(e))
+}
+
+pub fn endpoint_params_batch_delete_partition(base: EndpointParameters, input: BatchDeletePartitionRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of BatchDeletePartition.
+pub fn serialize_batch_delete_partition(ep: rest.Endpoint, input: BatchDeletePartitionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.catalog_id {
+    fs.push(("CatalogId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.database_name {
+    fs.push(("DatabaseName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.table_name {
+    fs.push(("TableName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.partitions_to_delete {
+    fs.push(("PartitionsToDelete", json_of_batch_delete_partition_value_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.BatchDeletePartition"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_batch_delete_partition(resp: http.Response) -> BatchDeletePartitionResponse ! Str {
+  var out = BatchDeletePartitionResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Errors" => out.errors = from_json_partition_errors(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of BatchDeletePartition.
+pub enum BatchDeletePartitionErr {
+  ConcurrentModificationException(e: ConcurrentModificationException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: BatchDeletePartitionErr) display() -> Str {
+  match e {
+    ConcurrentModificationException(x) => "ConcurrentModificationException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_batch_delete_partition_error(resp: http.Response) -> BatchDeletePartitionErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ConcurrentModificationException" => match read_error_concurrent_modification_exception(resp, body) {
+      Ok(x) => return BatchDeletePartitionErr.ConcurrentModificationException(x)
+      Err(msg) => return BatchDeletePartitionErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return BatchDeletePartitionErr.EntityNotFoundException(x)
+      Err(msg) => return BatchDeletePartitionErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return BatchDeletePartitionErr.InternalServiceException(x)
+      Err(msg) => return BatchDeletePartitionErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return BatchDeletePartitionErr.InvalidInputException(x)
+      Err(msg) => return BatchDeletePartitionErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return BatchDeletePartitionErr.OperationTimeoutException(x)
+      Err(msg) => return BatchDeletePartitionErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  BatchDeletePartitionErr.Api(restjson.api_error(resp, body))
+}
+
+/// Deletes one or more partitions in a batch operation.
+pub fn (c: Client) batch_delete_partition(input: BatchDeletePartitionRequest) -> BatchDeletePartitionResponse ! BatchDeletePartitionErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_batch_delete_partition(c.params, input)) ?? e => return Err(BatchDeletePartitionErr.InvalidInput(e))
+  var req = serialize_batch_delete_partition(ep, input, "") ?? e => return Err(BatchDeletePartitionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(BatchDeletePartitionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_batch_delete_partition_error(resp))
+  }
+  deserialize_batch_delete_partition(resp) ?? e => Err(BatchDeletePartitionErr.Deserialize(e))
+}
+
+pub fn endpoint_params_batch_delete_table(base: EndpointParameters, input: BatchDeleteTableRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of BatchDeleteTable.
+pub fn serialize_batch_delete_table(ep: rest.Endpoint, input: BatchDeleteTableRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.catalog_id {
+    fs.push(("CatalogId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.database_name {
+    fs.push(("DatabaseName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.tables_to_delete {
+    fs.push(("TablesToDelete", json_of_batch_delete_table_name_list(x)))
+  }
+  if let Some(x) = input.transaction_id {
+    fs.push(("TransactionId", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.BatchDeleteTable"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_batch_delete_table(resp: http.Response) -> BatchDeleteTableResponse ! Str {
+  var out = BatchDeleteTableResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Errors" => out.errors = from_json_table_errors(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of BatchDeleteTable.
+pub enum BatchDeleteTableErr {
+  ConcurrentModificationException(e: ConcurrentModificationException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  GlueEncryptionException(e: GlueEncryptionException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  ResourceNotReadyException(e: ResourceNotReadyException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: BatchDeleteTableErr) display() -> Str {
+  match e {
+    ConcurrentModificationException(x) => "ConcurrentModificationException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    GlueEncryptionException(x) => "GlueEncryptionException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    ResourceNotReadyException(x) => "ResourceNotReadyException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_batch_delete_table_error(resp: http.Response) -> BatchDeleteTableErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ConcurrentModificationException" => match read_error_concurrent_modification_exception(resp, body) {
+      Ok(x) => return BatchDeleteTableErr.ConcurrentModificationException(x)
+      Err(msg) => return BatchDeleteTableErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return BatchDeleteTableErr.EntityNotFoundException(x)
+      Err(msg) => return BatchDeleteTableErr.Deserialize(msg)
+    }
+    "GlueEncryptionException" => match read_error_glue_encryption_exception(resp, body) {
+      Ok(x) => return BatchDeleteTableErr.GlueEncryptionException(x)
+      Err(msg) => return BatchDeleteTableErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return BatchDeleteTableErr.InternalServiceException(x)
+      Err(msg) => return BatchDeleteTableErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return BatchDeleteTableErr.InvalidInputException(x)
+      Err(msg) => return BatchDeleteTableErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return BatchDeleteTableErr.OperationTimeoutException(x)
+      Err(msg) => return BatchDeleteTableErr.Deserialize(msg)
+    }
+    "ResourceNotReadyException" => match read_error_resource_not_ready_exception(resp, body) {
+      Ok(x) => return BatchDeleteTableErr.ResourceNotReadyException(x)
+      Err(msg) => return BatchDeleteTableErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  BatchDeleteTableErr.Api(restjson.api_error(resp, body))
+}
+
 /// Deletes multiple tables at once. After completing this operation, you no
 /// longer have access to the table versions and partitions that belong to
 /// the deleted table. Glue deletes these "orphaned" resources
@@ -7632,6 +8305,7 @@ pub fn deserialize_delete_attachment(resp: http.Response) -> DeleteAttachmentRes
       "AssetId" => out.asset_id = jsonv.read_str(fv)?
       "IterableFormName" => out.iterable_form_name = jsonv.read_str(fv)?
       "ItemId" => out.item_id = jsonv.read_str(fv)?
+      "AttachmentName" => out.attachment_name = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -9586,6 +10260,7 @@ pub fn deserialize_delete_glossary_term(resp: http.Response) -> DeleteGlossaryTe
 pub enum DeleteGlossaryTermErr {
   AccessDeniedException(e: AccessDeniedException)
   ConcurrentModificationException(e: ConcurrentModificationException)
+  ConflictException(e: ConflictException)
   InternalServiceException(e: InternalServiceException)
   InvalidInputException(e: InvalidInputException)
   ThrottlingException(e: ThrottlingException)
@@ -9603,6 +10278,7 @@ pub fn (e: DeleteGlossaryTermErr) display() -> Str {
   match e {
     AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
     ConcurrentModificationException(x) => "ConcurrentModificationException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
     InternalServiceException(x) => "InternalServiceException: ${x:?}"
     InvalidInputException(x) => "InvalidInputException: ${x:?}"
     ThrottlingException(x) => "ThrottlingException: ${x:?}"
@@ -9622,6 +10298,10 @@ pub fn deserialize_delete_glossary_term_error(resp: http.Response) -> DeleteGlos
     }
     "ConcurrentModificationException" => match read_error_concurrent_modification_exception(resp, body) {
       Ok(x) => return DeleteGlossaryTermErr.ConcurrentModificationException(x)
+      Err(msg) => return DeleteGlossaryTermErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return DeleteGlossaryTermErr.ConflictException(x)
       Err(msg) => return DeleteGlossaryTermErr.Deserialize(msg)
     }
     "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
@@ -9849,648 +10529,4 @@ pub enum DeleteIntegrationErr {
   InvalidInput(msg: Str)
   /// The response is not what the protocol says.
   Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteIntegrationErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    ConflictException(x) => "ConflictException: ${x:?}"
-    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
-    IntegrationConflictOperationFault(x) => "IntegrationConflictOperationFault: ${x:?}"
-    IntegrationNotFoundFault(x) => "IntegrationNotFoundFault: ${x:?}"
-    InternalServerException(x) => "InternalServerException: ${x:?}"
-    InternalServiceException(x) => "InternalServiceException: ${x:?}"
-    InvalidInputException(x) => "InvalidInputException: ${x:?}"
-    InvalidIntegrationStateFault(x) => "InvalidIntegrationStateFault: ${x:?}"
-    InvalidStateException(x) => "InvalidStateException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_integration_error(resp: http.Response) -> DeleteIntegrationErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.AccessDeniedException(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "ConflictException" => match read_error_conflict_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.ConflictException(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.EntityNotFoundException(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "IntegrationConflictOperationFault" => match read_error_integration_conflict_operation_fault(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.IntegrationConflictOperationFault(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "IntegrationNotFoundFault" => match read_error_integration_not_found_fault(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.IntegrationNotFoundFault(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.InternalServerException(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.InternalServiceException(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.InvalidInputException(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "InvalidIntegrationStateFault" => match read_error_invalid_integration_state_fault(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.InvalidIntegrationStateFault(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "InvalidStateException" => match read_error_invalid_state_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.InvalidStateException(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationErr.ValidationException(x)
-      Err(msg) => return DeleteIntegrationErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteIntegrationErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes the specified Zero-ETL integration.
-pub fn (c: Client) delete_integration(input: DeleteIntegrationRequest) -> DeleteIntegrationResponse ! DeleteIntegrationErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_integration(c.params, input)) ?? e => return Err(DeleteIntegrationErr.InvalidInput(e))
-  var req = serialize_delete_integration(ep, input, "") ?? e => return Err(DeleteIntegrationErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteIntegrationErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_integration_error(resp))
-  }
-  deserialize_delete_integration(resp) ?? e => Err(DeleteIntegrationErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_integration_resource_property(base: EndpointParameters, input: DeleteIntegrationResourcePropertyRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteIntegrationResourceProperty.
-pub fn serialize_delete_integration_resource_property(ep: rest.Endpoint, input: DeleteIntegrationResourcePropertyRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.resource_arn {
-    fs.push(("ResourceArn", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "AWSGlue.DeleteIntegrationResourceProperty"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_integration_resource_property(resp: http.Response) -> DeleteIntegrationResourcePropertyResponse ! Str {
-  var out = DeleteIntegrationResourcePropertyResponse{}
-  Ok(out)
-}
-
-/// The errors of DeleteIntegrationResourceProperty.
-pub enum DeleteIntegrationResourcePropertyErr {
-  AccessDeniedException(e: AccessDeniedException)
-  EntityNotFoundException(e: EntityNotFoundException)
-  InternalServerException(e: InternalServerException)
-  InternalServiceException(e: InternalServiceException)
-  InvalidInputException(e: InvalidInputException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteIntegrationResourcePropertyErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
-    InternalServerException(x) => "InternalServerException: ${x:?}"
-    InternalServiceException(x) => "InternalServiceException: ${x:?}"
-    InvalidInputException(x) => "InvalidInputException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_integration_resource_property_error(resp: http.Response) -> DeleteIntegrationResourcePropertyErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationResourcePropertyErr.AccessDeniedException(x)
-      Err(msg) => return DeleteIntegrationResourcePropertyErr.Deserialize(msg)
-    }
-    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationResourcePropertyErr.EntityNotFoundException(x)
-      Err(msg) => return DeleteIntegrationResourcePropertyErr.Deserialize(msg)
-    }
-    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationResourcePropertyErr.InternalServerException(x)
-      Err(msg) => return DeleteIntegrationResourcePropertyErr.Deserialize(msg)
-    }
-    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationResourcePropertyErr.InternalServiceException(x)
-      Err(msg) => return DeleteIntegrationResourcePropertyErr.Deserialize(msg)
-    }
-    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationResourcePropertyErr.InvalidInputException(x)
-      Err(msg) => return DeleteIntegrationResourcePropertyErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationResourcePropertyErr.ResourceNotFoundException(x)
-      Err(msg) => return DeleteIntegrationResourcePropertyErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationResourcePropertyErr.ValidationException(x)
-      Err(msg) => return DeleteIntegrationResourcePropertyErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteIntegrationResourcePropertyErr.Api(restjson.api_error(resp, body))
-}
-
-/// This API is used for deleting the ResourceProperty of the Glue
-/// connection (for the source) or Glue database ARN (for the target).
-pub fn (c: Client) delete_integration_resource_property(input: DeleteIntegrationResourcePropertyRequest) -> DeleteIntegrationResourcePropertyResponse ! DeleteIntegrationResourcePropertyErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_integration_resource_property(c.params, input)) ?? e => return Err(DeleteIntegrationResourcePropertyErr.InvalidInput(e))
-  var req = serialize_delete_integration_resource_property(ep, input, "") ?? e => return Err(DeleteIntegrationResourcePropertyErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteIntegrationResourcePropertyErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_integration_resource_property_error(resp))
-  }
-  deserialize_delete_integration_resource_property(resp) ?? e => Err(DeleteIntegrationResourcePropertyErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_integration_table_properties(base: EndpointParameters, input: DeleteIntegrationTablePropertiesRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteIntegrationTableProperties.
-pub fn serialize_delete_integration_table_properties(ep: rest.Endpoint, input: DeleteIntegrationTablePropertiesRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.resource_arn {
-    fs.push(("ResourceArn", json.Value.Str(x)))
-  }
-  if let Some(x) = input.table_name {
-    fs.push(("TableName", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "AWSGlue.DeleteIntegrationTableProperties"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_integration_table_properties(resp: http.Response) -> DeleteIntegrationTablePropertiesResponse ! Str {
-  var out = DeleteIntegrationTablePropertiesResponse{}
-  Ok(out)
-}
-
-/// The errors of DeleteIntegrationTableProperties.
-pub enum DeleteIntegrationTablePropertiesErr {
-  AccessDeniedException(e: AccessDeniedException)
-  EntityNotFoundException(e: EntityNotFoundException)
-  InternalServerException(e: InternalServerException)
-  InternalServiceException(e: InternalServiceException)
-  InvalidInputException(e: InvalidInputException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteIntegrationTablePropertiesErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
-    InternalServerException(x) => "InternalServerException: ${x:?}"
-    InternalServiceException(x) => "InternalServiceException: ${x:?}"
-    InvalidInputException(x) => "InvalidInputException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_integration_table_properties_error(resp: http.Response) -> DeleteIntegrationTablePropertiesErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationTablePropertiesErr.AccessDeniedException(x)
-      Err(msg) => return DeleteIntegrationTablePropertiesErr.Deserialize(msg)
-    }
-    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationTablePropertiesErr.EntityNotFoundException(x)
-      Err(msg) => return DeleteIntegrationTablePropertiesErr.Deserialize(msg)
-    }
-    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationTablePropertiesErr.InternalServerException(x)
-      Err(msg) => return DeleteIntegrationTablePropertiesErr.Deserialize(msg)
-    }
-    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationTablePropertiesErr.InternalServiceException(x)
-      Err(msg) => return DeleteIntegrationTablePropertiesErr.Deserialize(msg)
-    }
-    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationTablePropertiesErr.InvalidInputException(x)
-      Err(msg) => return DeleteIntegrationTablePropertiesErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationTablePropertiesErr.ResourceNotFoundException(x)
-      Err(msg) => return DeleteIntegrationTablePropertiesErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return DeleteIntegrationTablePropertiesErr.ValidationException(x)
-      Err(msg) => return DeleteIntegrationTablePropertiesErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteIntegrationTablePropertiesErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes the table properties that have been created for the tables that
-/// need to be replicated.
-pub fn (c: Client) delete_integration_table_properties(input: DeleteIntegrationTablePropertiesRequest) -> DeleteIntegrationTablePropertiesResponse ! DeleteIntegrationTablePropertiesErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_integration_table_properties(c.params, input)) ?? e => return Err(DeleteIntegrationTablePropertiesErr.InvalidInput(e))
-  var req = serialize_delete_integration_table_properties(ep, input, "") ?? e => return Err(DeleteIntegrationTablePropertiesErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteIntegrationTablePropertiesErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_integration_table_properties_error(resp))
-  }
-  deserialize_delete_integration_table_properties(resp) ?? e => Err(DeleteIntegrationTablePropertiesErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_job(base: EndpointParameters, input: DeleteJobRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteJob.
-pub fn serialize_delete_job(ep: rest.Endpoint, input: DeleteJobRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.job_name {
-    fs.push(("JobName", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "AWSGlue.DeleteJob"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_job(resp: http.Response) -> DeleteJobResponse ! Str {
-  var out = DeleteJobResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "JobName" => out.job_name = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of DeleteJob.
-pub enum DeleteJobErr {
-  InternalServiceException(e: InternalServiceException)
-  InvalidInputException(e: InvalidInputException)
-  OperationTimeoutException(e: OperationTimeoutException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteJobErr) display() -> Str {
-  match e {
-    InternalServiceException(x) => "InternalServiceException: ${x:?}"
-    InvalidInputException(x) => "InvalidInputException: ${x:?}"
-    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_job_error(resp: http.Response) -> DeleteJobErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
-      Ok(x) => return DeleteJobErr.InternalServiceException(x)
-      Err(msg) => return DeleteJobErr.Deserialize(msg)
-    }
-    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
-      Ok(x) => return DeleteJobErr.InvalidInputException(x)
-      Err(msg) => return DeleteJobErr.Deserialize(msg)
-    }
-    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
-      Ok(x) => return DeleteJobErr.OperationTimeoutException(x)
-      Err(msg) => return DeleteJobErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteJobErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes a specified job definition. If the job definition is not found,
-/// no exception is thrown.
-pub fn (c: Client) delete_job(input: DeleteJobRequest) -> DeleteJobResponse ! DeleteJobErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_job(c.params, input)) ?? e => return Err(DeleteJobErr.InvalidInput(e))
-  var req = serialize_delete_job(ep, input, "") ?? e => return Err(DeleteJobErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteJobErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_job_error(resp))
-  }
-  deserialize_delete_job(resp) ?? e => Err(DeleteJobErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_ml_transform(base: EndpointParameters, input: DeleteMLTransformRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteMLTransform.
-pub fn serialize_delete_ml_transform(ep: rest.Endpoint, input: DeleteMLTransformRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.transform_id {
-    fs.push(("TransformId", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "AWSGlue.DeleteMLTransform"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_ml_transform(resp: http.Response) -> DeleteMLTransformResponse ! Str {
-  var out = DeleteMLTransformResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "TransformId" => out.transform_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of DeleteMLTransform.
-pub enum DeleteMLTransformErr {
-  EntityNotFoundException(e: EntityNotFoundException)
-  InternalServiceException(e: InternalServiceException)
-  InvalidInputException(e: InvalidInputException)
-  OperationTimeoutException(e: OperationTimeoutException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteMLTransformErr) display() -> Str {
-  match e {
-    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
-    InternalServiceException(x) => "InternalServiceException: ${x:?}"
-    InvalidInputException(x) => "InvalidInputException: ${x:?}"
-    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_ml_transform_error(resp: http.Response) -> DeleteMLTransformErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
-      Ok(x) => return DeleteMLTransformErr.EntityNotFoundException(x)
-      Err(msg) => return DeleteMLTransformErr.Deserialize(msg)
-    }
-    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
-      Ok(x) => return DeleteMLTransformErr.InternalServiceException(x)
-      Err(msg) => return DeleteMLTransformErr.Deserialize(msg)
-    }
-    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
-      Ok(x) => return DeleteMLTransformErr.InvalidInputException(x)
-      Err(msg) => return DeleteMLTransformErr.Deserialize(msg)
-    }
-    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
-      Ok(x) => return DeleteMLTransformErr.OperationTimeoutException(x)
-      Err(msg) => return DeleteMLTransformErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteMLTransformErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes an Glue machine learning transform. Machine learning transforms
-/// are a special type of transform that use machine learning to learn the
-/// details of the transformation to be performed by learning from examples
-/// provided by humans. These transformations are then saved by Glue. If you
-/// no longer need a transform, you can delete it by calling
-/// DeleteMLTransforms . However, any Glue jobs that still reference the
-/// deleted transform will no longer succeed.
-pub fn (c: Client) delete_ml_transform(input: DeleteMLTransformRequest) -> DeleteMLTransformResponse ! DeleteMLTransformErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_ml_transform(c.params, input)) ?? e => return Err(DeleteMLTransformErr.InvalidInput(e))
-  var req = serialize_delete_ml_transform(ep, input, "") ?? e => return Err(DeleteMLTransformErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteMLTransformErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_ml_transform_error(resp))
-  }
-  deserialize_delete_ml_transform(resp) ?? e => Err(DeleteMLTransformErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_partition(base: EndpointParameters, input: DeletePartitionRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeletePartition.
-pub fn serialize_delete_partition(ep: rest.Endpoint, input: DeletePartitionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.catalog_id {
-    fs.push(("CatalogId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.database_name {
-    fs.push(("DatabaseName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.table_name {
-    fs.push(("TableName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.partition_values {
-    fs.push(("PartitionValues", json_of_value_string_list(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "AWSGlue.DeletePartition"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_partition(resp: http.Response) -> DeletePartitionResponse ! Str {
-  var out = DeletePartitionResponse{}
-  Ok(out)
-}
-
-/// The errors of DeletePartition.
-pub enum DeletePartitionErr {
-  EntityNotFoundException(e: EntityNotFoundException)
-  InternalServiceException(e: InternalServiceException)
-  InvalidInputException(e: InvalidInputException)
-  OperationTimeoutException(e: OperationTimeoutException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeletePartitionErr) display() -> Str {
-  match e {
-    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
-    InternalServiceException(x) => "InternalServiceException: ${x:?}"
-    InvalidInputException(x) => "InvalidInputException: ${x:?}"
-    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
 }

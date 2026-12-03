@@ -8,6 +8,1330 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Adds a new version to the existing schema. Returns an error if new
+/// version of schema does not meet the compatibility requirements of the
+/// schema set. This API will not create a new schema set and will return a
+/// 404 error if the schema set is not already present in the Schema
+/// Registry. If this is the first schema definition to be registered in the
+/// Schema Registry, this API will store the schema version and return
+/// immediately. Otherwise, this call has the potential to run longer than
+/// other operations due to compatibility modes. You can call the
+/// GetSchemaVersion API with the SchemaVersionId to check compatibility
+/// modes. If the same schema definition is already stored in Schema
+/// Registry as a version, the schema ID of the existing schema is returned
+/// to the caller.
+pub fn (c: Client) register_schema_version(input: RegisterSchemaVersionInput) -> RegisterSchemaVersionResponse ! RegisterSchemaVersionErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_register_schema_version(c.params, input)) ?? e => return Err(RegisterSchemaVersionErr.InvalidInput(e))
+  var req = serialize_register_schema_version(ep, input, "") ?? e => return Err(RegisterSchemaVersionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RegisterSchemaVersionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_register_schema_version_error(resp))
+  }
+  deserialize_register_schema_version(resp) ?? e => Err(RegisterSchemaVersionErr.Deserialize(e))
+}
+
+pub fn endpoint_params_remove_schema_version_metadata(base: EndpointParameters, input: RemoveSchemaVersionMetadataInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of RemoveSchemaVersionMetadata.
+pub fn serialize_remove_schema_version_metadata(ep: rest.Endpoint, input: RemoveSchemaVersionMetadataInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.schema_id {
+    fs.push(("SchemaId", json_of_schema_id(x)))
+  }
+  if let Some(x) = input.schema_version_number {
+    fs.push(("SchemaVersionNumber", json_of_schema_version_number(x)))
+  }
+  if let Some(x) = input.schema_version_id {
+    fs.push(("SchemaVersionId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.metadata_key_value {
+    fs.push(("MetadataKeyValue", json_of_metadata_key_value_pair(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.RemoveSchemaVersionMetadata"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_remove_schema_version_metadata(resp: http.Response) -> RemoveSchemaVersionMetadataResponse ! Str {
+  var out = RemoveSchemaVersionMetadataResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "SchemaArn" => out.schema_arn = jsonv.read_str(fv)?
+      "SchemaName" => out.schema_name = jsonv.read_str(fv)?
+      "RegistryName" => out.registry_name = jsonv.read_str(fv)?
+      "LatestVersion" => out.latest_version = jsonv.read_bool(fv)?
+      "VersionNumber" => out.version_number = jsonv.read_int(fv)?
+      "SchemaVersionId" => out.schema_version_id = jsonv.read_str(fv)?
+      "MetadataKey" => out.metadata_key = jsonv.read_str(fv)?
+      "MetadataValue" => out.metadata_value = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of RemoveSchemaVersionMetadata.
+pub enum RemoveSchemaVersionMetadataErr {
+  AccessDeniedException(e: AccessDeniedException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  InvalidInputException(e: InvalidInputException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: RemoveSchemaVersionMetadataErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_remove_schema_version_metadata_error(resp: http.Response) -> RemoveSchemaVersionMetadataErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return RemoveSchemaVersionMetadataErr.AccessDeniedException(x)
+      Err(msg) => return RemoveSchemaVersionMetadataErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return RemoveSchemaVersionMetadataErr.EntityNotFoundException(x)
+      Err(msg) => return RemoveSchemaVersionMetadataErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return RemoveSchemaVersionMetadataErr.InvalidInputException(x)
+      Err(msg) => return RemoveSchemaVersionMetadataErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  RemoveSchemaVersionMetadataErr.Api(restjson.api_error(resp, body))
+}
+
+/// Removes a key value pair from the schema version metadata for the
+/// specified schema version ID.
+pub fn (c: Client) remove_schema_version_metadata(input: RemoveSchemaVersionMetadataInput) -> RemoveSchemaVersionMetadataResponse ! RemoveSchemaVersionMetadataErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_remove_schema_version_metadata(c.params, input)) ?? e => return Err(RemoveSchemaVersionMetadataErr.InvalidInput(e))
+  var req = serialize_remove_schema_version_metadata(ep, input, "") ?? e => return Err(RemoveSchemaVersionMetadataErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RemoveSchemaVersionMetadataErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_remove_schema_version_metadata_error(resp))
+  }
+  deserialize_remove_schema_version_metadata(resp) ?? e => Err(RemoveSchemaVersionMetadataErr.Deserialize(e))
+}
+
+pub fn endpoint_params_reset_job_bookmark(base: EndpointParameters, input: ResetJobBookmarkRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ResetJobBookmark.
+pub fn serialize_reset_job_bookmark(ep: rest.Endpoint, input: ResetJobBookmarkRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.job_name {
+    fs.push(("JobName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.run_id {
+    fs.push(("RunId", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.ResetJobBookmark"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_reset_job_bookmark(resp: http.Response) -> ResetJobBookmarkResponse ! Str {
+  var out = ResetJobBookmarkResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "JobBookmarkEntry" => out.job_bookmark_entry = from_json_job_bookmark_entry(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ResetJobBookmark.
+pub enum ResetJobBookmarkErr {
+  EntityNotFoundException(e: EntityNotFoundException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ResetJobBookmarkErr) display() -> Str {
+  match e {
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_reset_job_bookmark_error(resp: http.Response) -> ResetJobBookmarkErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return ResetJobBookmarkErr.EntityNotFoundException(x)
+      Err(msg) => return ResetJobBookmarkErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return ResetJobBookmarkErr.InternalServiceException(x)
+      Err(msg) => return ResetJobBookmarkErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return ResetJobBookmarkErr.InvalidInputException(x)
+      Err(msg) => return ResetJobBookmarkErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return ResetJobBookmarkErr.OperationTimeoutException(x)
+      Err(msg) => return ResetJobBookmarkErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ResetJobBookmarkErr.Api(restjson.api_error(resp, body))
+}
+
+/// Resets a bookmark entry. For more information about enabling and using
+/// job bookmarks, see: Tracking processed data using job bookmarks Job
+/// parameters used by Glue Job structure
+pub fn (c: Client) reset_job_bookmark(input: ResetJobBookmarkRequest) -> ResetJobBookmarkResponse ! ResetJobBookmarkErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_reset_job_bookmark(c.params, input)) ?? e => return Err(ResetJobBookmarkErr.InvalidInput(e))
+  var req = serialize_reset_job_bookmark(ep, input, "") ?? e => return Err(ResetJobBookmarkErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ResetJobBookmarkErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_reset_job_bookmark_error(resp))
+  }
+  deserialize_reset_job_bookmark(resp) ?? e => Err(ResetJobBookmarkErr.Deserialize(e))
+}
+
+pub fn endpoint_params_resume_workflow_run(base: EndpointParameters, input: ResumeWorkflowRunRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ResumeWorkflowRun.
+pub fn serialize_resume_workflow_run(ep: rest.Endpoint, input: ResumeWorkflowRunRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.name {
+    fs.push(("Name", json.Value.Str(x)))
+  }
+  if let Some(x) = input.run_id {
+    fs.push(("RunId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.node_ids {
+    fs.push(("NodeIds", json_of_node_id_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.ResumeWorkflowRun"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_resume_workflow_run(resp: http.Response) -> ResumeWorkflowRunResponse ! Str {
+  var out = ResumeWorkflowRunResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "RunId" => out.run_id = jsonv.read_str(fv)?
+      "NodeIds" => out.node_ids = from_json_node_id_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ResumeWorkflowRun.
+pub enum ResumeWorkflowRunErr {
+  ConcurrentRunsExceededException(e: ConcurrentRunsExceededException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  IllegalWorkflowStateException(e: IllegalWorkflowStateException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ResumeWorkflowRunErr) display() -> Str {
+  match e {
+    ConcurrentRunsExceededException(x) => "ConcurrentRunsExceededException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    IllegalWorkflowStateException(x) => "IllegalWorkflowStateException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_resume_workflow_run_error(resp: http.Response) -> ResumeWorkflowRunErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ConcurrentRunsExceededException" => match read_error_concurrent_runs_exceeded_exception(resp, body) {
+      Ok(x) => return ResumeWorkflowRunErr.ConcurrentRunsExceededException(x)
+      Err(msg) => return ResumeWorkflowRunErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return ResumeWorkflowRunErr.EntityNotFoundException(x)
+      Err(msg) => return ResumeWorkflowRunErr.Deserialize(msg)
+    }
+    "IllegalWorkflowStateException" => match read_error_illegal_workflow_state_exception(resp, body) {
+      Ok(x) => return ResumeWorkflowRunErr.IllegalWorkflowStateException(x)
+      Err(msg) => return ResumeWorkflowRunErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return ResumeWorkflowRunErr.InternalServiceException(x)
+      Err(msg) => return ResumeWorkflowRunErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return ResumeWorkflowRunErr.InvalidInputException(x)
+      Err(msg) => return ResumeWorkflowRunErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return ResumeWorkflowRunErr.OperationTimeoutException(x)
+      Err(msg) => return ResumeWorkflowRunErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ResumeWorkflowRunErr.Api(restjson.api_error(resp, body))
+}
+
+/// Restarts selected nodes of a previous partially completed workflow run
+/// and resumes the workflow run. The selected nodes and all nodes that are
+/// downstream from the selected nodes are run.
+pub fn (c: Client) resume_workflow_run(input: ResumeWorkflowRunRequest) -> ResumeWorkflowRunResponse ! ResumeWorkflowRunErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_resume_workflow_run(c.params, input)) ?? e => return Err(ResumeWorkflowRunErr.InvalidInput(e))
+  var req = serialize_resume_workflow_run(ep, input, "") ?? e => return Err(ResumeWorkflowRunErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ResumeWorkflowRunErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_resume_workflow_run_error(resp))
+  }
+  deserialize_resume_workflow_run(resp) ?? e => Err(ResumeWorkflowRunErr.Deserialize(e))
+}
+
+pub fn endpoint_params_run_statement(base: EndpointParameters, input: RunStatementRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of RunStatement.
+pub fn serialize_run_statement(ep: rest.Endpoint, input: RunStatementRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.session_id {
+    fs.push(("SessionId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.code {
+    fs.push(("Code", json.Value.Str(x)))
+  }
+  if let Some(x) = input.request_origin {
+    fs.push(("RequestOrigin", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.RunStatement"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_run_statement(resp: http.Response) -> RunStatementResponse ! Str {
+  var out = RunStatementResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Id" => out.id = jsonv.read_int(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of RunStatement.
+pub enum RunStatementErr {
+  AccessDeniedException(e: AccessDeniedException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  IllegalSessionStateException(e: IllegalSessionStateException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  OperationNotSupportedException(e: OperationNotSupportedException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  ResourceNumberLimitExceededException(e: ResourceNumberLimitExceededException)
+  SessionBusyException(e: SessionBusyException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: RunStatementErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    IllegalSessionStateException(x) => "IllegalSessionStateException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationNotSupportedException(x) => "OperationNotSupportedException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    ResourceNumberLimitExceededException(x) => "ResourceNumberLimitExceededException: ${x:?}"
+    SessionBusyException(x) => "SessionBusyException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_run_statement_error(resp: http.Response) -> RunStatementErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return RunStatementErr.AccessDeniedException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return RunStatementErr.EntityNotFoundException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    "IllegalSessionStateException" => match read_error_illegal_session_state_exception(resp, body) {
+      Ok(x) => return RunStatementErr.IllegalSessionStateException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return RunStatementErr.InternalServiceException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return RunStatementErr.InvalidInputException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    "OperationNotSupportedException" => match read_error_operation_not_supported_exception(resp, body) {
+      Ok(x) => return RunStatementErr.OperationNotSupportedException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return RunStatementErr.OperationTimeoutException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    "ResourceNumberLimitExceededException" => match read_error_resource_number_limit_exceeded_exception(resp, body) {
+      Ok(x) => return RunStatementErr.ResourceNumberLimitExceededException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    "SessionBusyException" => match read_error_session_busy_exception(resp, body) {
+      Ok(x) => return RunStatementErr.SessionBusyException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return RunStatementErr.ValidationException(x)
+      Err(msg) => return RunStatementErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  RunStatementErr.Api(restjson.api_error(resp, body))
+}
+
+/// Executes the statement.
+pub fn (c: Client) run_statement(input: RunStatementRequest) -> RunStatementResponse ! RunStatementErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_run_statement(c.params, input)) ?? e => return Err(RunStatementErr.InvalidInput(e))
+  var req = serialize_run_statement(ep, input, "") ?? e => return Err(RunStatementErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RunStatementErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_run_statement_error(resp))
+  }
+  deserialize_run_statement(resp) ?? e => Err(RunStatementErr.Deserialize(e))
+}
+
+pub fn endpoint_params_search_assets(base: EndpointParameters, input: SearchAssetsInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of SearchAssets.
+pub fn serialize_search_assets(ep: rest.Endpoint, input: SearchAssetsInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.search_text {
+    fs.push(("SearchText", json.Value.Str(x)))
+  }
+  if let Some(x) = input.max_results {
+    fs.push(("MaxResults", json.Value.Int(x)))
+  }
+  if let Some(x) = input.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  if let Some(x) = input.sort {
+    fs.push(("Sort", json_of_search_sort(x)))
+  }
+  if let Some(x) = input.filter_clause {
+    fs.push(("FilterClause", json_of_search_filter_clause(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.SearchAssets"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_search_assets(resp: http.Response) -> SearchAssetsOutput ! Str {
+  var out = SearchAssetsOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Items" => out.items = from_json_search_result_item_list(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of SearchAssets.
+pub enum SearchAssetsErr {
+  AccessDeniedException(e: AccessDeniedException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: SearchAssetsErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_search_assets_error(resp: http.Response) -> SearchAssetsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return SearchAssetsErr.AccessDeniedException(x)
+      Err(msg) => return SearchAssetsErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return SearchAssetsErr.InternalServiceException(x)
+      Err(msg) => return SearchAssetsErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return SearchAssetsErr.InvalidInputException(x)
+      Err(msg) => return SearchAssetsErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return SearchAssetsErr.ThrottlingException(x)
+      Err(msg) => return SearchAssetsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  SearchAssetsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Searches for assets in Glue Data Catalog using full-text search,
+/// filters, and sorting. Returns matching assets with relevance-ranked
+/// results.
+pub fn (c: Client) search_assets(input: SearchAssetsInput) -> SearchAssetsOutput ! SearchAssetsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_search_assets(c.params, input)) ?? e => return Err(SearchAssetsErr.InvalidInput(e))
+  var req = serialize_search_assets(ep, input, "") ?? e => return Err(SearchAssetsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(SearchAssetsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_search_assets_error(resp))
+  }
+  deserialize_search_assets(resp) ?? e => Err(SearchAssetsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_search_tables(base: EndpointParameters, input: SearchTablesRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of SearchTables.
+pub fn serialize_search_tables(ep: rest.Endpoint, input: SearchTablesRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.catalog_id {
+    fs.push(("CatalogId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  if let Some(x) = input.filters {
+    fs.push(("Filters", json_of_search_property_predicates(x)))
+  }
+  if let Some(x) = input.search_text {
+    fs.push(("SearchText", json.Value.Str(x)))
+  }
+  if let Some(x) = input.sort_criteria {
+    fs.push(("SortCriteria", json_of_sort_criteria(x)))
+  }
+  if let Some(x) = input.max_results {
+    fs.push(("MaxResults", json.Value.Int(x)))
+  }
+  if let Some(x) = input.resource_share_type {
+    fs.push(("ResourceShareType", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.include_status_details {
+    fs.push(("IncludeStatusDetails", json.Value.Bool(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.SearchTables"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_search_tables(resp: http.Response) -> SearchTablesResponse ! Str {
+  var out = SearchTablesResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      "TableList" => out.table_list = from_json_table_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of SearchTables.
+pub enum SearchTablesErr {
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: SearchTablesErr) display() -> Str {
+  match e {
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_search_tables_error(resp: http.Response) -> SearchTablesErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return SearchTablesErr.InternalServiceException(x)
+      Err(msg) => return SearchTablesErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return SearchTablesErr.InvalidInputException(x)
+      Err(msg) => return SearchTablesErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return SearchTablesErr.OperationTimeoutException(x)
+      Err(msg) => return SearchTablesErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  SearchTablesErr.Api(restjson.api_error(resp, body))
+}
+
+/// Searches a set of tables based on properties in the table metadata as
+/// well as on the parent database. You can search against text or filter
+/// conditions. You can only get tables that you have access to based on the
+/// security policies defined in Lake Formation. You need at least a
+/// read-only access to the table for it to be returned. If you do not have
+/// access to all the columns in the table, these columns will not be
+/// searched against when returning the list of tables back to you. If you
+/// have access to the columns but not the data in the columns, those
+/// columns and the associated metadata for those columns will be included
+/// in the search.
+pub fn (c: Client) search_tables(input: SearchTablesRequest) -> SearchTablesResponse ! SearchTablesErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_search_tables(c.params, input)) ?? e => return Err(SearchTablesErr.InvalidInput(e))
+  var req = serialize_search_tables(ep, input, "") ?? e => return Err(SearchTablesErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(SearchTablesErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_search_tables_error(resp))
+  }
+  deserialize_search_tables(resp) ?? e => Err(SearchTablesErr.Deserialize(e))
+}
+
+pub fn endpoint_params_start_blueprint_run(base: EndpointParameters, input: StartBlueprintRunRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of StartBlueprintRun.
+pub fn serialize_start_blueprint_run(ep: rest.Endpoint, input: StartBlueprintRunRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.blueprint_name {
+    fs.push(("BlueprintName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.parameters {
+    fs.push(("Parameters", json.Value.Str(x)))
+  }
+  if let Some(x) = input.role_arn {
+    fs.push(("RoleArn", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.StartBlueprintRun"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_start_blueprint_run(resp: http.Response) -> StartBlueprintRunResponse ! Str {
+  var out = StartBlueprintRunResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "RunId" => out.run_id = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of StartBlueprintRun.
+pub enum StartBlueprintRunErr {
+  EntityNotFoundException(e: EntityNotFoundException)
+  IllegalBlueprintStateException(e: IllegalBlueprintStateException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  ResourceNumberLimitExceededException(e: ResourceNumberLimitExceededException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: StartBlueprintRunErr) display() -> Str {
+  match e {
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    IllegalBlueprintStateException(x) => "IllegalBlueprintStateException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    ResourceNumberLimitExceededException(x) => "ResourceNumberLimitExceededException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_start_blueprint_run_error(resp: http.Response) -> StartBlueprintRunErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return StartBlueprintRunErr.EntityNotFoundException(x)
+      Err(msg) => return StartBlueprintRunErr.Deserialize(msg)
+    }
+    "IllegalBlueprintStateException" => match read_error_illegal_blueprint_state_exception(resp, body) {
+      Ok(x) => return StartBlueprintRunErr.IllegalBlueprintStateException(x)
+      Err(msg) => return StartBlueprintRunErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return StartBlueprintRunErr.InternalServiceException(x)
+      Err(msg) => return StartBlueprintRunErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return StartBlueprintRunErr.InvalidInputException(x)
+      Err(msg) => return StartBlueprintRunErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return StartBlueprintRunErr.OperationTimeoutException(x)
+      Err(msg) => return StartBlueprintRunErr.Deserialize(msg)
+    }
+    "ResourceNumberLimitExceededException" => match read_error_resource_number_limit_exceeded_exception(resp, body) {
+      Ok(x) => return StartBlueprintRunErr.ResourceNumberLimitExceededException(x)
+      Err(msg) => return StartBlueprintRunErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  StartBlueprintRunErr.Api(restjson.api_error(resp, body))
+}
+
+/// Starts a new run of the specified blueprint.
+pub fn (c: Client) start_blueprint_run(input: StartBlueprintRunRequest) -> StartBlueprintRunResponse ! StartBlueprintRunErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_start_blueprint_run(c.params, input)) ?? e => return Err(StartBlueprintRunErr.InvalidInput(e))
+  var req = serialize_start_blueprint_run(ep, input, "") ?? e => return Err(StartBlueprintRunErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartBlueprintRunErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_start_blueprint_run_error(resp))
+  }
+  deserialize_start_blueprint_run(resp) ?? e => Err(StartBlueprintRunErr.Deserialize(e))
+}
+
+pub fn endpoint_params_start_column_statistics_task_run(base: EndpointParameters, input: StartColumnStatisticsTaskRunRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of StartColumnStatisticsTaskRun.
+pub fn serialize_start_column_statistics_task_run(ep: rest.Endpoint, input: StartColumnStatisticsTaskRunRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.database_name {
+    fs.push(("DatabaseName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.table_name {
+    fs.push(("TableName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.column_name_list {
+    fs.push(("ColumnNameList", json_of_column_name_list(x)))
+  }
+  if let Some(x) = input.role {
+    fs.push(("Role", json.Value.Str(x)))
+  }
+  if let Some(x) = input.sample_size {
+    fs.push(("SampleSize", jsonv.float(x)))
+  }
+  if let Some(x) = input.catalog_id {
+    fs.push(("CatalogID", json.Value.Str(x)))
+  }
+  if let Some(x) = input.security_configuration {
+    fs.push(("SecurityConfiguration", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.StartColumnStatisticsTaskRun"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_start_column_statistics_task_run(resp: http.Response) -> StartColumnStatisticsTaskRunResponse ! Str {
+  var out = StartColumnStatisticsTaskRunResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "ColumnStatisticsTaskRunId" => out.column_statistics_task_run_id = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of StartColumnStatisticsTaskRun.
+pub enum StartColumnStatisticsTaskRunErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ColumnStatisticsTaskRunningException(e: ColumnStatisticsTaskRunningException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  InvalidInputException(e: InvalidInputException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  ResourceNumberLimitExceededException(e: ResourceNumberLimitExceededException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: StartColumnStatisticsTaskRunErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ColumnStatisticsTaskRunningException(x) => "ColumnStatisticsTaskRunningException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    ResourceNumberLimitExceededException(x) => "ResourceNumberLimitExceededException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_start_column_statistics_task_run_error(resp: http.Response) -> StartColumnStatisticsTaskRunErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunErr.AccessDeniedException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunErr.Deserialize(msg)
+    }
+    "ColumnStatisticsTaskRunningException" => match read_error_column_statistics_task_running_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunErr.ColumnStatisticsTaskRunningException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunErr.EntityNotFoundException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunErr.InvalidInputException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunErr.OperationTimeoutException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunErr.Deserialize(msg)
+    }
+    "ResourceNumberLimitExceededException" => match read_error_resource_number_limit_exceeded_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunErr.ResourceNumberLimitExceededException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  StartColumnStatisticsTaskRunErr.Api(restjson.api_error(resp, body))
+}
+
+/// Starts a column statistics task run, for a specified table and columns.
+pub fn (c: Client) start_column_statistics_task_run(input: StartColumnStatisticsTaskRunRequest) -> StartColumnStatisticsTaskRunResponse ! StartColumnStatisticsTaskRunErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_start_column_statistics_task_run(c.params, input)) ?? e => return Err(StartColumnStatisticsTaskRunErr.InvalidInput(e))
+  var req = serialize_start_column_statistics_task_run(ep, input, "") ?? e => return Err(StartColumnStatisticsTaskRunErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartColumnStatisticsTaskRunErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_start_column_statistics_task_run_error(resp))
+  }
+  deserialize_start_column_statistics_task_run(resp) ?? e => Err(StartColumnStatisticsTaskRunErr.Deserialize(e))
+}
+
+pub fn endpoint_params_start_column_statistics_task_run_schedule(base: EndpointParameters, input: StartColumnStatisticsTaskRunScheduleRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of StartColumnStatisticsTaskRunSchedule.
+pub fn serialize_start_column_statistics_task_run_schedule(ep: rest.Endpoint, input: StartColumnStatisticsTaskRunScheduleRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.database_name {
+    fs.push(("DatabaseName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.table_name {
+    fs.push(("TableName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.catalog_id {
+    fs.push(("CatalogID", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.StartColumnStatisticsTaskRunSchedule"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_start_column_statistics_task_run_schedule(resp: http.Response) -> StartColumnStatisticsTaskRunScheduleResponse ! Str {
+  var out = StartColumnStatisticsTaskRunScheduleResponse{}
+  Ok(out)
+}
+
+/// The errors of StartColumnStatisticsTaskRunSchedule.
+pub enum StartColumnStatisticsTaskRunScheduleErr {
+  AccessDeniedException(e: AccessDeniedException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  InvalidInputException(e: InvalidInputException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: StartColumnStatisticsTaskRunScheduleErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_start_column_statistics_task_run_schedule_error(resp: http.Response) -> StartColumnStatisticsTaskRunScheduleErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunScheduleErr.AccessDeniedException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunScheduleErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunScheduleErr.EntityNotFoundException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunScheduleErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunScheduleErr.InvalidInputException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunScheduleErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return StartColumnStatisticsTaskRunScheduleErr.OperationTimeoutException(x)
+      Err(msg) => return StartColumnStatisticsTaskRunScheduleErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  StartColumnStatisticsTaskRunScheduleErr.Api(restjson.api_error(resp, body))
+}
+
+/// Starts a column statistics task run schedule.
+pub fn (c: Client) start_column_statistics_task_run_schedule(input: StartColumnStatisticsTaskRunScheduleRequest) -> StartColumnStatisticsTaskRunScheduleResponse ! StartColumnStatisticsTaskRunScheduleErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_start_column_statistics_task_run_schedule(c.params, input)) ?? e => return Err(StartColumnStatisticsTaskRunScheduleErr.InvalidInput(e))
+  var req = serialize_start_column_statistics_task_run_schedule(ep, input, "") ?? e => return Err(StartColumnStatisticsTaskRunScheduleErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartColumnStatisticsTaskRunScheduleErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_start_column_statistics_task_run_schedule_error(resp))
+  }
+  deserialize_start_column_statistics_task_run_schedule(resp) ?? e => Err(StartColumnStatisticsTaskRunScheduleErr.Deserialize(e))
+}
+
+pub fn endpoint_params_start_crawler(base: EndpointParameters, input: StartCrawlerRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of StartCrawler.
+pub fn serialize_start_crawler(ep: rest.Endpoint, input: StartCrawlerRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.name {
+    fs.push(("Name", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.StartCrawler"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_start_crawler(resp: http.Response) -> StartCrawlerResponse ! Str {
+  var out = StartCrawlerResponse{}
+  Ok(out)
+}
+
+/// The errors of StartCrawler.
+pub enum StartCrawlerErr {
+  CrawlerRunningException(e: CrawlerRunningException)
+  EntityNotFoundException(e: EntityNotFoundException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: StartCrawlerErr) display() -> Str {
+  match e {
+    CrawlerRunningException(x) => "CrawlerRunningException: ${x:?}"
+    EntityNotFoundException(x) => "EntityNotFoundException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_start_crawler_error(resp: http.Response) -> StartCrawlerErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "CrawlerRunningException" => match read_error_crawler_running_exception(resp, body) {
+      Ok(x) => return StartCrawlerErr.CrawlerRunningException(x)
+      Err(msg) => return StartCrawlerErr.Deserialize(msg)
+    }
+    "EntityNotFoundException" => match read_error_entity_not_found_exception(resp, body) {
+      Ok(x) => return StartCrawlerErr.EntityNotFoundException(x)
+      Err(msg) => return StartCrawlerErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return StartCrawlerErr.OperationTimeoutException(x)
+      Err(msg) => return StartCrawlerErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  StartCrawlerErr.Api(restjson.api_error(resp, body))
+}
+
+/// Starts a crawl using the specified crawler, regardless of what is
+/// scheduled. If the crawler is already running, returns a
+/// CrawlerRunningException .
+pub fn (c: Client) start_crawler(input: StartCrawlerRequest) -> StartCrawlerResponse ! StartCrawlerErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_start_crawler(c.params, input)) ?? e => return Err(StartCrawlerErr.InvalidInput(e))
+  var req = serialize_start_crawler(ep, input, "") ?? e => return Err(StartCrawlerErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartCrawlerErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_start_crawler_error(resp))
+  }
+  deserialize_start_crawler(resp) ?? e => Err(StartCrawlerErr.Deserialize(e))
+}
+
 pub fn endpoint_params_start_crawler_schedule(base: EndpointParameters, input: StartCrawlerScheduleRequest) -> EndpointParameters {
   let _ = input
   base
@@ -6637,6 +7961,146 @@ pub fn (c: Client) update_source_control_from_job(input: UpdateSourceControlFrom
     return Err(deserialize_update_source_control_from_job_error(resp))
   }
   deserialize_update_source_control_from_job(resp) ?? e => Err(UpdateSourceControlFromJobErr.Deserialize(e))
+}
+
+pub fn endpoint_params_update_system_table(base: EndpointParameters, input: UpdateSystemTableRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of UpdateSystemTable.
+pub fn serialize_update_system_table(ep: rest.Endpoint, input: UpdateSystemTableRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.system_table_type {
+    fs.push(("SystemTableType", json.Value.Str(x)))
+  }
+  if let Some(x) = input.action {
+    fs.push(("Action", json.Value.Str(x)))
+  }
+  if let Some(x) = input.encryption_configuration {
+    fs.push(("EncryptionConfiguration", json_of_system_table_encryption_configuration(x)))
+  }
+  if let Some(x) = input.additional_configuration {
+    fs.push(("AdditionalConfiguration", json_of_system_tables_configuration_map(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSGlue.UpdateSystemTable"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_update_system_table(resp: http.Response) -> UpdateSystemTableResponse ! Str {
+  var out = UpdateSystemTableResponse{}
+  Ok(out)
+}
+
+/// The errors of UpdateSystemTable.
+pub enum UpdateSystemTableErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConcurrentModificationException(e: ConcurrentModificationException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidInputException(e: InvalidInputException)
+  OperationNotSupportedException(e: OperationNotSupportedException)
+  OperationTimeoutException(e: OperationTimeoutException)
+  ResourceNumberLimitExceededException(e: ResourceNumberLimitExceededException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: UpdateSystemTableErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConcurrentModificationException(x) => "ConcurrentModificationException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidInputException(x) => "InvalidInputException: ${x:?}"
+    OperationNotSupportedException(x) => "OperationNotSupportedException: ${x:?}"
+    OperationTimeoutException(x) => "OperationTimeoutException: ${x:?}"
+    ResourceNumberLimitExceededException(x) => "ResourceNumberLimitExceededException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_update_system_table_error(resp: http.Response) -> UpdateSystemTableErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return UpdateSystemTableErr.AccessDeniedException(x)
+      Err(msg) => return UpdateSystemTableErr.Deserialize(msg)
+    }
+    "ConcurrentModificationException" => match read_error_concurrent_modification_exception(resp, body) {
+      Ok(x) => return UpdateSystemTableErr.ConcurrentModificationException(x)
+      Err(msg) => return UpdateSystemTableErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return UpdateSystemTableErr.InternalServiceException(x)
+      Err(msg) => return UpdateSystemTableErr.Deserialize(msg)
+    }
+    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
+      Ok(x) => return UpdateSystemTableErr.InvalidInputException(x)
+      Err(msg) => return UpdateSystemTableErr.Deserialize(msg)
+    }
+    "OperationNotSupportedException" => match read_error_operation_not_supported_exception(resp, body) {
+      Ok(x) => return UpdateSystemTableErr.OperationNotSupportedException(x)
+      Err(msg) => return UpdateSystemTableErr.Deserialize(msg)
+    }
+    "OperationTimeoutException" => match read_error_operation_timeout_exception(resp, body) {
+      Ok(x) => return UpdateSystemTableErr.OperationTimeoutException(x)
+      Err(msg) => return UpdateSystemTableErr.Deserialize(msg)
+    }
+    "ResourceNumberLimitExceededException" => match read_error_resource_number_limit_exceeded_exception(resp, body) {
+      Ok(x) => return UpdateSystemTableErr.ResourceNumberLimitExceededException(x)
+      Err(msg) => return UpdateSystemTableErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return UpdateSystemTableErr.ThrottlingException(x)
+      Err(msg) => return UpdateSystemTableErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  UpdateSystemTableErr.Api(restjson.api_error(resp, body))
+}
+
+/// Updates the status of a single Glue system table for the account in the
+/// current Region. Provisioning happens asynchronously; use GetSystemTable
+/// to retrieve the resulting state of the table.
+pub fn (c: Client) update_system_table(input: UpdateSystemTableRequest) -> UpdateSystemTableResponse ! UpdateSystemTableErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_update_system_table(c.params, input)) ?? e => return Err(UpdateSystemTableErr.InvalidInput(e))
+  var req = serialize_update_system_table(ep, input, "") ?? e => return Err(UpdateSystemTableErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(UpdateSystemTableErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_update_system_table_error(resp))
+  }
+  deserialize_update_system_table(resp) ?? e => Err(UpdateSystemTableErr.Deserialize(e))
 }
 
 pub fn endpoint_params_update_table(base: EndpointParameters, input: UpdateTableRequest) -> EndpointParameters {

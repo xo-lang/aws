@@ -8,6 +8,463 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// The errors of ListSessions.
+pub enum ListSessionsErr {
+  InternalServerException(e: InternalServerException)
+  InvalidRequestException(e: InvalidRequestException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListSessionsErr) display() -> Str {
+  match e {
+    InternalServerException(x) => "InternalServerException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_sessions_error(resp: http.Response) -> ListSessionsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
+      Ok(x) => return ListSessionsErr.InternalServerException(x)
+      Err(msg) => return ListSessionsErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return ListSessionsErr.InvalidRequestException(x)
+      Err(msg) => return ListSessionsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListSessionsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Lists the sessions on a cluster. You can filter the results by session
+/// state. Newer sessions are returned first.
+pub fn (c: Client) list_sessions(input: ListSessionsInput) -> ListSessionsOutput ! ListSessionsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_sessions(c.params, input)) ?? e => return Err(ListSessionsErr.InvalidInput(e))
+  var req = serialize_list_sessions(ep, input, "") ?? e => return Err(ListSessionsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListSessionsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_sessions_error(resp))
+  }
+  deserialize_list_sessions(resp) ?? e => Err(ListSessionsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_steps(base: EndpointParameters, input: ListStepsInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListSteps.
+pub fn serialize_list_steps(ep: rest.Endpoint, input: ListStepsInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.cluster_id {
+    fs.push(("ClusterId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.step_states {
+    fs.push(("StepStates", json_of_step_state_list(x)))
+  }
+  if let Some(x) = input.step_ids {
+    fs.push(("StepIds", json_of_xml_string_list(x)))
+  }
+  if let Some(x) = input.marker {
+    fs.push(("Marker", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "ElasticMapReduce.ListSteps"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_steps(resp: http.Response) -> ListStepsOutput ! Str {
+  var out = ListStepsOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Steps" => out.steps = from_json_step_summary_list(fv)?
+      "Marker" => out.marker = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListSteps.
+pub enum ListStepsErr {
+  InternalServerException(e: InternalServerException)
+  InvalidRequestException(e: InvalidRequestException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListStepsErr) display() -> Str {
+  match e {
+    InternalServerException(x) => "InternalServerException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_steps_error(resp: http.Response) -> ListStepsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
+      Ok(x) => return ListStepsErr.InternalServerException(x)
+      Err(msg) => return ListStepsErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return ListStepsErr.InvalidRequestException(x)
+      Err(msg) => return ListStepsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListStepsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Provides a list of steps for the cluster in reverse order unless you
+/// specify stepIds with the request or filter by StepStates . You can
+/// specify a maximum of 10 stepIDs . The CLI automatically paginates
+/// results to return a list greater than 50 steps. To return more than 50
+/// steps using the CLI, specify a Marker , which is a pagination token that
+/// indicates the next set of steps to retrieve.
+pub fn (c: Client) list_steps(input: ListStepsInput) -> ListStepsOutput ! ListStepsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_steps(c.params, input)) ?? e => return Err(ListStepsErr.InvalidInput(e))
+  var req = serialize_list_steps(ep, input, "") ?? e => return Err(ListStepsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListStepsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_steps_error(resp))
+  }
+  deserialize_list_steps(resp) ?? e => Err(ListStepsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_studio_session_mappings(base: EndpointParameters, input: ListStudioSessionMappingsInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListStudioSessionMappings.
+pub fn serialize_list_studio_session_mappings(ep: rest.Endpoint, input: ListStudioSessionMappingsInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.studio_id {
+    fs.push(("StudioId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.identity_type {
+    fs.push(("IdentityType", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.marker {
+    fs.push(("Marker", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "ElasticMapReduce.ListStudioSessionMappings"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_studio_session_mappings(resp: http.Response) -> ListStudioSessionMappingsOutput ! Str {
+  var out = ListStudioSessionMappingsOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "SessionMappings" => out.session_mappings = from_json_session_mapping_summary_list(fv)?
+      "Marker" => out.marker = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListStudioSessionMappings.
+pub enum ListStudioSessionMappingsErr {
+  InternalServerError(e: InternalServerError)
+  InvalidRequestException(e: InvalidRequestException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListStudioSessionMappingsErr) display() -> Str {
+  match e {
+    InternalServerError(x) => "InternalServerError: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_studio_session_mappings_error(resp: http.Response) -> ListStudioSessionMappingsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServerError" => match read_error_internal_server_error(resp, body) {
+      Ok(x) => return ListStudioSessionMappingsErr.InternalServerError(x)
+      Err(msg) => return ListStudioSessionMappingsErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return ListStudioSessionMappingsErr.InvalidRequestException(x)
+      Err(msg) => return ListStudioSessionMappingsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListStudioSessionMappingsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Returns a list of all user or group session mappings for the Amazon EMR
+/// Studio specified by StudioId .
+pub fn (c: Client) list_studio_session_mappings(input: ListStudioSessionMappingsInput) -> ListStudioSessionMappingsOutput ! ListStudioSessionMappingsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_studio_session_mappings(c.params, input)) ?? e => return Err(ListStudioSessionMappingsErr.InvalidInput(e))
+  var req = serialize_list_studio_session_mappings(ep, input, "") ?? e => return Err(ListStudioSessionMappingsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListStudioSessionMappingsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_studio_session_mappings_error(resp))
+  }
+  deserialize_list_studio_session_mappings(resp) ?? e => Err(ListStudioSessionMappingsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_studios(base: EndpointParameters, input: ListStudiosInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListStudios.
+pub fn serialize_list_studios(ep: rest.Endpoint, input: ListStudiosInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.marker {
+    fs.push(("Marker", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "ElasticMapReduce.ListStudios"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_studios(resp: http.Response) -> ListStudiosOutput ! Str {
+  var out = ListStudiosOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Studios" => out.studios = from_json_studio_summary_list(fv)?
+      "Marker" => out.marker = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListStudios.
+pub enum ListStudiosErr {
+  InternalServerException(e: InternalServerException)
+  InvalidRequestException(e: InvalidRequestException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListStudiosErr) display() -> Str {
+  match e {
+    InternalServerException(x) => "InternalServerException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_studios_error(resp: http.Response) -> ListStudiosErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
+      Ok(x) => return ListStudiosErr.InternalServerException(x)
+      Err(msg) => return ListStudiosErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return ListStudiosErr.InvalidRequestException(x)
+      Err(msg) => return ListStudiosErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListStudiosErr.Api(restjson.api_error(resp, body))
+}
+
+/// Returns a list of all Amazon EMR Studios associated with the Amazon Web
+/// Services account. The list includes details such as ID, Studio Access
+/// URL, and creation time for each Studio.
+pub fn (c: Client) list_studios(input: ListStudiosInput) -> ListStudiosOutput ! ListStudiosErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_studios(c.params, input)) ?? e => return Err(ListStudiosErr.InvalidInput(e))
+  var req = serialize_list_studios(ep, input, "") ?? e => return Err(ListStudiosErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListStudiosErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_studios_error(resp))
+  }
+  deserialize_list_studios(resp) ?? e => Err(ListStudiosErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_supported_instance_types(base: EndpointParameters, input: ListSupportedInstanceTypesInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListSupportedInstanceTypes.
+pub fn serialize_list_supported_instance_types(ep: rest.Endpoint, input: ListSupportedInstanceTypesInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.release_label {
+    fs.push(("ReleaseLabel", json.Value.Str(x)))
+  }
+  if let Some(x) = input.marker {
+    fs.push(("Marker", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "ElasticMapReduce.ListSupportedInstanceTypes"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_supported_instance_types(resp: http.Response) -> ListSupportedInstanceTypesOutput ! Str {
+  var out = ListSupportedInstanceTypesOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "SupportedInstanceTypes" => out.supported_instance_types = from_json_supported_instance_types_list(fv)?
+      "Marker" => out.marker = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListSupportedInstanceTypes.
+pub enum ListSupportedInstanceTypesErr {
+  InternalServerException(e: InternalServerException)
+  InvalidRequestException(e: InvalidRequestException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
 pub fn (e: ListSupportedInstanceTypesErr) display() -> Str {
   match e {
     InternalServerException(x) => "InternalServerException: ${x:?}"
@@ -719,6 +1176,140 @@ pub fn (c: Client) put_managed_scaling_policy(input: PutManagedScalingPolicyInpu
     return Err(deserialize_put_managed_scaling_policy_error(resp))
   }
   deserialize_put_managed_scaling_policy(resp) ?? e => Err(PutManagedScalingPolicyErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_system_tables_configuration(base: EndpointParameters, input: PutSystemTablesConfigurationInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutSystemTablesConfiguration.
+pub fn serialize_put_system_tables_configuration(ep: rest.Endpoint, input: PutSystemTablesConfigurationInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.platforms {
+    fs.push(("Platforms", json_of_system_tables_configuration_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "ElasticMapReduce.PutSystemTablesConfiguration"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_system_tables_configuration(resp: http.Response) -> PutSystemTablesConfigurationOutput ! Str {
+  var out = PutSystemTablesConfigurationOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Configurations" => out.configurations = from_json_system_tables_configuration_summary_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of PutSystemTablesConfiguration.
+pub enum PutSystemTablesConfigurationErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConflictException(e: ConflictException)
+  InternalServerException(e: InternalServerException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutSystemTablesConfigurationErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    InternalServerException(x) => "InternalServerException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_system_tables_configuration_error(resp: http.Response) -> PutSystemTablesConfigurationErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return PutSystemTablesConfigurationErr.AccessDeniedException(x)
+      Err(msg) => return PutSystemTablesConfigurationErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return PutSystemTablesConfigurationErr.ConflictException(x)
+      Err(msg) => return PutSystemTablesConfigurationErr.Deserialize(msg)
+    }
+    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
+      Ok(x) => return PutSystemTablesConfigurationErr.InternalServerException(x)
+      Err(msg) => return PutSystemTablesConfigurationErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return PutSystemTablesConfigurationErr.ThrottlingException(x)
+      Err(msg) => return PutSystemTablesConfigurationErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return PutSystemTablesConfigurationErr.ValidationException(x)
+      Err(msg) => return PutSystemTablesConfigurationErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutSystemTablesConfigurationErr.Api(restjson.api_error(resp, body))
+}
+
+/// Enables or disables system tables for one or more Amazon EMR platforms
+/// in your account in the current Region. System tables store Amazon EMR
+/// operational data as Apache Iceberg tables in Amazon S3 Tables in your
+/// account. For each platform in the request, the operation replaces that
+/// platform's system tables configuration; platforms that you don't specify
+/// are unchanged. The operation isn't atomic across platforms: if it
+/// returns an error, some of the platforms in the request might already be
+/// updated. Call GetSystemTablesConfiguration to see the current
+/// configuration of each platform before you retry. Tables are set up
+/// asynchronously: a table that you enable reports PROVISIONING until it is
+/// ready. Use GetSystemTablesConfiguration to check its status. If the
+/// storage for your system tables is still transitioning after a recent
+/// deletion, the operation returns a ConflictException . Wait a few minutes
+/// and retry.
+pub fn (c: Client) put_system_tables_configuration(input: PutSystemTablesConfigurationInput) -> PutSystemTablesConfigurationOutput ! PutSystemTablesConfigurationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_system_tables_configuration(c.params, input)) ?? e => return Err(PutSystemTablesConfigurationErr.InvalidInput(e))
+  var req = serialize_put_system_tables_configuration(ep, input, "") ?? e => return Err(PutSystemTablesConfigurationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutSystemTablesConfigurationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_system_tables_configuration_error(resp))
+  }
+  deserialize_put_system_tables_configuration(resp) ?? e => Err(PutSystemTablesConfigurationErr.Deserialize(e))
 }
 
 pub fn endpoint_params_remove_auto_scaling_policy(base: EndpointParameters, input: RemoveAutoScalingPolicyInput) -> EndpointParameters {

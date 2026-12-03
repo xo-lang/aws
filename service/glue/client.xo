@@ -903,6 +903,36 @@ fn from_json_assets_export_result(v: json.Value) -> AssetsExportResult ! Str {
   Ok(out)
 }
 
+fn json_of_assets_sync_configuration(v: AssetsSyncConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.status {
+    fs.push(("Status", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.refresh_interval_minutes {
+    fs.push(("RefreshIntervalMinutes", json.Value.Int(x)))
+  }
+  if let Some(x) = v.managed_crawler_details {
+    fs.push(("ManagedCrawlerDetails", json_of_managed_crawler_details(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_assets_sync_configuration(v: json.Value) -> AssetsSyncConfiguration ! Str {
+  var out = AssetsSyncConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Status" => out.status = SyncStatus.from(jsonv.read_str(fv)?)
+      "RefreshIntervalMinutes" => out.refresh_interval_minutes = jsonv.read_int(fv)?
+      "ManagedCrawlerDetails" => out.managed_crawler_details = from_json_managed_crawler_details(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_associate_glossary_terms_request(v: AssociateGlossaryTermsRequest) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.asset_identifier {
@@ -1116,6 +1146,9 @@ fn json_of_authentication_configuration(v: AuthenticationConfiguration) -> json.
   if let Some(x) = v.kms_key_arn {
     fs.push(("KmsKeyArn", json.Value.Str(x)))
   }
+  if let Some(x) = v.credential_broker_properties {
+    fs.push(("CredentialBrokerProperties", json_of_credential_broker_properties(x)))
+  }
   if let Some(x) = v.o_auth2_properties {
     fs.push(("OAuth2Properties", json_of_o_auth2_properties(x)))
   }
@@ -1132,6 +1165,7 @@ fn from_json_authentication_configuration(v: json.Value) -> AuthenticationConfig
       "AuthenticationType" => out.authentication_type = AuthenticationType.from(jsonv.read_str(fv)?)
       "SecretArn" => out.secret_arn = jsonv.read_str(fv)?
       "KmsKeyArn" => out.kms_key_arn = jsonv.read_str(fv)?
+      "CredentialBrokerProperties" => out.credential_broker_properties = from_json_credential_broker_properties(fv)?
       "OAuth2Properties" => out.o_auth2_properties = from_json_o_auth2_properties(fv)?
       _ => {}
     }
@@ -1153,6 +1187,9 @@ fn json_of_authentication_configuration_input(v: AuthenticationConfigurationInpu
   if let Some(x) = v.kms_key_arn {
     fs.push(("KmsKeyArn", json.Value.Str(x)))
   }
+  if let Some(x) = v.credential_broker_properties {
+    fs.push(("CredentialBrokerProperties", json_of_credential_broker_properties(x)))
+  }
   if let Some(x) = v.basic_authentication_credentials {
     fs.push(("BasicAuthenticationCredentials", json_of_basic_authentication_credentials(x)))
   }
@@ -1173,6 +1210,7 @@ fn from_json_authentication_configuration_input(v: json.Value) -> Authentication
       "OAuth2Properties" => out.o_auth2_properties = from_json_o_auth2_properties_input(fv)?
       "SecretArn" => out.secret_arn = jsonv.read_str(fv)?
       "KmsKeyArn" => out.kms_key_arn = jsonv.read_str(fv)?
+      "CredentialBrokerProperties" => out.credential_broker_properties = from_json_credential_broker_properties(fv)?
       "BasicAuthenticationCredentials" => out.basic_authentication_credentials = from_json_basic_authentication_credentials(fv)?
       "CustomAuthenticationCredentials" => out.custom_authentication_credentials = from_json_credential_map(fv)?
       _ => {}
@@ -3558,6 +3596,48 @@ fn from_json_catalog_delta_source(v: json.Value) -> CatalogDeltaSource ! Str {
       "OutputSchemas" => out.output_schemas = from_json_glue_schemas(fv)?
       _ => {}
     }
+  }
+  Ok(out)
+}
+
+fn json_of_catalog_discovery_error(v: CatalogDiscoveryError) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.error_code {
+    fs.push(("ErrorCode", json.Value.Str(x)))
+  }
+  if let Some(x) = v.error_message {
+    fs.push(("ErrorMessage", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_catalog_discovery_error(v: json.Value) -> CatalogDiscoveryError ! Str {
+  var out = CatalogDiscoveryError{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "ErrorCode" => out.error_code = jsonv.read_str(fv)?
+      "ErrorMessage" => out.error_message = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_catalog_discovery_errors(v: List[CatalogDiscoveryError]) -> json.Value {
+  json.Value.List(v.map(fn(x: CatalogDiscoveryError) -> json.Value { json_of_catalog_discovery_error(x) }))
+}
+
+fn from_json_catalog_discovery_errors(v: json.Value) -> List[CatalogDiscoveryError] ! Str {
+  var out: List[CatalogDiscoveryError] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_catalog_discovery_error(fv)?)
   }
   Ok(out)
 }
@@ -6786,6 +6866,15 @@ fn json_of_crawler_metrics(v: CrawlerMetrics) -> json.Value {
   if let Some(x) = v.tables_deleted {
     fs.push(("TablesDeleted", json.Value.Int(x)))
   }
+  if let Some(x) = v.assets_created {
+    fs.push(("AssetsCreated", json.Value.Int(x)))
+  }
+  if let Some(x) = v.assets_updated {
+    fs.push(("AssetsUpdated", json.Value.Int(x)))
+  }
+  if let Some(x) = v.assets_deleted {
+    fs.push(("AssetsDeleted", json.Value.Int(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -6804,6 +6893,9 @@ fn from_json_crawler_metrics(v: json.Value) -> CrawlerMetrics ! Str {
       "TablesCreated" => out.tables_created = jsonv.read_int(fv)?
       "TablesUpdated" => out.tables_updated = jsonv.read_int(fv)?
       "TablesDeleted" => out.tables_deleted = jsonv.read_int(fv)?
+      "AssetsCreated" => out.assets_created = jsonv.read_int(fv)?
+      "AssetsUpdated" => out.assets_updated = jsonv.read_int(fv)?
+      "AssetsDeleted" => out.assets_deleted = jsonv.read_int(fv)?
       _ => {}
     }
   }
@@ -6956,6 +7048,9 @@ fn json_of_crawler_targets(v: CrawlerTargets) -> json.Value {
   if let Some(x) = v.hudi_targets {
     fs.push(("HudiTargets", json_of_hudi_target_list(x)))
   }
+  if let Some(x) = v.lineage_targets {
+    fs.push(("LineageTargets", json_of_lineage_target_list(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -6974,6 +7069,7 @@ fn from_json_crawler_targets(v: json.Value) -> CrawlerTargets ! Str {
       "DeltaTargets" => out.delta_targets = from_json_delta_target_list(fv)?
       "IcebergTargets" => out.iceberg_targets = from_json_iceberg_target_list(fv)?
       "HudiTargets" => out.hudi_targets = from_json_hudi_target_list(fv)?
+      "LineageTargets" => out.lineage_targets = from_json_lineage_target_list(fv)?
       _ => {}
     }
   }
@@ -9495,6 +9591,36 @@ fn from_json_create_xml_classifier_request(v: json.Value) -> CreateXMLClassifier
   Ok(out)
 }
 
+fn json_of_credential_broker_properties(v: CredentialBrokerProperties) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.credential_provider_arn {
+    fs.push(("CredentialProviderArn", json.Value.Str(x)))
+  }
+  if let Some(x) = v.o_auth2_grant_type {
+    fs.push(("OAuth2GrantType", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.scopes {
+    fs.push(("Scopes", json_of_scopes(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_credential_broker_properties(v: json.Value) -> CredentialBrokerProperties ! Str {
+  var out = CredentialBrokerProperties{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "CredentialProviderArn" => out.credential_provider_arn = jsonv.read_str(fv)?
+      "OAuth2GrantType" => out.o_auth2_grant_type = OAuth2GrantType.from(jsonv.read_str(fv)?)
+      "Scopes" => out.scopes = from_json_scopes(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_credential_map(v: Map[Str, Str]) -> json.Value {
   json.Value.Object(v.entries().map(fn(e: (Str, Str)) -> (Str, json.Value) { (e.0, json.Value.Str(e.1)) }))
 }
@@ -10577,6 +10703,54 @@ fn from_json_data_quality_evaluation_run_additional_run_options(v: json.Value) -
       "ObservationMode" => out.observation_mode = ObservationMode.from(jsonv.read_str(fv)?)
       "DataQualityRuleResults" => out.data_quality_rule_results = from_json_data_quality_rule_results_options(fv)?
       "ObservationResults" => out.observation_results = from_json_observation_results_options(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_data_quality_export(v: DataQualityExport) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.s3_tables_export {
+    fs.push(("S3TablesExport", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_data_quality_export(v: json.Value) -> DataQualityExport ! Str {
+  var out = DataQualityExport{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "S3TablesExport" => out.s3_tables_export = ExportSetting.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_data_quality_export_result(v: DataQualityExportResult) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.s3_tables_export {
+    fs.push(("S3TablesExport", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.s3_tables_export_state {
+    fs.push(("S3TablesExportState", json_of_s3_tables_export_state(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_data_quality_export_result(v: json.Value) -> DataQualityExportResult ! Str {
+  var out = DataQualityExportResult{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "S3TablesExport" => out.s3_tables_export = ExportSetting.from(jsonv.read_str(fv)?)
+      "S3TablesExportState" => out.s3_tables_export_state = from_json_s3_tables_export_state(fv)?
       _ => {}
     }
   }
@@ -12197,6 +12371,9 @@ fn json_of_delete_attachment_response(v: DeleteAttachmentResponse) -> json.Value
   if let Some(x) = v.item_id {
     fs.push(("ItemId", json.Value.Str(x)))
   }
+  if let Some(x) = v.attachment_name {
+    fs.push(("AttachmentName", json.Value.Str(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -12210,6 +12387,7 @@ fn from_json_delete_attachment_response(v: json.Value) -> DeleteAttachmentRespon
       "AssetId" => out.asset_id = jsonv.read_str(fv)?
       "IterableFormName" => out.iterable_form_name = jsonv.read_str(fv)?
       "ItemId" => out.item_id = jsonv.read_str(fv)?
+      "AttachmentName" => out.attachment_name = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -13999,189 +14177,6 @@ fn json_of_describe_inbound_integrations_request(v: DescribeInboundIntegrationsR
   }
   if let Some(x) = v.target_arn {
     fs.push(("TargetArn", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_inbound_integrations_request(v: json.Value) -> DescribeInboundIntegrationsRequest ! Str {
-  var out = DescribeInboundIntegrationsRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "IntegrationArn" => out.integration_arn = jsonv.read_str(fv)?
-      "Marker" => out.marker = jsonv.read_str(fv)?
-      "MaxRecords" => out.max_records = jsonv.read_int(fv)?
-      "TargetArn" => out.target_arn = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_inbound_integrations_response(v: DescribeInboundIntegrationsResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.inbound_integrations {
-    fs.push(("InboundIntegrations", json_of_inbound_integrations_list(x)))
-  }
-  if let Some(x) = v.marker {
-    fs.push(("Marker", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_inbound_integrations_response(v: json.Value) -> DescribeInboundIntegrationsResponse ! Str {
-  var out = DescribeInboundIntegrationsResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "InboundIntegrations" => out.inbound_integrations = from_json_inbound_integrations_list(fv)?
-      "Marker" => out.marker = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_integrations_request(v: DescribeIntegrationsRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.integration_identifier {
-    fs.push(("IntegrationIdentifier", json.Value.Str(x)))
-  }
-  if let Some(x) = v.marker {
-    fs.push(("Marker", json.Value.Str(x)))
-  }
-  if let Some(x) = v.max_records {
-    fs.push(("MaxRecords", json.Value.Int(x)))
-  }
-  if let Some(x) = v.filters {
-    fs.push(("Filters", json_of_integration_filter_list(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_integrations_request(v: json.Value) -> DescribeIntegrationsRequest ! Str {
-  var out = DescribeIntegrationsRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "IntegrationIdentifier" => out.integration_identifier = jsonv.read_str(fv)?
-      "Marker" => out.marker = jsonv.read_str(fv)?
-      "MaxRecords" => out.max_records = jsonv.read_int(fv)?
-      "Filters" => out.filters = from_json_integration_filter_list(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_integrations_response(v: DescribeIntegrationsResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.integrations {
-    fs.push(("Integrations", json_of_integrations_list(x)))
-  }
-  if let Some(x) = v.marker {
-    fs.push(("Marker", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_integrations_response(v: json.Value) -> DescribeIntegrationsResponse ! Str {
-  var out = DescribeIntegrationsResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "Integrations" => out.integrations = from_json_integrations_list(fv)?
-      "Marker" => out.marker = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_dev_endpoint(v: DevEndpoint) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.endpoint_name {
-    fs.push(("EndpointName", json.Value.Str(x)))
-  }
-  if let Some(x) = v.role_arn {
-    fs.push(("RoleArn", json.Value.Str(x)))
-  }
-  if let Some(x) = v.security_group_ids {
-    fs.push(("SecurityGroupIds", json_of_string_list(x)))
-  }
-  if let Some(x) = v.subnet_id {
-    fs.push(("SubnetId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.yarn_endpoint_address {
-    fs.push(("YarnEndpointAddress", json.Value.Str(x)))
-  }
-  if let Some(x) = v.private_address {
-    fs.push(("PrivateAddress", json.Value.Str(x)))
-  }
-  if let Some(x) = v.zeppelin_remote_spark_interpreter_port {
-    fs.push(("ZeppelinRemoteSparkInterpreterPort", json.Value.Int(x)))
-  }
-  if let Some(x) = v.public_address {
-    fs.push(("PublicAddress", json.Value.Str(x)))
-  }
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Str(x)))
-  }
-  if let Some(x) = v.worker_type {
-    fs.push(("WorkerType", json.Value.Str(x.value())))
-  }
-  if let Some(x) = v.glue_version {
-    fs.push(("GlueVersion", json.Value.Str(x)))
-  }
-  if let Some(x) = v.number_of_workers {
-    fs.push(("NumberOfWorkers", json.Value.Int(x)))
-  }
-  if let Some(x) = v.number_of_nodes {
-    fs.push(("NumberOfNodes", json.Value.Int(x)))
-  }
-  if let Some(x) = v.availability_zone {
-    fs.push(("AvailabilityZone", json.Value.Str(x)))
-  }
-  if let Some(x) = v.vpc_id {
-    fs.push(("VpcId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.extra_python_libs_s3_path {
-    fs.push(("ExtraPythonLibsS3Path", json.Value.Str(x)))
-  }
-  if let Some(x) = v.extra_jars_s3_path {
-    fs.push(("ExtraJarsS3Path", json.Value.Str(x)))
-  }
-  if let Some(x) = v.failure_reason {
-    fs.push(("FailureReason", json.Value.Str(x)))
-  }
-  if let Some(x) = v.last_update_status {
-    fs.push(("LastUpdateStatus", json.Value.Str(x)))
-  }
-  if let Some(x) = v.created_timestamp {
-    fs.push(("CreatedTimestamp", jsonv.time(x, "epoch-seconds")))
-  }
-  if let Some(x) = v.last_modified_timestamp {
-    fs.push(("LastModifiedTimestamp", jsonv.time(x, "epoch-seconds")))
-  }
-  if let Some(x) = v.public_key {
-    fs.push(("PublicKey", json.Value.Str(x)))
-  }
-  if let Some(x) = v.public_keys {
-    fs.push(("PublicKeys", json_of_public_keys_list(x)))
-  }
-  if let Some(x) = v.security_configuration {
-    fs.push(("SecurityConfiguration", json.Value.Str(x)))
-  }
-  if let Some(x) = v.arguments {
-    fs.push(("Arguments", json_of_map_value(x)))
   }
   json.Value.Object(fs)
 }

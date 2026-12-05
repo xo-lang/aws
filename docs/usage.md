@@ -22,8 +22,13 @@ let cfg = config.load_default_config(os.env, os.fs, os.net, os.clock, os.rand)?
 let c = dynamodb.from_config(os.net, os.clock, os.rand, cfg)?
 ```
 
-`dynamodb.options_from_config(cfg)` returns the options instead, to
-change before `dynamodb.new` (`opts with {max_attempts: 5}`).
+`dynamodb.options_from_config(cfg)?` returns the options instead (a
+Result), to change before `dynamodb.new`:
+
+```
+let opts = dynamodb.options_from_config(cfg)? with {max_attempts: 5}
+let c = dynamodb.new(os.net, os.clock, os.rand, opts)?
+```
 
 ### Credentials
 
@@ -257,4 +262,19 @@ let c = sts.new(os.net, os.clock, os.rand, sts.Options{endpoint: "https://sts.te
 For an emulator, pass its URL as `endpoint` and a `Net` limited to the
 loopback host (`os.net.only(["127.0.0.1", "localhost"])`), as the
 LocalStack and MinIO tests do (`scripts/integration-localstack.sh`,
-`scripts/integration-minio.sh`).
+`scripts/integration-minio.sh`). S3's endpoint rules put the bucket in
+the path for an IP address endpoint, so no option is needed there; for
+a host name that cannot take a bucket subdomain, set
+`force_path_style: true`.
+
+```
+let net = os.net.only(["127.0.0.1", "localhost"])
+let c = s3.new(net, os.clock, os.rand, s3.Options{
+  region: "us-east-1",
+  credentials: credentials.static_provider("test", "test"),
+  endpoint: "http://127.0.0.1:4566",
+})?
+```
+
+With `config.load_default_config`, `AWS_ENDPOINT_URL` sets the endpoint
+(`integration/config_test.xo`).

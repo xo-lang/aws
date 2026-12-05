@@ -151,8 +151,9 @@ fn main(os: Os) -> () ! Error {
 
 `s3.new` takes `s3.Options` directly (region, credentials such as
 `credentials.static_provider`, an endpoint for a local emulator), and
-`s3.options_from_config(cfg)` gives the options to adjust with `with`
-first.
+`s3.options_from_config(cfg)?` gives the options to adjust with `with`
+first (an error when the configuration has no credentials or no
+region).
 
 Each operation is a method that returns its output or a typed error, one
 variant per modeled error plus `Api`, `Send`, `InvalidInput` and

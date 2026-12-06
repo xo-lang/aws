@@ -6,6 +6,16 @@ compatibility); a generator fix lists the service modules it touches.
 
 ## Unreleased
 
+Fix (291 modules, Xo 0.58 and later): every module that still required
+the core at v0.3.0 (290 services and `fileio`) gets a patch tag requiring
+v0.4.2. On Xo 0.58 the v0.3.0 core and the old service tags fail `xo
+check` (XO0701: an open `Clock`/`Rand` passed where decision 0690 pins
+`Clock[clock]`/`Rand[rand]`); the code on main already had the fix, only
+the requires and the tags were missing. A service at v0.3.0 becomes
+v0.3.1 (sqs, dynamodb, ...); `xo get github.com/xo-lang/aws/service/NAME`
+picks it up. Services already on the v0.4 core line are unchanged.
+
+
 ## v0.3.1
 
 Fix (core module, `transport`): the retry classification of

@@ -74,7 +74,10 @@ fixtures must hold only invented values.
 - `scripts/check-public.sh`, run before every push, fails on: account ids
   other than `123456789012`, key ids other than the invented ones, ARNs
   with another account, IP addresses outside documentation and loopback
-  ranges, `/Users/` or `/home/` paths, and email addresses; plus gitleaks
+  ranges, `/Users/` or `/home/` paths, and email addresses (an address at
+  an RFC 2606 documentation domain, example.com, .org, .net or a
+  subdomain of one, is allowed; `scripts/check-public-test.sh` holds the
+  cases and runs in the models workflow's hygiene step); plus gitleaks
   over the whole history (default rules, or the Xo publish tools' config
   when present).
 

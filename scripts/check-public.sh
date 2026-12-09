@@ -65,8 +65,12 @@ ALLOW_ACCOUNTS='123456789012|111122223333|444455556666|555566667777|999999999999
 ALLOW_IPS='10\.0\.0\.0|10\.0\.1\.0|10\.1\.0\.0|10\.2\.0\.0|10\.3\.0\.0|10\.24\.34\.0|100\.68\.0\.0|100\.68\.0\.18|169\.254\.0\.0|169\.254\.1\.0|169\.254\.2\.0|169\.254\.3\.0|169\.254\.4\.0|169\.254\.5\.0|169\.254\.169\.252|169\.254\.169\.253|172\.16\.0\.0|224\.0\.0\.0'
 #   Grantees@email.com  models/s3: PutBucketAcl, PutBucketLogging, PutObjectAcl docs
 #   xyz@amazon.com, abc@amazon.com  models/s3: PutObjectAcl docs
-#   @example.com/.org/.net  reserved documentation domains (RFC 2606)
-ALLOW_EMAILS='Grantees@email\.com|xyz@amazon\.com|abc@amazon\.com|[A-Za-z0-9._%+-]+@example\.(com|org|net)'
+#   @example.com/.org/.net  reserved documentation domains (RFC 2606), and
+#                 their subdomains (models/sesv2: CreateContactList and
+#                 ReplyToAddresses docs, support-...@mail.example.com,
+#                 2026-12-09); the domain must end there, so
+#                 @example.com.evil.io or @example.community is still flagged
+ALLOW_EMAILS='Grantees@email\.com|xyz@amazon\.com|abc@amazon\.com|[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)*example\.(com|org|net)(\.?([^A-Za-z0-9.-]|$))'
 
 # the generated docs' other AWS values, exact, each cited to the pinned
 # models that carry it (scripts/public-placeholders.tsv, decision 0007)

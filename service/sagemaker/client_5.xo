@@ -8,6 +8,10 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+fn json_of_realtime_inference_instance_types(v: List[ProductionVariantInstanceType]) -> json.Value {
+  json.Value.List(v.map(fn(x: ProductionVariantInstanceType) -> json.Value { json.Value.Str(x.value()) }))
+}
+
 fn from_json_realtime_inference_instance_types(v: json.Value) -> List[ProductionVariantInstanceType] ! Str {
   var out: List[ProductionVariantInstanceType] = []
   for fv in jsonv.items(v)? {
@@ -890,6 +894,9 @@ fn json_of_reserved_capacity_offering(v: ReservedCapacityOffering) -> json.Value
   if let Some(x) = v.availability_zone {
     fs.push(("AvailabilityZone", json.Value.Str(x)))
   }
+  if let Some(x) = v.availability_zone_id {
+    fs.push(("AvailabilityZoneId", json.Value.Str(x)))
+  }
   if let Some(x) = v.duration_hours {
     fs.push(("DurationHours", json.Value.Int(x)))
   }
@@ -924,6 +931,7 @@ fn from_json_reserved_capacity_offering(v: json.Value) -> ReservedCapacityOfferi
       "InstanceType" => out.instance_type = ReservedCapacityInstanceType.from(jsonv.read_str(fv)?)
       "InstanceCount" => out.instance_count = jsonv.read_int(fv)?
       "AvailabilityZone" => out.availability_zone = jsonv.read_str(fv)?
+      "AvailabilityZoneId" => out.availability_zone_id = jsonv.read_str(fv)?
       "DurationHours" => out.duration_hours = jsonv.read_int(fv)?
       "DurationMinutes" => out.duration_minutes = jsonv.read_int(fv)?
       "StartTime" => out.start_time = jsonv.read_time(fv, "epoch-seconds")?
@@ -1086,6 +1094,48 @@ fn from_json_resource_already_exists(v: json.Value) -> ResourceAlreadyExists ! S
       "Message" => out.message = jsonv.read_str(fv)?
       _ => {}
     }
+  }
+  Ok(out)
+}
+
+fn json_of_resource_association(v: ResourceAssociation) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.target_resource {
+    fs.push(("TargetResource", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.status {
+    fs.push(("Status", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_resource_association(v: json.Value) -> ResourceAssociation ! Str {
+  var out = ResourceAssociation{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "TargetResource" => out.target_resource = SageMakerResourceName.from(jsonv.read_str(fv)?)
+      "Status" => out.status = ResourceAssociationStatus.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_resource_associations(v: List[ResourceAssociation]) -> json.Value {
+  json.Value.List(v.map(fn(x: ResourceAssociation) -> json.Value { json_of_resource_association(x) }))
+}
+
+fn from_json_resource_associations(v: json.Value) -> List[ResourceAssociation] ! Str {
+  var out: List[ResourceAssociation] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_resource_association(fv)?)
   }
   Ok(out)
 }
@@ -4591,6 +4641,9 @@ fn json_of_studio_web_portal_settings(v: StudioWebPortalSettings) -> json.Value 
   if let Some(x) = v.execution_role_session_name_mode {
     fs.push(("ExecutionRoleSessionNameMode", json.Value.Str(x.value())))
   }
+  if let Some(x) = v.hidden_space_features {
+    fs.push(("HiddenSpaceFeatures", json_of_hidden_space_features_list(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -4606,6 +4659,7 @@ fn from_json_studio_web_portal_settings(v: json.Value) -> StudioWebPortalSetting
       "HiddenInstanceTypes" => out.hidden_instance_types = from_json_hidden_instance_types_list(fv)?
       "HiddenSageMakerImageVersionAliases" => out.hidden_sage_maker_image_version_aliases = from_json_hidden_sage_maker_image_version_aliases_list(fv)?
       "ExecutionRoleSessionNameMode" => out.execution_role_session_name_mode = ExecutionRoleSessionNameMode.from(jsonv.read_str(fv)?)
+      "HiddenSpaceFeatures" => out.hidden_space_features = from_json_hidden_space_features_list(fv)?
       _ => {}
     }
   }
@@ -6176,6 +6230,9 @@ fn json_of_training_plan_offering(v: TrainingPlanOffering) -> json.Value {
   if let Some(x) = v.target_resources {
     fs.push(("TargetResources", json_of_sage_maker_resource_names(x)))
   }
+  if let Some(x) = v.eligible_resources {
+    fs.push(("EligibleResources", json_of_sage_maker_resource_names(x)))
+  }
   if let Some(x) = v.requested_start_time_after {
     fs.push(("RequestedStartTimeAfter", jsonv.time(x, "epoch-seconds")))
   }
@@ -6209,6 +6266,7 @@ fn from_json_training_plan_offering(v: json.Value) -> TrainingPlanOffering ! Str
     match k {
       "TrainingPlanOfferingId" => out.training_plan_offering_id = jsonv.read_str(fv)?
       "TargetResources" => out.target_resources = from_json_sage_maker_resource_names(fv)?
+      "EligibleResources" => out.eligible_resources = from_json_sage_maker_resource_names(fv)?
       "RequestedStartTimeAfter" => out.requested_start_time_after = jsonv.read_time(fv, "epoch-seconds")?
       "RequestedEndTimeBefore" => out.requested_end_time_before = jsonv.read_time(fv, "epoch-seconds")?
       "DurationHours" => out.duration_hours = jsonv.read_int(fv)?
@@ -10866,6 +10924,66 @@ fn from_json_update_training_job_response(v: json.Value) -> UpdateTrainingJobRes
   Ok(out)
 }
 
+fn json_of_update_training_plan_request(v: UpdateTrainingPlanRequest) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.training_plan_arn {
+    fs.push(("TrainingPlanArn", json.Value.Str(x)))
+  }
+  if let Some(x) = v.target_resources {
+    fs.push(("TargetResources", json_of_sage_maker_resource_names(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_update_training_plan_request(v: json.Value) -> UpdateTrainingPlanRequest ! Str {
+  var out = UpdateTrainingPlanRequest{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "TrainingPlanArn" => out.training_plan_arn = jsonv.read_str(fv)?
+      "TargetResources" => out.target_resources = from_json_sage_maker_resource_names(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_update_training_plan_response(v: UpdateTrainingPlanResponse) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.training_plan_arn {
+    fs.push(("TrainingPlanArn", json.Value.Str(x)))
+  }
+  if let Some(x) = v.status {
+    fs.push(("Status", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.target_resources {
+    fs.push(("TargetResources", json_of_sage_maker_resource_names(x)))
+  }
+  if let Some(x) = v.resource_associations {
+    fs.push(("ResourceAssociations", json_of_resource_associations(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_update_training_plan_response(v: json.Value) -> UpdateTrainingPlanResponse ! Str {
+  var out = UpdateTrainingPlanResponse{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "TrainingPlanArn" => out.training_plan_arn = jsonv.read_str(fv)?
+      "Status" => out.status = TrainingPlanStatus.from(jsonv.read_str(fv)?)
+      "TargetResources" => out.target_resources = from_json_sage_maker_resource_names(fv)?
+      "ResourceAssociations" => out.resource_associations = from_json_resource_associations(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_update_trial_component_request(v: UpdateTrialComponentRequest) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.trial_component_name {
@@ -13533,99 +13651,4 @@ pub fn deserialize_create_ai_benchmark_job_error(resp: http.Response) -> CreateA
     _ => {}
   }
   CreateAIBenchmarkJobErr.Api(restjson.api_error(resp, body))
-}
-
-/// Creates a benchmark job that runs performance benchmarks against
-/// inference infrastructure using a predefined AI workload configuration.
-/// The benchmark job measures metrics such as latency, throughput, and cost
-/// for your generative AI inference endpoints.
-pub fn (c: Client) create_ai_benchmark_job(input: CreateAIBenchmarkJobRequest) -> CreateAIBenchmarkJobResponse ! CreateAIBenchmarkJobErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_create_ai_benchmark_job(c.params, input)) ?? e => return Err(CreateAIBenchmarkJobErr.InvalidInput(e))
-  var req = serialize_create_ai_benchmark_job(ep, input, "") ?? e => return Err(CreateAIBenchmarkJobErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateAIBenchmarkJobErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_create_ai_benchmark_job_error(resp))
-  }
-  deserialize_create_ai_benchmark_job(resp) ?? e => Err(CreateAIBenchmarkJobErr.Deserialize(e))
-}
-
-pub fn endpoint_params_create_ai_recommendation_job(base: EndpointParameters, input: CreateAIRecommendationJobRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of CreateAIRecommendationJob.
-pub fn serialize_create_ai_recommendation_job(ep: rest.Endpoint, input: CreateAIRecommendationJobRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.ai_recommendation_job_name {
-    fs.push(("AIRecommendationJobName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.model_source {
-    fs.push(("ModelSource", json_of_ai_model_source(x)))
-  }
-  if let Some(x) = input.output_config {
-    fs.push(("OutputConfig", json_of_ai_recommendation_output_config(x)))
-  }
-  if let Some(x) = input.ai_workload_config_identifier {
-    fs.push(("AIWorkloadConfigIdentifier", json.Value.Str(x)))
-  }
-  if let Some(x) = input.performance_target {
-    fs.push(("PerformanceTarget", json_of_ai_recommendation_performance_target(x)))
-  }
-  if let Some(x) = input.role_arn {
-    fs.push(("RoleArn", json.Value.Str(x)))
-  }
-  if let Some(x) = input.inference_specification {
-    fs.push(("InferenceSpecification", json_of_ai_recommendation_inference_specification(x)))
-  }
-  if let Some(x) = input.optimize_model {
-    fs.push(("OptimizeModel", json.Value.Bool(x)))
-  }
-  if let Some(x) = input.compute_spec {
-    fs.push(("ComputeSpec", json_of_ai_recommendation_compute_spec(x)))
-  }
-  if let Some(x) = input.adapter_source {
-    fs.push(("AdapterSource", json_of_ai_adapter_source(x)))
-  }
-  if let Some(x) = input.tags {
-    fs.push(("Tags", json_of_tag_list(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "SageMaker.CreateAIRecommendationJob"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_create_ai_recommendation_job(resp: http.Response) -> CreateAIRecommendationJobResponse ! Str {
-  var out = CreateAIRecommendationJobResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AIRecommendationJobArn" => out.ai_recommendation_job_arn = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
 }

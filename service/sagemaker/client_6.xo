@@ -8,6 +8,101 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Creates a benchmark job that runs performance benchmarks against
+/// inference infrastructure using a predefined AI workload configuration.
+/// The benchmark job measures metrics such as latency, throughput, and cost
+/// for your generative AI inference endpoints.
+pub fn (c: Client) create_ai_benchmark_job(input: CreateAIBenchmarkJobRequest) -> CreateAIBenchmarkJobResponse ! CreateAIBenchmarkJobErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_ai_benchmark_job(c.params, input)) ?? e => return Err(CreateAIBenchmarkJobErr.InvalidInput(e))
+  var req = serialize_create_ai_benchmark_job(ep, input, "") ?? e => return Err(CreateAIBenchmarkJobErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateAIBenchmarkJobErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_ai_benchmark_job_error(resp))
+  }
+  deserialize_create_ai_benchmark_job(resp) ?? e => Err(CreateAIBenchmarkJobErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_ai_recommendation_job(base: EndpointParameters, input: CreateAIRecommendationJobRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateAIRecommendationJob.
+pub fn serialize_create_ai_recommendation_job(ep: rest.Endpoint, input: CreateAIRecommendationJobRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.ai_recommendation_job_name {
+    fs.push(("AIRecommendationJobName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.model_source {
+    fs.push(("ModelSource", json_of_ai_model_source(x)))
+  }
+  if let Some(x) = input.output_config {
+    fs.push(("OutputConfig", json_of_ai_recommendation_output_config(x)))
+  }
+  if let Some(x) = input.ai_workload_config_identifier {
+    fs.push(("AIWorkloadConfigIdentifier", json.Value.Str(x)))
+  }
+  if let Some(x) = input.performance_target {
+    fs.push(("PerformanceTarget", json_of_ai_recommendation_performance_target(x)))
+  }
+  if let Some(x) = input.role_arn {
+    fs.push(("RoleArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.inference_specification {
+    fs.push(("InferenceSpecification", json_of_ai_recommendation_inference_specification(x)))
+  }
+  if let Some(x) = input.optimize_model {
+    fs.push(("OptimizeModel", json.Value.Bool(x)))
+  }
+  if let Some(x) = input.compute_spec {
+    fs.push(("ComputeSpec", json_of_ai_recommendation_compute_spec(x)))
+  }
+  if let Some(x) = input.adapter_source {
+    fs.push(("AdapterSource", json_of_ai_adapter_source(x)))
+  }
+  if let Some(x) = input.tags {
+    fs.push(("Tags", json_of_tag_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "SageMaker.CreateAIRecommendationJob"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_ai_recommendation_job(resp: http.Response) -> CreateAIRecommendationJobResponse ! Str {
+  var out = CreateAIRecommendationJobResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "AIRecommendationJobArn" => out.ai_recommendation_job_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 /// The errors of CreateAIRecommendationJob.
 pub enum CreateAIRecommendationJobErr {
   ResourceInUse(e: ResourceInUse)
@@ -8990,19 +9085,21 @@ pub fn deserialize_create_training_plan_error(resp: http.Response) -> CreateTrai
 /// created for specific resources such as SageMaker Training Jobs or
 /// SageMaker HyperPod clusters, automatically provisioning resources,
 /// setting up infrastructure, executing workloads, and handling
-/// infrastructure failures. Plan creation workflow Users search for
-/// available plan offerings based on their requirements (e.g., instance
-/// type, count, start time, duration) using the SearchTrainingPlanOfferings
-/// API operation. They create a plan that best matches their needs using
-/// the ID of the plan offering they want to use. After successful upfront
-/// payment, the plan's status becomes Scheduled . The plan can be used to:
-/// Queue training jobs. Allocate to an instance group of a SageMaker
-/// HyperPod cluster. When the plan start date arrives, it becomes Active .
-/// Based on available reserved capacity: Training jobs are launched.
-/// Instance groups are provisioned. Plan composition A plan can consist of
-/// one or more Reserved Capacities, each defined by a specific instance
-/// type, quantity, Availability Zone, duration, and start and end times.
-/// For more information about Reserved Capacity, see
+/// infrastructure failures. After you create a plan, you can associate it
+/// with more target resources by using UpdateTrainingPlan , so that several
+/// types of workloads can use one plan's capacity. Plan creation workflow
+/// Users search for available plan offerings based on their requirements
+/// (e.g., instance type, count, start time, duration) using the
+/// SearchTrainingPlanOfferings API operation. They create a plan that best
+/// matches their needs using the ID of the plan offering they want to use.
+/// After successful upfront payment, the plan's status becomes Scheduled .
+/// The plan can be used to: Queue training jobs. Allocate to an instance
+/// group of a SageMaker HyperPod cluster. When the plan start date arrives,
+/// it becomes Active . Based on available reserved capacity: Training jobs
+/// are launched. Instance groups are provisioned. Plan composition A plan
+/// can consist of one or more Reserved Capacities, each defined by a
+/// specific instance type, quantity, Availability Zone, duration, and start
+/// and end times. For more information about Reserved Capacity, see
 /// ReservedCapacitySummary .
 pub fn (c: Client) create_training_plan(input: CreateTrainingPlanRequest) -> CreateTrainingPlanResponse ! CreateTrainingPlanErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_create_training_plan(c.params, input)) ?? e => return Err(CreateTrainingPlanErr.InvalidInput(e))
@@ -11366,112 +11463,4 @@ pub fn deserialize_delete_compilation_job_error(resp: http.Response) -> DeleteCo
     _ => {}
   }
   DeleteCompilationJobErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes the specified compilation job. This action deletes only the
-/// compilation job resource in Amazon SageMaker AI. It doesn't delete other
-/// resources that are related to that job, such as the model artifacts that
-/// the job creates, the compilation logs in CloudWatch, the compiled model,
-/// or the IAM role. You can delete a compilation job only if its current
-/// status is COMPLETED , FAILED , or STOPPED . If the job status is
-/// STARTING or INPROGRESS , stop the job, and then delete it after its
-/// status becomes STOPPED .
-pub fn (c: Client) delete_compilation_job(input: DeleteCompilationJobRequest) -> () ! DeleteCompilationJobErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_compilation_job(c.params, input)) ?? e => return Err(DeleteCompilationJobErr.InvalidInput(e))
-  var req = serialize_delete_compilation_job(ep, input, "") ?? e => return Err(DeleteCompilationJobErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteCompilationJobErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_compilation_job_error(resp))
-  }
-  deserialize_delete_compilation_job(resp) ?? e => Err(DeleteCompilationJobErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_compute_quota(base: EndpointParameters, input: DeleteComputeQuotaRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteComputeQuota.
-pub fn serialize_delete_compute_quota(ep: rest.Endpoint, input: DeleteComputeQuotaRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.compute_quota_id {
-    fs.push(("ComputeQuotaId", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "SageMaker.DeleteComputeQuota"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_compute_quota(resp: http.Response) -> () ! Str {
-  let _ = resp
-  Ok(())
-}
-
-/// The errors of DeleteComputeQuota.
-pub enum DeleteComputeQuotaErr {
-  ResourceNotFound(e: ResourceNotFound)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteComputeQuotaErr) display() -> Str {
-  match e {
-    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_compute_quota_error(resp: http.Response) -> DeleteComputeQuotaErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
-      Ok(x) => return DeleteComputeQuotaErr.ResourceNotFound(x)
-      Err(msg) => return DeleteComputeQuotaErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteComputeQuotaErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes the compute allocation from the cluster.
-pub fn (c: Client) delete_compute_quota(input: DeleteComputeQuotaRequest) -> () ! DeleteComputeQuotaErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_compute_quota(c.params, input)) ?? e => return Err(DeleteComputeQuotaErr.InvalidInput(e))
-  var req = serialize_delete_compute_quota(ep, input, "") ?? e => return Err(DeleteComputeQuotaErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteComputeQuotaErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_compute_quota_error(resp))
-  }
-  deserialize_delete_compute_quota(resp) ?? e => Err(DeleteComputeQuotaErr.Deserialize(e))
 }

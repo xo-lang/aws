@@ -3174,6 +3174,9 @@ fn json_of_describe_smb_settings_output(v: DescribeSMBSettingsOutput) -> json.Va
   if let Some(x) = v.smb_local_groups {
     fs.push(("SMBLocalGroups", json_of_smb_local_groups(x)))
   }
+  if let Some(x) = v.smb_ldaps_settings {
+    fs.push(("SMBLdapsSettings", json_of_smb_ldaps_settings(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -3191,6 +3194,7 @@ fn from_json_describe_smb_settings_output(v: json.Value) -> DescribeSMBSettingsO
       "SMBSecurityStrategy" => out.smb_security_strategy = SMBSecurityStrategy.from(jsonv.read_str(fv)?)
       "FileSharesVisible" => out.file_shares_visible = jsonv.read_bool(fv)?
       "SMBLocalGroups" => out.smb_local_groups = from_json_smb_local_groups(fv)?
+      "SMBLdapsSettings" => out.smb_ldaps_settings = from_json_smb_ldaps_settings(fv)?
       _ => {}
     }
   }
@@ -5895,6 +5899,82 @@ fn from_json_smb_file_share_info_list(v: json.Value) -> List[SMBFileShareInfo] !
   Ok(out)
 }
 
+fn json_of_smb_ldaps_certificate_info(v: SMBLdapsCertificateInfo) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.common_name {
+    fs.push(("CommonName", json.Value.Str(x)))
+  }
+  if let Some(x) = v.issuer {
+    fs.push(("Issuer", json.Value.Str(x)))
+  }
+  if let Some(x) = v.expires_at {
+    fs.push(("ExpiresAt", jsonv.time(x, "epoch-seconds")))
+  }
+  if let Some(x) = v.imported_at {
+    fs.push(("ImportedAt", jsonv.time(x, "epoch-seconds")))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_smb_ldaps_certificate_info(v: json.Value) -> SMBLdapsCertificateInfo ! Str {
+  var out = SMBLdapsCertificateInfo{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "CommonName" => out.common_name = jsonv.read_str(fv)?
+      "Issuer" => out.issuer = jsonv.read_str(fv)?
+      "ExpiresAt" => out.expires_at = jsonv.read_time(fv, "epoch-seconds")?
+      "ImportedAt" => out.imported_at = jsonv.read_time(fv, "epoch-seconds")?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_smb_ldaps_certificate_info_list(v: List[SMBLdapsCertificateInfo]) -> json.Value {
+  json.Value.List(v.map(fn(x: SMBLdapsCertificateInfo) -> json.Value { json_of_smb_ldaps_certificate_info(x) }))
+}
+
+fn from_json_smb_ldaps_certificate_info_list(v: json.Value) -> List[SMBLdapsCertificateInfo] ! Str {
+  var out: List[SMBLdapsCertificateInfo] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_smb_ldaps_certificate_info(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_smb_ldaps_settings(v: SMBLdapsSettings) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.transport {
+    fs.push(("Transport", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.certificates {
+    fs.push(("Certificates", json_of_smb_ldaps_certificate_info_list(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_smb_ldaps_settings(v: json.Value) -> SMBLdapsSettings ! Str {
+  var out = SMBLdapsSettings{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Transport" => out.transport = LdapTransport.from(jsonv.read_str(fv)?)
+      "Certificates" => out.certificates = from_json_smb_ldaps_certificate_info_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_smb_local_groups(v: SMBLocalGroups) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.gateway_admins {
@@ -7104,6 +7184,9 @@ fn json_of_update_gateway_software_now_input(v: UpdateGatewaySoftwareNowInput) -
   if let Some(x) = v.gateway_arn {
     fs.push(("GatewayARN", json.Value.Str(x)))
   }
+  if let Some(x) = v.target_software_version {
+    fs.push(("TargetSoftwareVersion", json.Value.Str(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -7115,6 +7198,7 @@ fn from_json_update_gateway_software_now_input(v: json.Value) -> UpdateGatewaySo
     }
     match k {
       "GatewayARN" => out.gateway_arn = jsonv.read_str(fv)?
+      "TargetSoftwareVersion" => out.target_software_version = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -7125,6 +7209,9 @@ fn json_of_update_gateway_software_now_output(v: UpdateGatewaySoftwareNowOutput)
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.gateway_arn {
     fs.push(("GatewayARN", json.Value.Str(x)))
+  }
+  if let Some(x) = v.target_software_version {
+    fs.push(("TargetSoftwareVersion", json.Value.Str(x)))
   }
   json.Value.Object(fs)
 }
@@ -7137,6 +7224,7 @@ fn from_json_update_gateway_software_now_output(v: json.Value) -> UpdateGatewayS
     }
     match k {
       "GatewayARN" => out.gateway_arn = jsonv.read_str(fv)?
+      "TargetSoftwareVersion" => out.target_software_version = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -7467,6 +7555,58 @@ fn json_of_update_smb_file_share_visibility_output(v: UpdateSMBFileShareVisibili
 
 fn from_json_update_smb_file_share_visibility_output(v: json.Value) -> UpdateSMBFileShareVisibilityOutput ! Str {
   var out = UpdateSMBFileShareVisibilityOutput{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "GatewayARN" => out.gateway_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_update_smb_ldaps_settings_input(v: UpdateSMBLdapsSettingsInput) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.gateway_arn {
+    fs.push(("GatewayARN", json.Value.Str(x)))
+  }
+  if let Some(x) = v.transport {
+    fs.push(("Transport", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.ldaps_ca_certificate_bundle {
+    fs.push(("LdapsCaCertificateBundle", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_update_smb_ldaps_settings_input(v: json.Value) -> UpdateSMBLdapsSettingsInput ! Str {
+  var out = UpdateSMBLdapsSettingsInput{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "GatewayARN" => out.gateway_arn = jsonv.read_str(fv)?
+      "Transport" => out.transport = LdapTransport.from(jsonv.read_str(fv)?)
+      "LdapsCaCertificateBundle" => out.ldaps_ca_certificate_bundle = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_update_smb_ldaps_settings_output(v: UpdateSMBLdapsSettingsOutput) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.gateway_arn {
+    fs.push(("GatewayARN", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_update_smb_ldaps_settings_output(v: json.Value) -> UpdateSMBLdapsSettingsOutput ! Str {
+  var out = UpdateSMBLdapsSettingsOutput{}
   for (k, fv) in jsonv.fields(v)? {
     if fv == json.Value.Null {
       continue
@@ -13141,6 +13281,7 @@ pub fn deserialize_describe_smb_settings(resp: http.Response) -> DescribeSMBSett
       "SMBSecurityStrategy" => out.smb_security_strategy = SMBSecurityStrategy.from(jsonv.read_str(fv)?)
       "FileSharesVisible" => out.file_shares_visible = jsonv.read_bool(fv)?
       "SMBLocalGroups" => out.smb_local_groups = from_json_smb_local_groups(fv)?
+      "SMBLdapsSettings" => out.smb_ldaps_settings = from_json_smb_ldaps_settings(fv)?
       _ => {}
     }
   }
@@ -13201,115 +13342,4 @@ pub fn (c: Client) describe_smb_settings(input: DescribeSMBSettingsInput) -> Des
     return Err(deserialize_describe_smb_settings_error(resp))
   }
   deserialize_describe_smb_settings(resp) ?? e => Err(DescribeSMBSettingsErr.Deserialize(e))
-}
-
-pub fn endpoint_params_describe_snapshot_schedule(base: EndpointParameters, input: DescribeSnapshotScheduleInput) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DescribeSnapshotSchedule.
-pub fn serialize_describe_snapshot_schedule(ep: rest.Endpoint, input: DescribeSnapshotScheduleInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.volume_arn {
-    fs.push(("VolumeARN", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "StorageGateway_20130630.DescribeSnapshotSchedule"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_describe_snapshot_schedule(resp: http.Response) -> DescribeSnapshotScheduleOutput ! Str {
-  var out = DescribeSnapshotScheduleOutput{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "VolumeARN" => out.volume_arn = jsonv.read_str(fv)?
-      "StartAt" => out.start_at = jsonv.read_int(fv)?
-      "RecurrenceInHours" => out.recurrence_in_hours = jsonv.read_int(fv)?
-      "Description" => out.description = jsonv.read_str(fv)?
-      "Timezone" => out.timezone = jsonv.read_str(fv)?
-      "Tags" => out.tags = from_json_tags(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of DescribeSnapshotSchedule.
-pub enum DescribeSnapshotScheduleErr {
-  InternalServerError(e: InternalServerError)
-  InvalidGatewayRequestException(e: InvalidGatewayRequestException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DescribeSnapshotScheduleErr) display() -> Str {
-  match e {
-    InternalServerError(x) => "InternalServerError: ${x:?}"
-    InvalidGatewayRequestException(x) => "InvalidGatewayRequestException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_describe_snapshot_schedule_error(resp: http.Response) -> DescribeSnapshotScheduleErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InternalServerError" => match read_error_internal_server_error(resp, body) {
-      Ok(x) => return DescribeSnapshotScheduleErr.InternalServerError(x)
-      Err(msg) => return DescribeSnapshotScheduleErr.Deserialize(msg)
-    }
-    "InvalidGatewayRequestException" => match read_error_invalid_gateway_request_exception(resp, body) {
-      Ok(x) => return DescribeSnapshotScheduleErr.InvalidGatewayRequestException(x)
-      Err(msg) => return DescribeSnapshotScheduleErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DescribeSnapshotScheduleErr.Api(restjson.api_error(resp, body))
-}
-
-/// Describes the snapshot schedule for the specified gateway volume. The
-/// snapshot schedule information includes intervals at which snapshots are
-/// automatically initiated on the volume. This operation is only supported
-/// in the cached volume and stored volume types.
-pub fn (c: Client) describe_snapshot_schedule(input: DescribeSnapshotScheduleInput) -> DescribeSnapshotScheduleOutput ! DescribeSnapshotScheduleErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_describe_snapshot_schedule(c.params, input)) ?? e => return Err(DescribeSnapshotScheduleErr.InvalidInput(e))
-  var req = serialize_describe_snapshot_schedule(ep, input, "") ?? e => return Err(DescribeSnapshotScheduleErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DescribeSnapshotScheduleErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_describe_snapshot_schedule_error(resp))
-  }
-  deserialize_describe_snapshot_schedule(resp) ?? e => Err(DescribeSnapshotScheduleErr.Deserialize(e))
 }

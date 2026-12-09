@@ -7280,6 +7280,40 @@ fn from_json_message_tag_list(v: json.Value) -> List[MessageTag] ! Str {
   Ok(out)
 }
 
+fn json_of_message_threading(v: MessageThreading) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.status {
+    fs.push(("Status", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.reply_to_local_part_prefix {
+    fs.push(("ReplyToLocalPartPrefix", json.Value.Str(x)))
+  }
+  if let Some(x) = v.reply_to_display_name {
+    fs.push(("ReplyToDisplayName", json.Value.Str(x)))
+  }
+  if let Some(x) = v.reply_rule_set_arn {
+    fs.push(("ReplyRuleSetArn", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_message_threading(v: json.Value) -> MessageThreading ! Str {
+  var out = MessageThreading{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Status" => out.status = FeatureStatus.from(jsonv.read_str(fv)?)
+      "ReplyToLocalPartPrefix" => out.reply_to_local_part_prefix = jsonv.read_str(fv)?
+      "ReplyToDisplayName" => out.reply_to_display_name = jsonv.read_str(fv)?
+      "ReplyRuleSetArn" => out.reply_rule_set_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_metric_data_error(v: MetricDataError) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.id {
@@ -10305,6 +10339,9 @@ fn json_of_tracking_options(v: TrackingOptions) -> json.Value {
   if let Some(x) = v.https_policy {
     fs.push(("HttpsPolicy", json.Value.Str(x.value())))
   }
+  if let Some(x) = v.message_threading {
+    fs.push(("MessageThreading", json_of_message_threading(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -10317,6 +10354,7 @@ fn from_json_tracking_options(v: json.Value) -> TrackingOptions ! Str {
     match k {
       "CustomRedirectDomain" => out.custom_redirect_domain = jsonv.read_str(fv)?
       "HttpsPolicy" => out.https_policy = HttpsPolicy.from(jsonv.read_str(fv)?)
+      "MessageThreading" => out.message_threading = from_json_message_threading(fv)?
       _ => {}
     }
   }
@@ -10409,6 +10447,9 @@ fn json_of_update_configuration_set_request(v: UpdateConfigurationSetRequest) ->
   if let Some(x) = v.message_security_options {
     fs.push(("MessageSecurityOptions", json_of_message_security_options(x)))
   }
+  if let Some(x) = v.tracking_options {
+    fs.push(("TrackingOptions", json_of_tracking_options(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -10421,6 +10462,7 @@ fn from_json_update_configuration_set_request(v: json.Value) -> UpdateConfigurat
     match k {
       "ConfigurationSetName" => out.configuration_set_name = jsonv.read_str(fv)?
       "MessageSecurityOptions" => out.message_security_options = from_json_message_security_options(fv)?
+      "TrackingOptions" => out.tracking_options = from_json_tracking_options(fv)?
       _ => {}
     }
   }
@@ -13662,42 +13704,4 @@ pub fn (c: Client) delete_contact(input: DeleteContactRequest) -> DeleteContactR
     return Err(deserialize_delete_contact_error(resp))
   }
   deserialize_delete_contact(resp) ?? e => Err(DeleteContactErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_contact_list(base: EndpointParameters, input: DeleteContactListRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteContactList.
-pub fn serialize_delete_contact_list(ep: rest.Endpoint, input: DeleteContactListRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_contact_list_name = match input.contact_list_name {
-    Some(v) => v
-    None => return Err("input member ContactListName is required")
-  }
-  if label_contact_list_name == "" {
-    return Err("input member ContactListName must not be empty")
-  }
-  var body = b""
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "DELETE",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/v2/email/contact-lists/${rest.escape(label_contact_list_name, false)}"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_contact_list(resp: http.Response) -> DeleteContactListResponse ! Str {
-  var out = DeleteContactListResponse{}
-  Ok(out)
 }

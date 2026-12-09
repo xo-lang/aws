@@ -8,6 +8,21 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+fn from_json_untag_resource_request(v: json.Value) -> UntagResourceRequest ! Str {
+  var out = UntagResourceRequest{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "resourceArn" => out.resource_arn = jsonv.read_str(fv)?
+      "tagKeys" => out.tag_keys = from_json_tag_key_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_update_agent_status_request(v: UpdateAgentStatusRequest) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.instance_id {
@@ -12097,56 +12112,4 @@ pub fn (c: Client) create_contact_flow_module(input: CreateContactFlowModuleRequ
     return Err(deserialize_create_contact_flow_module_error(resp))
   }
   deserialize_create_contact_flow_module(resp) ?? e => Err(CreateContactFlowModuleErr.Deserialize(e))
-}
-
-pub fn endpoint_params_create_contact_flow_module_alias(base: EndpointParameters, input: CreateContactFlowModuleAliasRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of CreateContactFlowModuleAlias.
-pub fn serialize_create_contact_flow_module_alias(ep: rest.Endpoint, input: CreateContactFlowModuleAliasRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_instance_id = match input.instance_id {
-    Some(v) => v
-    None => return Err("input member InstanceId is required")
-  }
-  if label_instance_id == "" {
-    return Err("input member InstanceId must not be empty")
-  }
-  let label_contact_flow_module_id = match input.contact_flow_module_id {
-    Some(v) => v
-    None => return Err("input member ContactFlowModuleId is required")
-  }
-  if label_contact_flow_module_id == "" {
-    return Err("input member ContactFlowModuleId must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.description {
-    fs.push(("Description", json.Value.Str(x)))
-  }
-  if let Some(x) = input.contact_flow_module_version {
-    fs.push(("ContactFlowModuleVersion", json.Value.Int(x)))
-  }
-  if let Some(x) = input.alias_name {
-    fs.push(("AliasName", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "PUT",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/contact-flow-modules/${rest.escape(label_instance_id, false)}/${rest.escape(label_contact_flow_module_id, false)}/alias"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
 }

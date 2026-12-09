@@ -8,6 +8,101 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn (e: UpdateInferenceExperimentErr) display() -> Str {
+  match e {
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_update_inference_experiment_error(resp: http.Response) -> UpdateInferenceExperimentErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return UpdateInferenceExperimentErr.ConflictException(x)
+      Err(msg) => return UpdateInferenceExperimentErr.Deserialize(msg)
+    }
+    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
+      Ok(x) => return UpdateInferenceExperimentErr.ResourceNotFound(x)
+      Err(msg) => return UpdateInferenceExperimentErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  UpdateInferenceExperimentErr.Api(restjson.api_error(resp, body))
+}
+
+/// Updates an inference experiment that you created. The status of the
+/// inference experiment has to be either Created , Running . For more
+/// information on the status of an inference experiment, see
+/// DescribeInferenceExperiment .
+pub fn (c: Client) update_inference_experiment(input: UpdateInferenceExperimentRequest) -> UpdateInferenceExperimentResponse ! UpdateInferenceExperimentErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_update_inference_experiment(c.params, input)) ?? e => return Err(UpdateInferenceExperimentErr.InvalidInput(e))
+  var req = serialize_update_inference_experiment(ep, input, "") ?? e => return Err(UpdateInferenceExperimentErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(UpdateInferenceExperimentErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_update_inference_experiment_error(resp))
+  }
+  deserialize_update_inference_experiment(resp) ?? e => Err(UpdateInferenceExperimentErr.Deserialize(e))
+}
+
+pub fn endpoint_params_update_inference_router(base: EndpointParameters, input: UpdateInferenceRouterInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of UpdateInferenceRouter.
+pub fn serialize_update_inference_router(ep: rest.Endpoint, input: UpdateInferenceRouterInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.inference_router_name {
+    fs.push(("InferenceRouterName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.routing_targets {
+    fs.push(("RoutingTargets", json_of_routing_target_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "SageMaker.UpdateInferenceRouter"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_update_inference_router(resp: http.Response) -> UpdateInferenceRouterOutput ! Str {
+  var out = UpdateInferenceRouterOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "InferenceRouterArn" => out.inference_router_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 /// The errors of UpdateInferenceRouter.
 pub enum UpdateInferenceRouterErr {
   ConflictException(e: ConflictException)
@@ -1996,6 +2091,132 @@ pub fn (c: Client) update_training_job(input: UpdateTrainingJobRequest) -> Updat
     return Err(deserialize_update_training_job_error(resp))
   }
   deserialize_update_training_job(resp) ?? e => Err(UpdateTrainingJobErr.Deserialize(e))
+}
+
+pub fn endpoint_params_update_training_plan(base: EndpointParameters, input: UpdateTrainingPlanRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of UpdateTrainingPlan.
+pub fn serialize_update_training_plan(ep: rest.Endpoint, input: UpdateTrainingPlanRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.training_plan_arn {
+    fs.push(("TrainingPlanArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.target_resources {
+    fs.push(("TargetResources", json_of_sage_maker_resource_names(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "SageMaker.UpdateTrainingPlan"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_update_training_plan(resp: http.Response) -> UpdateTrainingPlanResponse ! Str {
+  var out = UpdateTrainingPlanResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "TrainingPlanArn" => out.training_plan_arn = jsonv.read_str(fv)?
+      "Status" => out.status = TrainingPlanStatus.from(jsonv.read_str(fv)?)
+      "TargetResources" => out.target_resources = from_json_sage_maker_resource_names(fv)?
+      "ResourceAssociations" => out.resource_associations = from_json_resource_associations(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of UpdateTrainingPlan.
+pub enum UpdateTrainingPlanErr {
+  ConflictException(e: ConflictException)
+  ResourceNotFound(e: ResourceNotFound)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: UpdateTrainingPlanErr) display() -> Str {
+  match e {
+    ConflictException(x) => "ConflictException: ${x:?}"
+    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_update_training_plan_error(resp: http.Response) -> UpdateTrainingPlanErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return UpdateTrainingPlanErr.ConflictException(x)
+      Err(msg) => return UpdateTrainingPlanErr.Deserialize(msg)
+    }
+    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
+      Ok(x) => return UpdateTrainingPlanErr.ResourceNotFound(x)
+      Err(msg) => return UpdateTrainingPlanErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  UpdateTrainingPlanErr.Api(restjson.api_error(resp, body))
+}
+
+/// Use this operation to update a training plan. You can update the target
+/// resources that the plan is associated with: add a target resource so
+/// that more than one type of workload can use the plan's capacity, or
+/// remove one. Specify the complete list of target resources that you want
+/// the plan to have. Your list must differ from the plan's current list by
+/// exactly one target resource. When you add a target resource, the status
+/// of its association is Pending until the target resource can use the
+/// plan's capacity, and then Active . If the association fails, its status
+/// is Failed . To try again, call UpdateTrainingPlan with the same list. To
+/// check the status, call DescribeTrainingPlan and look at
+/// ResourceAssociations . To find which target resources a training plan
+/// offering supports, see EligibleResources in the response of
+/// SearchTrainingPlanOfferings . The following rules apply: Only the
+/// account that owns the training plan can update it. The plan's status
+/// must be Scheduled (bought, and waiting for its start time) or Active
+/// (its capacity is available now). You can't remove the target resource
+/// that the plan was bought for. You can't change the target resources of
+/// an UltraServer plan.
+pub fn (c: Client) update_training_plan(input: UpdateTrainingPlanRequest) -> UpdateTrainingPlanResponse ! UpdateTrainingPlanErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_update_training_plan(c.params, input)) ?? e => return Err(UpdateTrainingPlanErr.InvalidInput(e))
+  var req = serialize_update_training_plan(ep, input, "") ?? e => return Err(UpdateTrainingPlanErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(UpdateTrainingPlanErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_update_training_plan_error(resp))
+  }
+  deserialize_update_training_plan(resp) ?? e => Err(UpdateTrainingPlanErr.Deserialize(e))
 }
 
 pub fn endpoint_params_update_trial(base: EndpointParameters, input: UpdateTrialRequest) -> EndpointParameters {

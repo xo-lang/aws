@@ -8,6 +8,116 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn deserialize_list_model_card_export_jobs(resp: http.Response) -> ListModelCardExportJobsResponse ! Str {
+  var out = ListModelCardExportJobsResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "ModelCardExportJobSummaries" => out.model_card_export_job_summaries = from_json_model_card_export_job_summary_list(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListModelCardExportJobs.
+pub enum ListModelCardExportJobsErr {
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListModelCardExportJobsErr) display() -> Str {
+  match e {
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_model_card_export_jobs_error(resp: http.Response) -> ListModelCardExportJobsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  ListModelCardExportJobsErr.Api(restjson.api_error(resp, body))
+}
+
+/// List the export jobs for the Amazon SageMaker Model Card.
+pub fn (c: Client) list_model_card_export_jobs(input: ListModelCardExportJobsRequest) -> ListModelCardExportJobsResponse ! ListModelCardExportJobsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_model_card_export_jobs(c.params, input)) ?? e => return Err(ListModelCardExportJobsErr.InvalidInput(e))
+  var req = serialize_list_model_card_export_jobs(ep, input, "") ?? e => return Err(ListModelCardExportJobsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListModelCardExportJobsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_model_card_export_jobs_error(resp))
+  }
+  deserialize_list_model_card_export_jobs(resp) ?? e => Err(ListModelCardExportJobsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_model_card_versions(base: EndpointParameters, input: ListModelCardVersionsRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListModelCardVersions.
+pub fn serialize_list_model_card_versions(ep: rest.Endpoint, input: ListModelCardVersionsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.creation_time_after {
+    fs.push(("CreationTimeAfter", jsonv.time(x, "epoch-seconds")))
+  }
+  if let Some(x) = input.creation_time_before {
+    fs.push(("CreationTimeBefore", jsonv.time(x, "epoch-seconds")))
+  }
+  if let Some(x) = input.max_results {
+    fs.push(("MaxResults", json.Value.Int(x)))
+  }
+  if let Some(x) = input.model_card_name {
+    fs.push(("ModelCardName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.model_card_status {
+    fs.push(("ModelCardStatus", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  if let Some(x) = input.sort_by {
+    fs.push(("SortBy", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.sort_order {
+    fs.push(("SortOrder", json.Value.Str(x.value())))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "SageMaker.ListModelCardVersions"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
 pub fn deserialize_list_model_card_versions(resp: http.Response) -> ListModelCardVersionsResponse ! Str {
   var out = ListModelCardVersionsResponse{}
   let body = jsonv.parse_body(resp.body)?
@@ -11780,99 +11890,4 @@ pub enum UpdateInferenceExperimentErr {
   InvalidInput(msg: Str)
   /// The response is not what the protocol says.
   Deserialize(msg: Str)
-}
-
-pub fn (e: UpdateInferenceExperimentErr) display() -> Str {
-  match e {
-    ConflictException(x) => "ConflictException: ${x:?}"
-    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_update_inference_experiment_error(resp: http.Response) -> UpdateInferenceExperimentErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "ConflictException" => match read_error_conflict_exception(resp, body) {
-      Ok(x) => return UpdateInferenceExperimentErr.ConflictException(x)
-      Err(msg) => return UpdateInferenceExperimentErr.Deserialize(msg)
-    }
-    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
-      Ok(x) => return UpdateInferenceExperimentErr.ResourceNotFound(x)
-      Err(msg) => return UpdateInferenceExperimentErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  UpdateInferenceExperimentErr.Api(restjson.api_error(resp, body))
-}
-
-/// Updates an inference experiment that you created. The status of the
-/// inference experiment has to be either Created , Running . For more
-/// information on the status of an inference experiment, see
-/// DescribeInferenceExperiment .
-pub fn (c: Client) update_inference_experiment(input: UpdateInferenceExperimentRequest) -> UpdateInferenceExperimentResponse ! UpdateInferenceExperimentErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_update_inference_experiment(c.params, input)) ?? e => return Err(UpdateInferenceExperimentErr.InvalidInput(e))
-  var req = serialize_update_inference_experiment(ep, input, "") ?? e => return Err(UpdateInferenceExperimentErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(UpdateInferenceExperimentErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_update_inference_experiment_error(resp))
-  }
-  deserialize_update_inference_experiment(resp) ?? e => Err(UpdateInferenceExperimentErr.Deserialize(e))
-}
-
-pub fn endpoint_params_update_inference_router(base: EndpointParameters, input: UpdateInferenceRouterInput) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of UpdateInferenceRouter.
-pub fn serialize_update_inference_router(ep: rest.Endpoint, input: UpdateInferenceRouterInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.inference_router_name {
-    fs.push(("InferenceRouterName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.routing_targets {
-    fs.push(("RoutingTargets", json_of_routing_target_list(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "SageMaker.UpdateInferenceRouter"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_update_inference_router(resp: http.Response) -> UpdateInferenceRouterOutput ! Str {
-  var out = UpdateInferenceRouterOutput{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "InferenceRouterArn" => out.inference_router_arn = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
 }

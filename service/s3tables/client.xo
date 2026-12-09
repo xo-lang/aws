@@ -4036,6 +4036,9 @@ fn json_of_replication_destination(v: ReplicationDestination) -> json.Value {
   if let Some(x) = v.destination_table_bucket_arn {
     fs.push(("destinationTableBucketARN", json.Value.Str(x)))
   }
+  if let Some(x) = v.metrics {
+    fs.push(("metrics", json_of_replication_metrics(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -4047,6 +4050,7 @@ fn from_json_replication_destination(v: json.Value) -> ReplicationDestination ! 
     }
     match k {
       "destinationTableBucketARN" => out.destination_table_bucket_arn = jsonv.read_str(fv)?
+      "metrics" => out.metrics = from_json_replication_metrics(fv)?
       _ => {}
     }
   }
@@ -4139,6 +4143,28 @@ fn from_json_replication_information(v: json.Value) -> ReplicationInformation ! 
     }
     match k {
       "sourceTableARN" => out.source_table_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_replication_metrics(v: ReplicationMetrics) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.status {
+    fs.push(("status", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_replication_metrics(v: json.Value) -> ReplicationMetrics ! Str {
+  var out = ReplicationMetrics{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "status" => out.status = ReplicationMetricsStatus.from(jsonv.read_str(fv)?)
       _ => {}
     }
   }
@@ -11884,7 +11910,7 @@ pub fn deserialize_put_rows_error(resp: http.Response) -> PutRowsErr {
 /// apply to each request: The maximum payload size is 50 MiB (52,428,800
 /// bytes). If the payload is larger, the request fails with a
 /// BadRequestException error. The maximum number of rows in a payload is
-/// 500,000. If the payload contains more rows, the request fails with a
+/// 100,000. If the payload contains more rows, the request fails with a
 /// BadRequestException error. Only the default channel is supported. If you
 /// specify any other channelId , the request fails with a
 /// BadRequestException error. You can gzip-compress the request body and
@@ -12182,23 +12208,4 @@ pub fn deserialize_put_table_bucket_encryption_error(resp: http.Response) -> Put
     _ => {}
   }
   PutTableBucketEncryptionErr.Api(restjson.api_error(resp, body))
-}
-
-/// Sets the encryption configuration for a table bucket. Permissions You
-/// must have the s3tables:PutTableBucketEncryption permission to use this
-/// operation. If you choose SSE-KMS encryption you must grant the S3 Tables
-/// maintenance principal access to your KMS key. For more information, see
-/// Permissions requirements for S3 Tables SSE-KMS encryption in the Amazon
-/// Simple Storage Service User Guide .
-pub fn (c: Client) put_table_bucket_encryption(input: PutTableBucketEncryptionRequest) -> () ! PutTableBucketEncryptionErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_put_table_bucket_encryption(c.params, input)) ?? e => return Err(PutTableBucketEncryptionErr.InvalidInput(e))
-  var req = serialize_put_table_bucket_encryption(ep, input, "") ?? e => return Err(PutTableBucketEncryptionErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutTableBucketEncryptionErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_put_table_bucket_encryption_error(resp))
-  }
-  deserialize_put_table_bucket_encryption(resp) ?? e => Err(PutTableBucketEncryptionErr.Deserialize(e))
 }

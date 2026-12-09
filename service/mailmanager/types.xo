@@ -76,6 +76,26 @@ pub struct AddressList {
   pub last_updated_timestamp: Time? = None
 }
 
+/// The Amazon Bedrock AgentCore harness that generates the reply.
+pub struct AgentCoreHarnessReplyEngine {
+  /// The Amazon Resource Name (ARN) of the AgentCore harness that generates
+  /// the reply.
+  pub agent_harness_arn: Str? = None
+  /// The name of the AgentCore harness endpoint. AgentCore uses DEFAULT when
+  /// you omit this value.
+  pub harness_qualifier: Str? = None
+}
+
+/// The Amazon Bedrock AgentCore Runtime that generates the reply.
+pub struct AgentCoreRuntimeReplyEngine {
+  /// The Amazon Resource Name (ARN) of the AgentCore Runtime that generates
+  /// the reply.
+  pub agent_runtime_arn: Str? = None
+  /// The name of the AgentCore Runtime endpoint. AgentCore uses DEFAULT when
+  /// you omit this value.
+  pub runtime_qualifier: Str? = None
+}
+
 /// The result of an analysis can be used in conditions to trigger actions.
 /// Analyses can inspect the email content and report a certain aspect of
 /// the email.
@@ -155,6 +175,20 @@ pub struct ArchiveFilters {
   pub unless: List[ArchiveFilterCondition]? = None
 }
 
+/// Contains the archived messages that belong to one conversation in one
+/// archive, along with status information about completeness.
+pub struct ArchiveMessageThread {
+  /// Specifies whether Messages holds every archived message of the
+  /// conversation. Valid values: COMPLETE – Messages holds every archived
+  /// message of the conversation. TRUNCATED – The conversation has more
+  /// archived messages than Messages holds.
+  pub status: ArchiveThreadStatus? = None
+  /// The entries of the thread, ordered by ReceivedTimestamp and then by
+  /// ArchivedMessageId . When Status is TRUNCATED , this list holds at most
+  /// 100 consecutive entries around the requested message.
+  pub messages: List[ArchiveThreadMessage]? = None
+}
+
 /// The retention policy for an email archive that specifies how long emails
 /// are kept before being automatically deleted.
 pub enum ArchiveRetention {
@@ -174,6 +208,10 @@ pub enum ArchiveStringEmailAttribute: Str {
   From = "FROM"
   Cc = "CC"
   Subject = "SUBJECT"
+  MessageId = "MESSAGE_ID"
+  InReplyTo = "IN_REPLY_TO"
+  References = "REFERENCES"
+  ReplyTo = "REPLY_TO"
   EnvelopeTo = "ENVELOPE_TO"
   EnvelopeFrom = "ENVELOPE_FROM"
   Unknown(value: Str)
@@ -200,6 +238,47 @@ pub enum ArchiveStringToEvaluate {
   Attribute(value: ArchiveStringEmailAttribute)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
+}
+
+/// How a thread entry links to its parent. ParentArchivedMessageId is
+/// absent for ROOT, UNLINKED, and CONFLICT. This value lets a client tell a
+/// conversation root from an entry whose parent is not in this archive or
+/// matches more than one archived message, so it can show holes in the
+/// tree.
+pub enum ArchiveThreadLinkState: Str {
+  Root = "ROOT"
+  Linked = "LINKED"
+  Unlinked = "UNLINKED"
+  Conflict = "CONFLICT"
+  Unknown(value: Str)
+}
+
+/// Contains information about one archived message in a thread, including
+/// its identifier, timestamp, and link state.
+pub struct ArchiveThreadMessage {
+  /// The archived message ID of the entry. You can use this ID with
+  /// GetArchiveMessage and GetArchiveMessageContent .
+  pub archived_message_id: Str? = None
+  /// The archived message ID of the parent entry. This member is present only
+  /// when LinkState is LINKED . When the thread Status is TRUNCATED , the
+  /// parent can be outside Messages .
+  pub parent_archived_message_id: Str? = None
+  /// The time that orders the entry in the thread.
+  pub received_timestamp: Time? = None
+  /// How the entry relates to its parent entry in the thread. This is a
+  /// logical parent-child relationship, not a hyperlink. Valid values: ROOT
+  /// – The entry has no parent. LINKED – Exactly one entry of the thread
+  /// is the parent. UNLINKED – The entry has a parent, but no entry of the
+  /// thread is that parent. CONFLICT – The entry has a parent, and more
+  /// than one entry of the thread matches it.
+  pub link_state: ArchiveThreadLinkState? = None
+}
+
+/// Whether a thread holds every archived message of the conversation.
+pub enum ArchiveThreadStatus: Str {
+  Complete = "COMPLETE"
+  Truncated = "TRUNCATED"
+  Unknown(value: Str)
 }
 
 /// The action to send a bounce response for the email. When executed, this
@@ -728,6 +807,9 @@ pub struct GetArchiveMessageResponse {
   pub metadata: Metadata? = None
   /// The SMTP envelope information of the email.
   pub envelope: Envelope? = None
+  /// The conversation of the message in this archive. This member is absent
+  /// when the message has no conversation.
+  pub thread: ArchiveMessageThread? = None
 }
 
 /// The request to retrieve details of an email archive.
@@ -1087,6 +1169,12 @@ pub struct IngressPoint {
   /// DNS Mail Exchange (MX) record with this value to route emails to Mail
   /// Manager.
   pub a_record: Str? = None
+  /// The identifier of the rule set resource associated with the ingress
+  /// endpoint.
+  pub rule_set_id: Str? = None
+  /// The identifier of the traffic policy resource associated with the
+  /// ingress endpoint.
+  pub traffic_policy_id: Str? = None
 }
 
 /// The authentication configuration for the ingress endpoint resource.
@@ -1245,6 +1333,12 @@ pub enum LambdaInvocationType: Str {
   Event = "EVENT"
   RequestResponse = "REQUEST_RESPONSE"
   Unknown(value: Str)
+}
+
+/// The Amazon Web Services Lambda function that generates the reply.
+pub struct LambdaReplyEngine {
+  /// The Amazon Resource Name (ARN) of the Lambda function to invoke.
+  pub function_arn: Str? = None
 }
 
 pub struct ListAddonInstancesRequest {
@@ -1449,6 +1543,11 @@ pub struct ListRelaysResponse {
 }
 
 pub struct ListRuleSetsRequest {
+  /// The filters to apply to the list. Each key is a filter name and each
+  /// value is a filter value. The only supported key is CONTAINS_ACTION_TYPE
+  /// . For example, the key CONTAINS_ACTION_TYPE with the value REPLY returns
+  /// only the rule sets that contain at least one Reply action.
+  pub filter: Map[Str, Str]? = None
   /// If you received a pagination token from a previous call to this API, you
   /// can provide it here to continue paginating through the next page of
   /// results.
@@ -1658,6 +1757,46 @@ pub struct ReplaceRecipientAction {
   pub replace_with: List[Str]? = None
 }
 
+/// The action to reply to the sender of the email. When executed, this
+/// action sends the email to the engine that you specify. The engine
+/// generates the reply, or tells the action not to send a reply. The action
+/// sends the reply with Amazon SES. The action does not send a reply if the
+/// sender of the email is not authenticated, or if the email is an
+/// automatic message, such as a bulk or auto-submitted email. A rule can
+/// have one Reply action. A rule set can have up to 10 Reply actions.
+pub struct ReplyAction {
+  /// A policy that states what to do in the case of failure. The action will
+  /// fail if there are configuration errors. For example, the engine no
+  /// longer exists.
+  pub action_failure_policy: ActionFailurePolicy? = None
+  /// The Amazon Resource Name (ARN) of the IAM role to use to invoke the
+  /// engine and to send the reply.
+  pub role_arn: Str? = None
+  /// The engine that generates the reply.
+  pub engine: ReplyEngine? = None
+  /// The email address that the reply is sent from. You can include a display
+  /// name. For example, Example Support &lt;support@example.com&gt; . The
+  /// value can have a maximum of 998 characters and cannot contain carriage
+  /// returns or line feeds.
+  pub from_email_address: Str? = None
+  /// The maximum time in minutes that the email processing can be retried if
+  /// the reply fails. The maximum value is 2160 minutes (36 hours).
+  pub retry_time_minutes: Int? = None
+  /// The name of the Amazon SES configuration set to use when sending the
+  /// reply.
+  pub configuration_set_name: Str? = None
+}
+
+/// The engine that generates the reply. You must specify exactly one
+/// member.
+pub enum ReplyEngine {
+  Lambda(value: LambdaReplyEngine)
+  AgentCoreRuntime(value: AgentCoreRuntimeReplyEngine)
+  AgentCoreHarness(value: AgentCoreHarnessReplyEngine)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
 /// Occurs when a requested resource is not found.
 pub struct ResourceNotFoundException {
   pub message: Str? = None
@@ -1707,6 +1846,12 @@ pub struct Row {
   pub received_headers: List[Str]? = None
   /// The email message ID this is a reply to.
   pub in_reply_to: Str? = None
+  /// The email addresses in the Reply-To header. The list has at most 100
+  /// entries.
+  pub reply_to: List[Str]? = None
+  /// The message IDs in the References header. The list has at most 100
+  /// entries.
+  pub references: List[Str]? = None
   /// The user agent that sent the email.
   pub x_mailer: Str? = None
   /// The original user agent that sent the email.
@@ -1732,10 +1877,12 @@ pub struct Row {
 /// A rule contains conditions, "unless conditions" and actions. For each
 /// envelope recipient of an email, if all conditions match and none of the
 /// "unless conditions" match, then all of the actions are executed
-/// sequentially. If no conditions are provided, the rule always applies and
-/// the actions are implicitly executed. If only "unless conditions" are
-/// provided, the rule applies if the email does not match the evaluation of
-/// the "unless conditions".
+/// sequentially. Conditions on TO or CC check the message headers, which
+/// are the same for every recipient; use RECIPIENT to evaluate each
+/// recipient separately. If no conditions are provided, the rule always
+/// applies and the actions are implicitly executed. If only "unless
+/// conditions" are provided, the rule applies if the email does not match
+/// the evaluation of the "unless conditions".
 pub struct Rule {
   /// The user-friendly name of the rule.
   pub name: Str? = None
@@ -1767,6 +1914,7 @@ pub enum RuleAction {
   PublishToSns(value: SnsAction)
   Bounce(value: BounceAction)
   InvokeLambda(value: InvokeLambdaAction)
+  Reply(value: ReplyAction)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -1906,6 +2054,10 @@ pub enum RuleIpToEvaluate {
 /// lists and address list attribute to evaluate.
 pub struct RuleIsInAddressList {
   /// The email attribute that needs to be evaluated against the address list.
+  /// RECIPIENT checks each envelope recipient separately. TO and CC check the
+  /// message headers, which are the same for every recipient, so the
+  /// condition is true for all recipients if any header address is on the
+  /// address list.
   pub attribute: RuleAddressListEmailAttribute? = None
   /// The address lists that will be used for evaluation.
   pub address_lists: List[Str]? = None
@@ -1953,6 +2105,11 @@ pub struct RuleSet {
   pub rule_set_name: Str? = None
   /// The last modification date of the rule set.
   pub last_modification_date: Time? = None
+}
+
+pub enum RuleSetFilterKey: Str {
+  ContainsActionType = "CONTAINS_ACTION_TYPE"
+  Unknown(value: Str)
 }
 
 pub enum RuleStringEmailAttribute: Str {
@@ -2427,4 +2584,21 @@ pub struct UpdateTrafficPolicyResponse {
 /// error message.
 pub struct ValidationException {
   pub message: Str? = None
+  /// The reason that the validation failed. This field is present only when
+  /// the failure has a specific reason. Valid values: SECRET_NOT_FOUND –
+  /// The secret with the specified Amazon Resource Name (ARN) does not exist,
+  /// or it is in a different Region. CANNOT_ACCESS_SECRET – The resource
+  /// policy of the secret does not allow access to the secret.
+  /// CANNOT_DECRYPT_SECRET – The KMS key of the secret cannot decrypt the
+  /// secret. SECRET_HAS_INCORRECT_FORMAT – The content of the secret is in
+  /// a format that Amazon SES does not understand.
+  pub reason: ValidationExceptionReason? = None
+}
+
+pub enum ValidationExceptionReason: Str {
+  SecretNotFound = "SECRET_NOT_FOUND"
+  CannotAccessSecret = "CANNOT_ACCESS_SECRET"
+  CannotDecryptSecret = "CANNOT_DECRYPT_SECRET"
+  SecretHasIncorrectFormat = "SECRET_HAS_INCORRECT_FORMAT"
+  Unknown(value: Str)
 }

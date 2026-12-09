@@ -3,6 +3,536 @@
 use std/json
 use github.com/xo-lang/aws/protocol/jsonv
 
+fn from_json_column_to_unpivot(v: json.Value) -> ColumnToUnpivot ! Str {
+  var out = ColumnToUnpivot{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "ColumnName" => out.column_name = jsonv.read_str(fv)?
+      "NewValue" => out.new_value = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_column_to_unpivot_list(v: List[ColumnToUnpivot]) -> json.Value {
+  json.Value.List(v.map(fn(x: ColumnToUnpivot) -> json.Value { json_of_column_to_unpivot(x) }))
+}
+
+fn from_json_column_to_unpivot_list(v: json.Value) -> List[ColumnToUnpivot] ! Str {
+  var out: List[ColumnToUnpivot] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_column_to_unpivot(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_column_tooltip_item(v: ColumnTooltipItem) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.column {
+    fs.push(("Column", json_of_column_identifier(x)))
+  }
+  if let Some(x) = v.label {
+    fs.push(("Label", json.Value.Str(x)))
+  }
+  if let Some(x) = v.visibility {
+    fs.push(("Visibility", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.aggregation {
+    fs.push(("Aggregation", json_of_aggregation_function(x)))
+  }
+  if let Some(x) = v.tooltip_target {
+    fs.push(("TooltipTarget", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_column_tooltip_item(v: json.Value) -> ColumnTooltipItem ! Str {
+  var out = ColumnTooltipItem{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Column" => out.column = from_json_column_identifier(fv)?
+      "Label" => out.label = jsonv.read_str(fv)?
+      "Visibility" => out.visibility = Visibility.from(jsonv.read_str(fv)?)
+      "Aggregation" => out.aggregation = from_json_aggregation_function(fv)?
+      "TooltipTarget" => out.tooltip_target = TooltipTarget.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_combo_chart_aggregated_field_wells(v: ComboChartAggregatedFieldWells) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.category {
+    fs.push(("Category", json_of_dimension_field_list(x)))
+  }
+  if let Some(x) = v.bar_values {
+    fs.push(("BarValues", json_of_measure_field_list(x)))
+  }
+  if let Some(x) = v.colors {
+    fs.push(("Colors", json_of_dimension_field_list(x)))
+  }
+  if let Some(x) = v.line_values {
+    fs.push(("LineValues", json_of_measure_field_list(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_combo_chart_aggregated_field_wells(v: json.Value) -> ComboChartAggregatedFieldWells ! Str {
+  var out = ComboChartAggregatedFieldWells{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Category" => out.category = from_json_dimension_field_list(fv)?
+      "BarValues" => out.bar_values = from_json_measure_field_list(fv)?
+      "Colors" => out.colors = from_json_dimension_field_list(fv)?
+      "LineValues" => out.line_values = from_json_measure_field_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_combo_chart_configuration(v: ComboChartConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.field_wells {
+    fs.push(("FieldWells", json_of_combo_chart_field_wells(x)))
+  }
+  if let Some(x) = v.sort_configuration {
+    fs.push(("SortConfiguration", json_of_combo_chart_sort_configuration(x)))
+  }
+  if let Some(x) = v.bars_arrangement {
+    fs.push(("BarsArrangement", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.category_axis {
+    fs.push(("CategoryAxis", json_of_axis_display_options(x)))
+  }
+  if let Some(x) = v.category_label_options {
+    fs.push(("CategoryLabelOptions", json_of_chart_axis_label_options(x)))
+  }
+  if let Some(x) = v.primary_y_axis_display_options {
+    fs.push(("PrimaryYAxisDisplayOptions", json_of_axis_display_options(x)))
+  }
+  if let Some(x) = v.primary_y_axis_label_options {
+    fs.push(("PrimaryYAxisLabelOptions", json_of_chart_axis_label_options(x)))
+  }
+  if let Some(x) = v.secondary_y_axis_display_options {
+    fs.push(("SecondaryYAxisDisplayOptions", json_of_axis_display_options(x)))
+  }
+  if let Some(x) = v.secondary_y_axis_label_options {
+    fs.push(("SecondaryYAxisLabelOptions", json_of_chart_axis_label_options(x)))
+  }
+  if let Some(x) = v.single_axis_options {
+    fs.push(("SingleAxisOptions", json_of_single_axis_options(x)))
+  }
+  if let Some(x) = v.color_label_options {
+    fs.push(("ColorLabelOptions", json_of_chart_axis_label_options(x)))
+  }
+  if let Some(x) = v.default_series_settings {
+    fs.push(("DefaultSeriesSettings", json_of_combo_chart_default_series_settings(x)))
+  }
+  if let Some(x) = v.series {
+    fs.push(("Series", json_of_combo_series_item_list(x)))
+  }
+  if let Some(x) = v.legend {
+    fs.push(("Legend", json_of_legend_options(x)))
+  }
+  if let Some(x) = v.bar_data_labels {
+    fs.push(("BarDataLabels", json_of_data_label_options(x)))
+  }
+  if let Some(x) = v.line_data_labels {
+    fs.push(("LineDataLabels", json_of_data_label_options(x)))
+  }
+  if let Some(x) = v.tooltip {
+    fs.push(("Tooltip", json_of_tooltip_options(x)))
+  }
+  if let Some(x) = v.reference_lines {
+    fs.push(("ReferenceLines", json_of_reference_line_list(x)))
+  }
+  if let Some(x) = v.visual_palette {
+    fs.push(("VisualPalette", json_of_visual_palette(x)))
+  }
+  if let Some(x) = v.interactions {
+    fs.push(("Interactions", json_of_visual_interaction_options(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_combo_chart_configuration(v: json.Value) -> ComboChartConfiguration ! Str {
+  var out = ComboChartConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "FieldWells" => out.field_wells = from_json_combo_chart_field_wells(fv)?
+      "SortConfiguration" => out.sort_configuration = from_json_combo_chart_sort_configuration(fv)?
+      "BarsArrangement" => out.bars_arrangement = BarsArrangement.from(jsonv.read_str(fv)?)
+      "CategoryAxis" => out.category_axis = from_json_axis_display_options(fv)?
+      "CategoryLabelOptions" => out.category_label_options = from_json_chart_axis_label_options(fv)?
+      "PrimaryYAxisDisplayOptions" => out.primary_y_axis_display_options = from_json_axis_display_options(fv)?
+      "PrimaryYAxisLabelOptions" => out.primary_y_axis_label_options = from_json_chart_axis_label_options(fv)?
+      "SecondaryYAxisDisplayOptions" => out.secondary_y_axis_display_options = from_json_axis_display_options(fv)?
+      "SecondaryYAxisLabelOptions" => out.secondary_y_axis_label_options = from_json_chart_axis_label_options(fv)?
+      "SingleAxisOptions" => out.single_axis_options = from_json_single_axis_options(fv)?
+      "ColorLabelOptions" => out.color_label_options = from_json_chart_axis_label_options(fv)?
+      "DefaultSeriesSettings" => out.default_series_settings = from_json_combo_chart_default_series_settings(fv)?
+      "Series" => out.series = from_json_combo_series_item_list(fv)?
+      "Legend" => out.legend = from_json_legend_options(fv)?
+      "BarDataLabels" => out.bar_data_labels = from_json_data_label_options(fv)?
+      "LineDataLabels" => out.line_data_labels = from_json_data_label_options(fv)?
+      "Tooltip" => out.tooltip = from_json_tooltip_options(fv)?
+      "ReferenceLines" => out.reference_lines = from_json_reference_line_list(fv)?
+      "VisualPalette" => out.visual_palette = from_json_visual_palette(fv)?
+      "Interactions" => out.interactions = from_json_visual_interaction_options(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_combo_chart_default_series_settings(v: ComboChartDefaultSeriesSettings) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.line_style_settings {
+    fs.push(("LineStyleSettings", json_of_line_chart_line_style_settings(x)))
+  }
+  if let Some(x) = v.marker_style_settings {
+    fs.push(("MarkerStyleSettings", json_of_line_chart_marker_style_settings(x)))
+  }
+  if let Some(x) = v.decal_settings {
+    fs.push(("DecalSettings", json_of_decal_settings(x)))
+  }
+  if let Some(x) = v.border_settings {
+    fs.push(("BorderSettings", json_of_border_settings(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_combo_chart_default_series_settings(v: json.Value) -> ComboChartDefaultSeriesSettings ! Str {
+  var out = ComboChartDefaultSeriesSettings{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "LineStyleSettings" => out.line_style_settings = from_json_line_chart_line_style_settings(fv)?
+      "MarkerStyleSettings" => out.marker_style_settings = from_json_line_chart_marker_style_settings(fv)?
+      "DecalSettings" => out.decal_settings = from_json_decal_settings(fv)?
+      "BorderSettings" => out.border_settings = from_json_border_settings(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_combo_chart_field_wells(v: ComboChartFieldWells) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.combo_chart_aggregated_field_wells {
+    fs.push(("ComboChartAggregatedFieldWells", json_of_combo_chart_aggregated_field_wells(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_combo_chart_field_wells(v: json.Value) -> ComboChartFieldWells ! Str {
+  var out = ComboChartFieldWells{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "ComboChartAggregatedFieldWells" => out.combo_chart_aggregated_field_wells = from_json_combo_chart_aggregated_field_wells(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_combo_chart_series_settings(v: ComboChartSeriesSettings) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.line_style_settings {
+    fs.push(("LineStyleSettings", json_of_line_chart_line_style_settings(x)))
+  }
+  if let Some(x) = v.marker_style_settings {
+    fs.push(("MarkerStyleSettings", json_of_line_chart_marker_style_settings(x)))
+  }
+  if let Some(x) = v.decal_settings {
+    fs.push(("DecalSettings", json_of_decal_settings(x)))
+  }
+  if let Some(x) = v.border_settings {
+    fs.push(("BorderSettings", json_of_border_settings(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_combo_chart_series_settings(v: json.Value) -> ComboChartSeriesSettings ! Str {
+  var out = ComboChartSeriesSettings{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "LineStyleSettings" => out.line_style_settings = from_json_line_chart_line_style_settings(fv)?
+      "MarkerStyleSettings" => out.marker_style_settings = from_json_line_chart_marker_style_settings(fv)?
+      "DecalSettings" => out.decal_settings = from_json_decal_settings(fv)?
+      "BorderSettings" => out.border_settings = from_json_border_settings(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_combo_chart_sort_configuration(v: ComboChartSortConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.category_sort {
+    fs.push(("CategorySort", json_of_field_sort_options_list(x)))
+  }
+  if let Some(x) = v.category_items_limit {
+    fs.push(("CategoryItemsLimit", json_of_items_limit_configuration(x)))
+  }
+  if let Some(x) = v.color_sort {
+    fs.push(("ColorSort", json_of_field_sort_options_list(x)))
+  }
+  if let Some(x) = v.color_items_limit {
+    fs.push(("ColorItemsLimit", json_of_items_limit_configuration(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_combo_chart_sort_configuration(v: json.Value) -> ComboChartSortConfiguration ! Str {
+  var out = ComboChartSortConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "CategorySort" => out.category_sort = from_json_field_sort_options_list(fv)?
+      "CategoryItemsLimit" => out.category_items_limit = from_json_items_limit_configuration(fv)?
+      "ColorSort" => out.color_sort = from_json_field_sort_options_list(fv)?
+      "ColorItemsLimit" => out.color_items_limit = from_json_items_limit_configuration(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_combo_chart_visual(v: ComboChartVisual) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.visual_id {
+    fs.push(("VisualId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.title {
+    fs.push(("Title", json_of_visual_title_label_options(x)))
+  }
+  if let Some(x) = v.subtitle {
+    fs.push(("Subtitle", json_of_visual_subtitle_label_options(x)))
+  }
+  if let Some(x) = v.chart_configuration {
+    fs.push(("ChartConfiguration", json_of_combo_chart_configuration(x)))
+  }
+  if let Some(x) = v.actions {
+    fs.push(("Actions", json_of_visual_custom_action_list(x)))
+  }
+  if let Some(x) = v.column_hierarchies {
+    fs.push(("ColumnHierarchies", json_of_column_hierarchy_list(x)))
+  }
+  if let Some(x) = v.visual_content_alt_text {
+    fs.push(("VisualContentAltText", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_combo_chart_visual(v: json.Value) -> ComboChartVisual ! Str {
+  var out = ComboChartVisual{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "VisualId" => out.visual_id = jsonv.read_str(fv)?
+      "Title" => out.title = from_json_visual_title_label_options(fv)?
+      "Subtitle" => out.subtitle = from_json_visual_subtitle_label_options(fv)?
+      "ChartConfiguration" => out.chart_configuration = from_json_combo_chart_configuration(fv)?
+      "Actions" => out.actions = from_json_visual_custom_action_list(fv)?
+      "ColumnHierarchies" => out.column_hierarchies = from_json_column_hierarchy_list(fv)?
+      "VisualContentAltText" => out.visual_content_alt_text = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_combo_series_item(v: ComboSeriesItem) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.field_combo_series_item {
+    fs.push(("FieldComboSeriesItem", json_of_field_combo_series_item(x)))
+  }
+  if let Some(x) = v.data_field_combo_series_item {
+    fs.push(("DataFieldComboSeriesItem", json_of_data_field_combo_series_item(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_combo_series_item(v: json.Value) -> ComboSeriesItem ! Str {
+  var out = ComboSeriesItem{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "FieldComboSeriesItem" => out.field_combo_series_item = from_json_field_combo_series_item(fv)?
+      "DataFieldComboSeriesItem" => out.data_field_combo_series_item = from_json_data_field_combo_series_item(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_combo_series_item_list(v: List[ComboSeriesItem]) -> json.Value {
+  json.Value.List(v.map(fn(x: ComboSeriesItem) -> json.Value { json_of_combo_series_item(x) }))
+}
+
+fn from_json_combo_series_item_list(v: json.Value) -> List[ComboSeriesItem] ! Str {
+  var out: List[ComboSeriesItem] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_combo_series_item(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_comparative_order(v: ComparativeOrder) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.use_ordering {
+    fs.push(("UseOrdering", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.specifed_order {
+    fs.push(("SpecifedOrder", json_of_string_list(x)))
+  }
+  if let Some(x) = v.treat_undefined_specified_values {
+    fs.push(("TreatUndefinedSpecifiedValues", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_comparative_order(v: json.Value) -> ComparativeOrder ! Str {
+  var out = ComparativeOrder{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "UseOrdering" => out.use_ordering = ColumnOrderingType.from(jsonv.read_str(fv)?)
+      "SpecifedOrder" => out.specifed_order = from_json_string_list(fv)?
+      "TreatUndefinedSpecifiedValues" => out.treat_undefined_specified_values = UndefinedSpecifiedValueType.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_comparison_configuration(v: ComparisonConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.comparison_method {
+    fs.push(("ComparisonMethod", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.comparison_format {
+    fs.push(("ComparisonFormat", json_of_comparison_format_configuration(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_comparison_configuration(v: json.Value) -> ComparisonConfiguration ! Str {
+  var out = ComparisonConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "ComparisonMethod" => out.comparison_method = ComparisonMethod.from(jsonv.read_str(fv)?)
+      "ComparisonFormat" => out.comparison_format = from_json_comparison_format_configuration(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_comparison_format_configuration(v: ComparisonFormatConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.number_display_format_configuration {
+    fs.push(("NumberDisplayFormatConfiguration", json_of_number_display_format_configuration(x)))
+  }
+  if let Some(x) = v.percentage_display_format_configuration {
+    fs.push(("PercentageDisplayFormatConfiguration", json_of_percentage_display_format_configuration(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_comparison_format_configuration(v: json.Value) -> ComparisonFormatConfiguration ! Str {
+  var out = ComparisonFormatConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "NumberDisplayFormatConfiguration" => out.number_display_format_configuration = from_json_number_display_format_configuration(fv)?
+      "PercentageDisplayFormatConfiguration" => out.percentage_display_format_configuration = from_json_percentage_display_format_configuration(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_computation(v: Computation) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.top_bottom_ranked {
+    fs.push(("TopBottomRanked", json_of_top_bottom_ranked_computation(x)))
+  }
+  if let Some(x) = v.top_bottom_movers {
+    fs.push(("TopBottomMovers", json_of_top_bottom_movers_computation(x)))
+  }
+  if let Some(x) = v.total_aggregation {
+    fs.push(("TotalAggregation", json_of_total_aggregation_computation(x)))
+  }
+  if let Some(x) = v.maximum_minimum {
+    fs.push(("MaximumMinimum", json_of_maximum_minimum_computation(x)))
+  }
+  if let Some(x) = v.metric_comparison {
+    fs.push(("MetricComparison", json_of_metric_comparison_computation(x)))
+  }
+  if let Some(x) = v.period_over_period {
+    fs.push(("PeriodOverPeriod", json_of_period_over_period_computation(x)))
+  }
+  if let Some(x) = v.period_to_date {
+    fs.push(("PeriodToDate", json_of_period_to_date_computation(x)))
+  }
+  if let Some(x) = v.growth_rate {
+    fs.push(("GrowthRate", json_of_growth_rate_computation(x)))
+  }
+  if let Some(x) = v.unique_values {
+    fs.push(("UniqueValues", json_of_unique_values_computation(x)))
+  }
+  if let Some(x) = v.forecast {
+    fs.push(("Forecast", json_of_forecast_computation(x)))
+  }
+  json.Value.Object(fs)
+}
+
 fn from_json_computation(v: json.Value) -> Computation ! Str {
   var out = Computation{}
   for (k, fv) in jsonv.fields(v)? {
@@ -13562,656 +14092,6 @@ fn from_json_describe_data_set_permissions_response(v: json.Value) -> DescribeDa
       "Permissions" => out.permissions = from_json_resource_permission_list(fv)?
       "RequestId" => out.request_id = jsonv.read_str(fv)?
       "Status" => out.status = jsonv.read_int(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_data_set_refresh_properties_request(v: DescribeDataSetRefreshPropertiesRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.data_set_id {
-    fs.push(("DataSetId", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_data_set_refresh_properties_request(v: json.Value) -> DescribeDataSetRefreshPropertiesRequest ! Str {
-  var out = DescribeDataSetRefreshPropertiesRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "DataSetId" => out.data_set_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_data_set_refresh_properties_response(v: DescribeDataSetRefreshPropertiesResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Int(x)))
-  }
-  if let Some(x) = v.data_set_refresh_properties {
-    fs.push(("DataSetRefreshProperties", json_of_data_set_refresh_properties(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_data_set_refresh_properties_response(v: json.Value) -> DescribeDataSetRefreshPropertiesResponse ! Str {
-  var out = DescribeDataSetRefreshPropertiesResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      "Status" => out.status = jsonv.read_int(fv)?
-      "DataSetRefreshProperties" => out.data_set_refresh_properties = from_json_data_set_refresh_properties(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_data_set_request(v: DescribeDataSetRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.data_set_id {
-    fs.push(("DataSetId", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_data_set_request(v: json.Value) -> DescribeDataSetRequest ! Str {
-  var out = DescribeDataSetRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "DataSetId" => out.data_set_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_data_set_response(v: DescribeDataSetResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.data_set {
-    fs.push(("DataSet", json_of_data_set(x)))
-  }
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Int(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_data_set_response(v: json.Value) -> DescribeDataSetResponse ! Str {
-  var out = DescribeDataSetResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "DataSet" => out.data_set = from_json_data_set(fv)?
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      "Status" => out.status = jsonv.read_int(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_data_source_permissions_request(v: DescribeDataSourcePermissionsRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.data_source_id {
-    fs.push(("DataSourceId", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_data_source_permissions_request(v: json.Value) -> DescribeDataSourcePermissionsRequest ! Str {
-  var out = DescribeDataSourcePermissionsRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "DataSourceId" => out.data_source_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_data_source_permissions_response(v: DescribeDataSourcePermissionsResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.data_source_arn {
-    fs.push(("DataSourceArn", json.Value.Str(x)))
-  }
-  if let Some(x) = v.data_source_id {
-    fs.push(("DataSourceId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.permissions {
-    fs.push(("Permissions", json_of_resource_permission_list(x)))
-  }
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Int(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_data_source_permissions_response(v: json.Value) -> DescribeDataSourcePermissionsResponse ! Str {
-  var out = DescribeDataSourcePermissionsResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "DataSourceArn" => out.data_source_arn = jsonv.read_str(fv)?
-      "DataSourceId" => out.data_source_id = jsonv.read_str(fv)?
-      "Permissions" => out.permissions = from_json_resource_permission_list(fv)?
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      "Status" => out.status = jsonv.read_int(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_data_source_request(v: DescribeDataSourceRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.data_source_id {
-    fs.push(("DataSourceId", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_data_source_request(v: json.Value) -> DescribeDataSourceRequest ! Str {
-  var out = DescribeDataSourceRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "DataSourceId" => out.data_source_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_data_source_response(v: DescribeDataSourceResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.data_source {
-    fs.push(("DataSource", json_of_data_source(x)))
-  }
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Int(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_data_source_response(v: json.Value) -> DescribeDataSourceResponse ! Str {
-  var out = DescribeDataSourceResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "DataSource" => out.data_source = from_json_data_source(fv)?
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      "Status" => out.status = jsonv.read_int(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_default_q_business_application_request(v: DescribeDefaultQBusinessApplicationRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.namespace {
-    fs.push(("Namespace", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_default_q_business_application_request(v: json.Value) -> DescribeDefaultQBusinessApplicationRequest ! Str {
-  var out = DescribeDefaultQBusinessApplicationRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "Namespace" => out.namespace = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_default_q_business_application_response(v: DescribeDefaultQBusinessApplicationResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Int(x)))
-  }
-  if let Some(x) = v.application_id {
-    fs.push(("ApplicationId", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_default_q_business_application_response(v: json.Value) -> DescribeDefaultQBusinessApplicationResponse ! Str {
-  var out = DescribeDefaultQBusinessApplicationResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      "Status" => out.status = jsonv.read_int(fv)?
-      "ApplicationId" => out.application_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_dlp_setting_request(v: DescribeDlpSettingRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.dlp_setting_id {
-    fs.push(("DlpSettingId", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_dlp_setting_request(v: json.Value) -> DescribeDlpSettingRequest ! Str {
-  var out = DescribeDlpSettingRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "DlpSettingId" => out.dlp_setting_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_dlp_setting_response(v: DescribeDlpSettingResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.dlp_setting {
-    fs.push(("DlpSetting", json_of_dlp_setting_details(x)))
-  }
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_dlp_setting_response(v: json.Value) -> DescribeDlpSettingResponse ! Str {
-  var out = DescribeDlpSettingResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "DlpSetting" => out.dlp_setting = from_json_dlp_setting_details(fv)?
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_flow_request(v: DescribeFlowRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.flow_id {
-    fs.push(("FlowId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.publish_state {
-    fs.push(("PublishState", json.Value.Str(x.value())))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_flow_request(v: json.Value) -> DescribeFlowRequest ! Str {
-  var out = DescribeFlowRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "FlowId" => out.flow_id = jsonv.read_str(fv)?
-      "PublishState" => out.publish_state = FlowPublishState.from(jsonv.read_str(fv)?)
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_flow_response(v: DescribeFlowResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.flow {
-    fs.push(("Flow", json_of_flow_detail(x)))
-  }
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Int(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_flow_response(v: json.Value) -> DescribeFlowResponse ! Str {
-  var out = DescribeFlowResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "Flow" => out.flow = from_json_flow_detail(fv)?
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      "Status" => out.status = jsonv.read_int(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_folder_permissions_request(v: DescribeFolderPermissionsRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.folder_id {
-    fs.push(("FolderId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.namespace {
-    fs.push(("Namespace", json.Value.Str(x)))
-  }
-  if let Some(x) = v.max_results {
-    fs.push(("MaxResults", json.Value.Int(x)))
-  }
-  if let Some(x) = v.next_token {
-    fs.push(("NextToken", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_folder_permissions_request(v: json.Value) -> DescribeFolderPermissionsRequest ! Str {
-  var out = DescribeFolderPermissionsRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "FolderId" => out.folder_id = jsonv.read_str(fv)?
-      "Namespace" => out.namespace = jsonv.read_str(fv)?
-      "MaxResults" => out.max_results = jsonv.read_int(fv)?
-      "NextToken" => out.next_token = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_folder_permissions_response(v: DescribeFolderPermissionsResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Int(x)))
-  }
-  if let Some(x) = v.folder_id {
-    fs.push(("FolderId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.arn {
-    fs.push(("Arn", json.Value.Str(x)))
-  }
-  if let Some(x) = v.permissions {
-    fs.push(("Permissions", json_of_resource_permission_list(x)))
-  }
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.next_token {
-    fs.push(("NextToken", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_folder_permissions_response(v: json.Value) -> DescribeFolderPermissionsResponse ! Str {
-  var out = DescribeFolderPermissionsResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "Status" => out.status = jsonv.read_int(fv)?
-      "FolderId" => out.folder_id = jsonv.read_str(fv)?
-      "Arn" => out.arn = jsonv.read_str(fv)?
-      "Permissions" => out.permissions = from_json_resource_permission_list(fv)?
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      "NextToken" => out.next_token = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_folder_request(v: DescribeFolderRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.folder_id {
-    fs.push(("FolderId", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_folder_request(v: json.Value) -> DescribeFolderRequest ! Str {
-  var out = DescribeFolderRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "FolderId" => out.folder_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_folder_resolved_permissions_request(v: DescribeFolderResolvedPermissionsRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.folder_id {
-    fs.push(("FolderId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.namespace {
-    fs.push(("Namespace", json.Value.Str(x)))
-  }
-  if let Some(x) = v.max_results {
-    fs.push(("MaxResults", json.Value.Int(x)))
-  }
-  if let Some(x) = v.next_token {
-    fs.push(("NextToken", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_folder_resolved_permissions_request(v: json.Value) -> DescribeFolderResolvedPermissionsRequest ! Str {
-  var out = DescribeFolderResolvedPermissionsRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "FolderId" => out.folder_id = jsonv.read_str(fv)?
-      "Namespace" => out.namespace = jsonv.read_str(fv)?
-      "MaxResults" => out.max_results = jsonv.read_int(fv)?
-      "NextToken" => out.next_token = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_folder_resolved_permissions_response(v: DescribeFolderResolvedPermissionsResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Int(x)))
-  }
-  if let Some(x) = v.folder_id {
-    fs.push(("FolderId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.arn {
-    fs.push(("Arn", json.Value.Str(x)))
-  }
-  if let Some(x) = v.permissions {
-    fs.push(("Permissions", json_of_resource_permission_list(x)))
-  }
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.next_token {
-    fs.push(("NextToken", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_folder_resolved_permissions_response(v: json.Value) -> DescribeFolderResolvedPermissionsResponse ! Str {
-  var out = DescribeFolderResolvedPermissionsResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "Status" => out.status = jsonv.read_int(fv)?
-      "FolderId" => out.folder_id = jsonv.read_str(fv)?
-      "Arn" => out.arn = jsonv.read_str(fv)?
-      "Permissions" => out.permissions = from_json_resource_permission_list(fv)?
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      "NextToken" => out.next_token = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_folder_response(v: DescribeFolderResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.status {
-    fs.push(("Status", json.Value.Int(x)))
-  }
-  if let Some(x) = v.folder {
-    fs.push(("Folder", json_of_folder(x)))
-  }
-  if let Some(x) = v.request_id {
-    fs.push(("RequestId", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_folder_response(v: json.Value) -> DescribeFolderResponse ! Str {
-  var out = DescribeFolderResponse{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "Status" => out.status = jsonv.read_int(fv)?
-      "Folder" => out.folder = from_json_folder(fv)?
-      "RequestId" => out.request_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_describe_group_membership_request(v: DescribeGroupMembershipRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.member_name {
-    fs.push(("MemberName", json.Value.Str(x)))
-  }
-  if let Some(x) = v.group_name {
-    fs.push(("GroupName", json.Value.Str(x)))
-  }
-  if let Some(x) = v.aws_account_id {
-    fs.push(("AwsAccountId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.namespace {
-    fs.push(("Namespace", json.Value.Str(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_describe_group_membership_request(v: json.Value) -> DescribeGroupMembershipRequest ! Str {
-  var out = DescribeGroupMembershipRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "MemberName" => out.member_name = jsonv.read_str(fv)?
-      "GroupName" => out.group_name = jsonv.read_str(fv)?
-      "AwsAccountId" => out.aws_account_id = jsonv.read_str(fv)?
-      "Namespace" => out.namespace = jsonv.read_str(fv)?
       _ => {}
     }
   }

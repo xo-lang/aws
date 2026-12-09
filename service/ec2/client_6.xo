@@ -4,6 +4,216 @@ use std/xml
 use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/xmlv
 
+fn xml_read_metric_points(e: xml.Element) -> List[MetricPoint] ! Str {
+  var out: List[MetricPoint] = []
+  for c in xmlv.elements(e) {
+    out.push(xml_read_metric_point(c)?)
+  }
+  Ok(out)
+}
+
+fn xml_write_metric_set(var w: xmlv.Writer, v: List[Metric], name: Str, ns: List[(Str, Str)]) {
+  var attrs = ns
+  xmlv.start(w, name, attrs)
+  for item in v {
+    xmlv.elem(w, "item", item.value(), [])
+  }
+  xmlv.end(w, name)
+}
+
+fn xml_read_metric_set(e: xml.Element) -> List[Metric] ! Str {
+  var out: List[Metric] = []
+  for c in xmlv.elements(e) {
+    out.push(Metric.from(c.text()))
+  }
+  Ok(out)
+}
+
+fn xml_write_metric_value(var w: xmlv.Writer, v: MetricValue, name: Str, ns: List[(Str, Str)]) {
+  var attrs = ns
+  xmlv.start(w, name, attrs)
+  if let Some(x) = v.metric {
+    xmlv.elem(w, "metric", x.value(), [])
+  }
+  if let Some(x) = v.value {
+    xmlv.elem(w, "value", rest.encode_float(x), [])
+  }
+  xmlv.end(w, name)
+}
+
+fn xml_read_metric_value(e: xml.Element) -> MetricValue ! Str {
+  var out = MetricValue{}
+  for c in xmlv.elements(e) {
+    match c.name.local {
+      "metric" => out.metric = Metric.from(c.text())
+      "value" => out.value = xmlv.read_float(c.text())?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn xml_write_metric_value_set(var w: xmlv.Writer, v: List[MetricValue], name: Str, ns: List[(Str, Str)]) {
+  var attrs = ns
+  xmlv.start(w, name, attrs)
+  for item in v {
+    xml_write_metric_value(w, item, "item", [])
+  }
+  xmlv.end(w, name)
+}
+
+fn xml_read_metric_value_set(e: xml.Element) -> List[MetricValue] ! Str {
+  var out: List[MetricValue] = []
+  for c in xmlv.elements(e) {
+    out.push(xml_read_metric_value(c)?)
+  }
+  Ok(out)
+}
+
+fn xml_write_modification_quote_current_configuration(var w: xmlv.Writer, v: ModificationQuoteCurrentConfiguration, name: Str, ns: List[(Str, Str)]) {
+  var attrs = ns
+  xmlv.start(w, name, attrs)
+  if let Some(x) = v.instance_count {
+    xmlv.elem(w, "instanceCount", "${x}", [])
+  }
+  if let Some(x) = v.reservation_state {
+    xmlv.elem(w, "reservationState", x, [])
+  }
+  if let Some(x) = v.start_date {
+    xmlv.elem(w, "startDate", rest.date_time(x), [])
+  }
+  if let Some(x) = v.original_start_date {
+    xmlv.elem(w, "originalStartDate", rest.date_time(x), [])
+  }
+  xmlv.end(w, name)
+}
+
+fn xml_read_modification_quote_current_configuration(e: xml.Element) -> ModificationQuoteCurrentConfiguration ! Str {
+  var out = ModificationQuoteCurrentConfiguration{}
+  for c in xmlv.elements(e) {
+    match c.name.local {
+      "instanceCount" => out.instance_count = xmlv.read_int(c.text())?
+      "reservationState" => out.reservation_state = c.text()
+      "startDate" => out.start_date = (rest.parse_date_time(c.text().trim()) ?? return Err("bad timestamp"))
+      "originalStartDate" => out.original_start_date = (rest.parse_date_time(c.text().trim()) ?? return Err("bad timestamp"))
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn xml_write_modification_reservation_update(var w: xmlv.Writer, v: ModificationReservationUpdate, name: Str, ns: List[(Str, Str)]) {
+  var attrs = ns
+  xmlv.start(w, name, attrs)
+  if let Some(x) = v.new_commitment_end_date {
+    xmlv.elem(w, "newCommitmentEndDate", rest.date_time(x), [])
+  }
+  if let Some(x) = v.new_start_date {
+    xmlv.elem(w, "newStartDate", rest.date_time(x), [])
+  }
+  if let Some(x) = v.new_commitment_duration {
+    xmlv.elem(w, "newCommitmentDuration", "${x}", [])
+  }
+  xmlv.end(w, name)
+}
+
+fn xml_read_modification_reservation_update(e: xml.Element) -> ModificationReservationUpdate ! Str {
+  var out = ModificationReservationUpdate{}
+  for c in xmlv.elements(e) {
+    match c.name.local {
+      "newCommitmentEndDate" => out.new_commitment_end_date = (rest.parse_date_time(c.text().trim()) ?? return Err("bad timestamp"))
+      "newStartDate" => out.new_start_date = (rest.parse_date_time(c.text().trim()) ?? return Err("bad timestamp"))
+      "newCommitmentDuration" => out.new_commitment_duration = xmlv.read_int(c.text())?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn xml_write_modification_terms(var w: xmlv.Writer, v: ModificationTerms, name: Str, ns: List[(Str, Str)]) {
+  var attrs = ns
+  xmlv.start(w, name, attrs)
+  if let Some(x) = v.reservation_update {
+    xml_write_modification_reservation_update(w, x, "reservationUpdate", [])
+  }
+  xmlv.end(w, name)
+}
+
+fn xml_read_modification_terms(e: xml.Element) -> ModificationTerms ! Str {
+  var out = ModificationTerms{}
+  for c in xmlv.elements(e) {
+    match c.name.local {
+      "reservationUpdate" => out.reservation_update = xml_read_modification_reservation_update(c)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn xml_write_modify_account_vpc_encryption_control_request(var w: xmlv.Writer, v: ModifyAccountVpcEncryptionControlRequest, name: Str, ns: List[(Str, Str)]) {
+  var attrs = ns
+  xmlv.start(w, name, attrs)
+  if let Some(x) = v.dry_run {
+    xmlv.elem(w, "DryRun", "${x}", [])
+  }
+  if let Some(x) = v.mode {
+    xmlv.elem(w, "Mode", x.value(), [])
+  }
+  if let Some(x) = v.internet_gateway {
+    xmlv.elem(w, "InternetGateway", x.value(), [])
+  }
+  if let Some(x) = v.egress_only_internet_gateway {
+    xmlv.elem(w, "EgressOnlyInternetGateway", x.value(), [])
+  }
+  if let Some(x) = v.nat_gateway {
+    xmlv.elem(w, "NatGateway", x.value(), [])
+  }
+  if let Some(x) = v.virtual_private_gateway {
+    xmlv.elem(w, "VirtualPrivateGateway", x.value(), [])
+  }
+  if let Some(x) = v.vpc_peering {
+    xmlv.elem(w, "VpcPeering", x.value(), [])
+  }
+  if let Some(x) = v.lambda {
+    xmlv.elem(w, "Lambda", x.value(), [])
+  }
+  if let Some(x) = v.vpc_lattice {
+    xmlv.elem(w, "VpcLattice", x.value(), [])
+  }
+  if let Some(x) = v.elastic_file_system {
+    xmlv.elem(w, "ElasticFileSystem", x.value(), [])
+  }
+  if let Some(x) = v.global_accelerator {
+    xmlv.elem(w, "GlobalAccelerator", x.value(), [])
+  }
+  if let Some(x) = v.api_gateway_v2 {
+    xmlv.elem(w, "ApiGatewayV2", x.value(), [])
+  }
+  xmlv.end(w, name)
+}
+
+fn xml_read_modify_account_vpc_encryption_control_request(e: xml.Element) -> ModifyAccountVpcEncryptionControlRequest ! Str {
+  var out = ModifyAccountVpcEncryptionControlRequest{}
+  for c in xmlv.elements(e) {
+    match c.name.local {
+      "DryRun" => out.dry_run = xmlv.read_bool(c.text())?
+      "Mode" => out.mode = AccountVpcEncryptionControlMode.from(c.text())
+      "InternetGateway" => out.internet_gateway = VpcEncryptionControlExclusionStateInput.from(c.text())
+      "EgressOnlyInternetGateway" => out.egress_only_internet_gateway = VpcEncryptionControlExclusionStateInput.from(c.text())
+      "NatGateway" => out.nat_gateway = VpcEncryptionControlExclusionStateInput.from(c.text())
+      "VirtualPrivateGateway" => out.virtual_private_gateway = VpcEncryptionControlExclusionStateInput.from(c.text())
+      "VpcPeering" => out.vpc_peering = VpcEncryptionControlExclusionStateInput.from(c.text())
+      "Lambda" => out.lambda = VpcEncryptionControlExclusionStateInput.from(c.text())
+      "VpcLattice" => out.vpc_lattice = VpcEncryptionControlExclusionStateInput.from(c.text())
+      "ElasticFileSystem" => out.elastic_file_system = VpcEncryptionControlExclusionStateInput.from(c.text())
+      "GlobalAccelerator" => out.global_accelerator = VpcEncryptionControlExclusionStateInput.from(c.text())
+      "ApiGatewayV2" => out.api_gateway_v2 = VpcEncryptionControlExclusionStateInput.from(c.text())
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn xml_write_modify_account_vpc_encryption_control_result(var w: xmlv.Writer, v: ModifyAccountVpcEncryptionControlResult, name: Str, ns: List[(Str, Str)]) {
   var attrs = ns
   xmlv.start(w, name, attrs)
@@ -8558,6 +8768,43 @@ fn xml_read_outpost_lag_set(e: xml.Element) -> List[OutpostLag] ! Str {
   Ok(out)
 }
 
+fn xml_write_owner_organization_path(var w: xmlv.Writer, v: OwnerOrganizationPath, name: Str, ns: List[(Str, Str)]) {
+  var attrs = ns
+  xmlv.start(w, name, attrs)
+  if let Some(x) = v.path {
+    xmlv.elem(w, "path", x, [])
+  }
+  xmlv.end(w, name)
+}
+
+fn xml_read_owner_organization_path(e: xml.Element) -> OwnerOrganizationPath ! Str {
+  var out = OwnerOrganizationPath{}
+  for c in xmlv.elements(e) {
+    match c.name.local {
+      "path" => out.path = c.text()
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn xml_write_owner_organization_path_list(var w: xmlv.Writer, v: List[OwnerOrganizationPath], name: Str, ns: List[(Str, Str)]) {
+  var attrs = ns
+  xmlv.start(w, name, attrs)
+  for item in v {
+    xml_write_owner_organization_path(w, item, "item", [])
+  }
+  xmlv.end(w, name)
+}
+
+fn xml_read_owner_organization_path_list(e: xml.Element) -> List[OwnerOrganizationPath] ! Str {
+  var out: List[OwnerOrganizationPath] = []
+  for c in xmlv.elements(e) {
+    out.push(xml_read_owner_organization_path(c)?)
+  }
+  Ok(out)
+}
+
 fn xml_write_owner_string_list(var w: xmlv.Writer, v: List[Str], name: Str, ns: List[(Str, Str)]) {
   var attrs = ns
   xmlv.start(w, name, attrs)
@@ -13014,274 +13261,4 @@ fn xml_read_replace_image_instance_type_specification_request(e: xml.Element) ->
     }
   }
   Ok(out)
-}
-
-fn xml_write_replace_image_instance_type_specification_result(var w: xmlv.Writer, v: ReplaceImageInstanceTypeSpecificationResult, name: Str, ns: List[(Str, Str)]) {
-  var attrs = ns
-  xmlv.start(w, name, attrs)
-  if let Some(x) = v.return_value {
-    xmlv.elem(w, "returnValue", "${x}", [])
-  }
-  xmlv.end(w, name)
-}
-
-fn xml_read_replace_image_instance_type_specification_result(e: xml.Element) -> ReplaceImageInstanceTypeSpecificationResult ! Str {
-  var out = ReplaceImageInstanceTypeSpecificationResult{}
-  for c in xmlv.elements(e) {
-    match c.name.local {
-      "returnValue" => out.return_value = xmlv.read_bool(c.text())?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn xml_write_replace_network_acl_association_request(var w: xmlv.Writer, v: ReplaceNetworkAclAssociationRequest, name: Str, ns: List[(Str, Str)]) {
-  var attrs = ns
-  xmlv.start(w, name, attrs)
-  if let Some(x) = v.dry_run {
-    xmlv.elem(w, "dryRun", "${x}", [])
-  }
-  if let Some(x) = v.association_id {
-    xmlv.elem(w, "associationId", x, [])
-  }
-  if let Some(x) = v.network_acl_id {
-    xmlv.elem(w, "networkAclId", x, [])
-  }
-  xmlv.end(w, name)
-}
-
-fn xml_read_replace_network_acl_association_request(e: xml.Element) -> ReplaceNetworkAclAssociationRequest ! Str {
-  var out = ReplaceNetworkAclAssociationRequest{}
-  for c in xmlv.elements(e) {
-    match c.name.local {
-      "dryRun" => out.dry_run = xmlv.read_bool(c.text())?
-      "associationId" => out.association_id = c.text()
-      "networkAclId" => out.network_acl_id = c.text()
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn xml_write_replace_network_acl_association_result(var w: xmlv.Writer, v: ReplaceNetworkAclAssociationResult, name: Str, ns: List[(Str, Str)]) {
-  var attrs = ns
-  xmlv.start(w, name, attrs)
-  if let Some(x) = v.new_association_id {
-    xmlv.elem(w, "newAssociationId", x, [])
-  }
-  xmlv.end(w, name)
-}
-
-fn xml_read_replace_network_acl_association_result(e: xml.Element) -> ReplaceNetworkAclAssociationResult ! Str {
-  var out = ReplaceNetworkAclAssociationResult{}
-  for c in xmlv.elements(e) {
-    match c.name.local {
-      "newAssociationId" => out.new_association_id = c.text()
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn xml_write_replace_network_acl_entry_request(var w: xmlv.Writer, v: ReplaceNetworkAclEntryRequest, name: Str, ns: List[(Str, Str)]) {
-  var attrs = ns
-  xmlv.start(w, name, attrs)
-  if let Some(x) = v.dry_run {
-    xmlv.elem(w, "dryRun", "${x}", [])
-  }
-  if let Some(x) = v.network_acl_id {
-    xmlv.elem(w, "networkAclId", x, [])
-  }
-  if let Some(x) = v.rule_number {
-    xmlv.elem(w, "ruleNumber", "${x}", [])
-  }
-  if let Some(x) = v.protocol {
-    xmlv.elem(w, "protocol", x, [])
-  }
-  if let Some(x) = v.rule_action {
-    xmlv.elem(w, "ruleAction", x.value(), [])
-  }
-  if let Some(x) = v.egress {
-    xmlv.elem(w, "egress", "${x}", [])
-  }
-  if let Some(x) = v.cidr_block {
-    xmlv.elem(w, "cidrBlock", x, [])
-  }
-  if let Some(x) = v.ipv6_cidr_block {
-    xmlv.elem(w, "ipv6CidrBlock", x, [])
-  }
-  if let Some(x) = v.icmp_type_code {
-    xml_write_icmp_type_code(w, x, "Icmp", [])
-  }
-  if let Some(x) = v.port_range {
-    xml_write_port_range(w, x, "portRange", [])
-  }
-  xmlv.end(w, name)
-}
-
-fn xml_read_replace_network_acl_entry_request(e: xml.Element) -> ReplaceNetworkAclEntryRequest ! Str {
-  var out = ReplaceNetworkAclEntryRequest{}
-  for c in xmlv.elements(e) {
-    match c.name.local {
-      "dryRun" => out.dry_run = xmlv.read_bool(c.text())?
-      "networkAclId" => out.network_acl_id = c.text()
-      "ruleNumber" => out.rule_number = xmlv.read_int(c.text())?
-      "protocol" => out.protocol = c.text()
-      "ruleAction" => out.rule_action = RuleAction.from(c.text())
-      "egress" => out.egress = xmlv.read_bool(c.text())?
-      "cidrBlock" => out.cidr_block = c.text()
-      "ipv6CidrBlock" => out.ipv6_cidr_block = c.text()
-      "Icmp" => out.icmp_type_code = xml_read_icmp_type_code(c)?
-      "portRange" => out.port_range = xml_read_port_range(c)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn xml_write_replace_root_volume_task(var w: xmlv.Writer, v: ReplaceRootVolumeTask, name: Str, ns: List[(Str, Str)]) {
-  var attrs = ns
-  xmlv.start(w, name, attrs)
-  if let Some(x) = v.replace_root_volume_task_id {
-    xmlv.elem(w, "replaceRootVolumeTaskId", x, [])
-  }
-  if let Some(x) = v.instance_id {
-    xmlv.elem(w, "instanceId", x, [])
-  }
-  if let Some(x) = v.task_state {
-    xmlv.elem(w, "taskState", x.value(), [])
-  }
-  if let Some(x) = v.start_time {
-    xmlv.elem(w, "startTime", x, [])
-  }
-  if let Some(x) = v.complete_time {
-    xmlv.elem(w, "completeTime", x, [])
-  }
-  if let Some(x) = v.tags {
-    xml_write_tag_list(w, x, "tagSet", [])
-  }
-  if let Some(x) = v.image_id {
-    xmlv.elem(w, "imageId", x, [])
-  }
-  if let Some(x) = v.snapshot_id {
-    xmlv.elem(w, "snapshotId", x, [])
-  }
-  if let Some(x) = v.delete_replaced_root_volume {
-    xmlv.elem(w, "deleteReplacedRootVolume", "${x}", [])
-  }
-  xmlv.end(w, name)
-}
-
-fn xml_read_replace_root_volume_task(e: xml.Element) -> ReplaceRootVolumeTask ! Str {
-  var out = ReplaceRootVolumeTask{}
-  for c in xmlv.elements(e) {
-    match c.name.local {
-      "replaceRootVolumeTaskId" => out.replace_root_volume_task_id = c.text()
-      "instanceId" => out.instance_id = c.text()
-      "taskState" => out.task_state = ReplaceRootVolumeTaskState.from(c.text())
-      "startTime" => out.start_time = c.text()
-      "completeTime" => out.complete_time = c.text()
-      "tagSet" => out.tags = xml_read_tag_list(c)?
-      "imageId" => out.image_id = c.text()
-      "snapshotId" => out.snapshot_id = c.text()
-      "deleteReplacedRootVolume" => out.delete_replaced_root_volume = xmlv.read_bool(c.text())?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn xml_write_replace_root_volume_task_ids(var w: xmlv.Writer, v: List[Str], name: Str, ns: List[(Str, Str)]) {
-  var attrs = ns
-  xmlv.start(w, name, attrs)
-  for item in v {
-    xmlv.elem(w, "ReplaceRootVolumeTaskId", item, [])
-  }
-  xmlv.end(w, name)
-}
-
-fn xml_read_replace_root_volume_task_ids(e: xml.Element) -> List[Str] ! Str {
-  var out: List[Str] = []
-  for c in xmlv.elements(e) {
-    out.push(c.text())
-  }
-  Ok(out)
-}
-
-fn xml_write_replace_root_volume_tasks(var w: xmlv.Writer, v: List[ReplaceRootVolumeTask], name: Str, ns: List[(Str, Str)]) {
-  var attrs = ns
-  xmlv.start(w, name, attrs)
-  for item in v {
-    xml_write_replace_root_volume_task(w, item, "item", [])
-  }
-  xmlv.end(w, name)
-}
-
-fn xml_read_replace_root_volume_tasks(e: xml.Element) -> List[ReplaceRootVolumeTask] ! Str {
-  var out: List[ReplaceRootVolumeTask] = []
-  for c in xmlv.elements(e) {
-    out.push(xml_read_replace_root_volume_task(c)?)
-  }
-  Ok(out)
-}
-
-fn xml_write_replace_route_request(var w: xmlv.Writer, v: ReplaceRouteRequest, name: Str, ns: List[(Str, Str)]) {
-  var attrs = ns
-  xmlv.start(w, name, attrs)
-  if let Some(x) = v.destination_prefix_list_id {
-    xmlv.elem(w, "DestinationPrefixListId", x, [])
-  }
-  if let Some(x) = v.vpc_endpoint_id {
-    xmlv.elem(w, "VpcEndpointId", x, [])
-  }
-  if let Some(x) = v.local_target {
-    xmlv.elem(w, "LocalTarget", "${x}", [])
-  }
-  if let Some(x) = v.transit_gateway_id {
-    xmlv.elem(w, "TransitGatewayId", x, [])
-  }
-  if let Some(x) = v.local_gateway_id {
-    xmlv.elem(w, "LocalGatewayId", x, [])
-  }
-  if let Some(x) = v.carrier_gateway_id {
-    xmlv.elem(w, "CarrierGatewayId", x, [])
-  }
-  if let Some(x) = v.core_network_arn {
-    xmlv.elem(w, "CoreNetworkArn", x, [])
-  }
-  if let Some(x) = v.odb_network_arn {
-    xmlv.elem(w, "OdbNetworkArn", x, [])
-  }
-  if let Some(x) = v.dry_run {
-    xmlv.elem(w, "dryRun", "${x}", [])
-  }
-  if let Some(x) = v.route_table_id {
-    xmlv.elem(w, "routeTableId", x, [])
-  }
-  if let Some(x) = v.destination_cidr_block {
-    xmlv.elem(w, "destinationCidrBlock", x, [])
-  }
-  if let Some(x) = v.gateway_id {
-    xmlv.elem(w, "gatewayId", x, [])
-  }
-  if let Some(x) = v.destination_ipv6_cidr_block {
-    xmlv.elem(w, "destinationIpv6CidrBlock", x, [])
-  }
-  if let Some(x) = v.egress_only_internet_gateway_id {
-    xmlv.elem(w, "egressOnlyInternetGatewayId", x, [])
-  }
-  if let Some(x) = v.instance_id {
-    xmlv.elem(w, "instanceId", x, [])
-  }
-  if let Some(x) = v.network_interface_id {
-    xmlv.elem(w, "networkInterfaceId", x, [])
-  }
-  if let Some(x) = v.vpc_peering_connection_id {
-    xmlv.elem(w, "vpcPeeringConnectionId", x, [])
-  }
-  if let Some(x) = v.nat_gateway_id {
-    xmlv.elem(w, "natGatewayId", x, [])
-  }
-  xmlv.end(w, name)
 }

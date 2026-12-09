@@ -935,6 +935,9 @@ fn json_of_get_finding_metrics_response(v: GetFindingMetricsResponse) -> json.Va
   if let Some(x) = v.findings_triaged_false_positive {
     fs.push(("findingsTriagedFalsePositive", json.Value.Int(x)))
   }
+  if let Some(x) = v.total_findings_investigated {
+    fs.push(("totalFindingsInvestigated", json.Value.Int(x)))
+  }
   if let Some(x) = v.findings_investigated {
     fs.push(("findingsInvestigated", json.Value.Int(x)))
   }
@@ -950,11 +953,17 @@ fn json_of_get_finding_metrics_response(v: GetFindingMetricsResponse) -> json.Va
   if let Some(x) = v.findings_true_positive {
     fs.push(("findingsTruePositive", json.Value.Int(x)))
   }
+  if let Some(x) = v.findings_triaged_in_progress {
+    fs.push(("findingsTriagedInProgress", json.Value.Int(x)))
+  }
   if let Some(x) = v.findings_investigated_in_progress {
     fs.push(("findingsInvestigatedInProgress", json.Value.Int(x)))
   }
   if let Some(x) = v.findings_escalated_in_progress {
     fs.push(("findingsEscalatedInProgress", json.Value.Int(x)))
+  }
+  if let Some(x) = v.posture_findings {
+    fs.push(("postureFindings", json.Value.Int(x)))
   }
   json.Value.Object(fs)
 }
@@ -970,13 +979,16 @@ fn from_json_get_finding_metrics_response(v: json.Value) -> GetFindingMetricsRes
       "findingsIngestedGuardDuty" => out.findings_ingested_guard_duty = jsonv.read_int(fv)?
       "findingsTriaged" => out.findings_triaged = jsonv.read_int(fv)?
       "findingsTriagedFalsePositive" => out.findings_triaged_false_positive = jsonv.read_int(fv)?
+      "totalFindingsInvestigated" => out.total_findings_investigated = jsonv.read_int(fv)?
       "findingsInvestigated" => out.findings_investigated = jsonv.read_int(fv)?
       "findingsInvestigatedFalsePositive" => out.findings_investigated_false_positive = jsonv.read_int(fv)?
       "findingsEscalated" => out.findings_escalated = jsonv.read_int(fv)?
       "findingsEscalatedFalsePositive" => out.findings_escalated_false_positive = jsonv.read_int(fv)?
       "findingsTruePositive" => out.findings_true_positive = jsonv.read_int(fv)?
+      "findingsTriagedInProgress" => out.findings_triaged_in_progress = jsonv.read_int(fv)?
       "findingsInvestigatedInProgress" => out.findings_investigated_in_progress = jsonv.read_int(fv)?
       "findingsEscalatedInProgress" => out.findings_escalated_in_progress = jsonv.read_int(fv)?
+      "postureFindings" => out.posture_findings = jsonv.read_int(fv)?
       _ => {}
     }
   }
@@ -3230,7 +3242,9 @@ pub fn deserialize_cancel_membership_error(resp: http.Response) -> CancelMembers
   CancelMembershipErr.Api(restjson.api_error(resp, body))
 }
 
-/// Cancels an existing membership.
+/// Cancels an existing membership. When you cancel a membership, it will be
+/// closed immediately. You will lose access to all membership features and
+/// services right away.
 pub fn (c: Client) cancel_membership(input: CancelMembershipRequest) -> CancelMembershipResponse ! CancelMembershipErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_cancel_membership(c.params, input)) ?? e => return Err(CancelMembershipErr.InvalidInput(e))
   var req = serialize_cancel_membership(ep, input, "") ?? e => return Err(CancelMembershipErr.InvalidInput(e))
@@ -4412,13 +4426,16 @@ pub fn deserialize_get_finding_metrics(resp: http.Response) -> GetFindingMetrics
       "findingsIngestedGuardDuty" => out.findings_ingested_guard_duty = jsonv.read_int(fv)?
       "findingsTriaged" => out.findings_triaged = jsonv.read_int(fv)?
       "findingsTriagedFalsePositive" => out.findings_triaged_false_positive = jsonv.read_int(fv)?
+      "totalFindingsInvestigated" => out.total_findings_investigated = jsonv.read_int(fv)?
       "findingsInvestigated" => out.findings_investigated = jsonv.read_int(fv)?
       "findingsInvestigatedFalsePositive" => out.findings_investigated_false_positive = jsonv.read_int(fv)?
       "findingsEscalated" => out.findings_escalated = jsonv.read_int(fv)?
       "findingsEscalatedFalsePositive" => out.findings_escalated_false_positive = jsonv.read_int(fv)?
       "findingsTruePositive" => out.findings_true_positive = jsonv.read_int(fv)?
+      "findingsTriagedInProgress" => out.findings_triaged_in_progress = jsonv.read_int(fv)?
       "findingsInvestigatedInProgress" => out.findings_investigated_in_progress = jsonv.read_int(fv)?
       "findingsEscalatedInProgress" => out.findings_escalated_in_progress = jsonv.read_int(fv)?
+      "postureFindings" => out.posture_findings = jsonv.read_int(fv)?
       _ => {}
     }
   }
@@ -4508,7 +4525,12 @@ pub fn deserialize_get_finding_metrics_error(resp: http.Response) -> GetFindingM
   GetFindingMetricsErr.Api(restjson.api_error(resp, body))
 }
 
-/// Returns finding-lifecycle metrics for a membership over a date range.
+/// Returns finding-lifecycle metrics for a membership over a specified date
+/// range. This read-only operation provides aggregate counts that describe
+/// how security findings progressed through the finding lifecycle, from
+/// ingestion through triage, investigation, and escalation, including
+/// false-positive, true-positive, and in-progress counts. The metrics are
+/// scoped to a single membership and to a day-aligned UTC date range.
 pub fn (c: Client) get_finding_metrics(input: GetFindingMetricsRequest) -> GetFindingMetricsResponse ! GetFindingMetricsErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_get_finding_metrics(c.params, input)) ?? e => return Err(GetFindingMetricsErr.InvalidInput(e))
   var req = serialize_get_finding_metrics(ep, input, "") ?? e => return Err(GetFindingMetricsErr.InvalidInput(e))
@@ -5278,7 +5300,9 @@ pub fn deserialize_list_investigations_error(resp: http.Response) -> ListInvesti
   ListInvestigationsErr.Api(restjson.api_error(resp, body))
 }
 
-/// Investigation performed by an agent for a security incident...
+/// Lists all investigations associated with cases that the requester has
+/// access to. Investigations are performed by agents to analyze and respond
+/// to security incidents.
 pub fn (c: Client) list_investigations(input: ListInvestigationsRequest) -> ListInvestigationsResponse ! ListInvestigationsErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_list_investigations(c.params, input)) ?? e => return Err(ListInvestigationsErr.InvalidInput(e))
   var req = serialize_list_investigations(ep, input, "") ?? e => return Err(ListInvestigationsErr.InvalidInput(e))
@@ -5722,7 +5746,9 @@ pub fn deserialize_send_feedback_error(resp: http.Response) -> SendFeedbackErr {
   SendFeedbackErr.Api(restjson.api_error(resp, body))
 }
 
-/// Send feedback based on response investigation action
+/// Submits feedback about an investigation action or result. This operation
+/// allows users to provide usefulness ratings and comments to help improve
+/// the quality of investigation recommendations and actions.
 pub fn (c: Client) send_feedback(input: SendFeedbackRequest) -> SendFeedbackResponse ! SendFeedbackErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_send_feedback(c.params, input)) ?? e => return Err(SendFeedbackErr.InvalidInput(e))
   var req = serialize_send_feedback(ep, input, "") ?? e => return Err(SendFeedbackErr.InvalidInput(e))
@@ -6501,13 +6527,15 @@ pub fn deserialize_update_case_status_error(resp: http.Response) -> UpdateCaseSt
 
 /// Updates the state transitions for a designated cases. Self-managed : the
 /// following states are available for self-managed cases. Submitted →
-/// Detection and Analysis Detection and Analysis → Containment,
-/// Eradication, and Recovery Detection and Analysis → Post-incident
-/// Activities Containment, Eradication, and Recovery → Detection and
-/// Analysis Containment, Eradication, and Recovery → Post-incident
-/// Activities Post-incident Activities → Containment, Eradication, and
-/// Recovery Post-incident Activities → Detection and Analysis Any →
-/// Closed AWS supported : You must use the CloseCase API to close.
+/// Detection and Analysis Submitted → Post-incident Activities Submitted
+/// → Containment, Eradication, and Recovery Detection and Analysis →
+/// Containment, Eradication, and Recovery Detection and Analysis →
+/// Post-incident Activities Containment, Eradication, and Recovery →
+/// Detection and Analysis Containment, Eradication, and Recovery →
+/// Post-incident Activities Post-incident Activities → Containment,
+/// Eradication, and Recovery Post-incident Activities → Detection and
+/// Analysis Any → Closed AWS supported : You must use the CloseCase API
+/// to close.
 pub fn (c: Client) update_case_status(input: UpdateCaseStatusRequest) -> UpdateCaseStatusResponse ! UpdateCaseStatusErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_update_case_status(c.params, input)) ?? e => return Err(UpdateCaseStatusErr.InvalidInput(e))
   var req = serialize_update_case_status(ep, input, "") ?? e => return Err(UpdateCaseStatusErr.InvalidInput(e))
@@ -6813,8 +6841,10 @@ pub fn deserialize_update_resolver_type_error(resp: http.Response) -> UpdateReso
   UpdateResolverTypeErr.Api(restjson.api_error(resp, body))
 }
 
-/// Updates the resolver type for a case. This is a one-way action and
-/// cannot be reversed.
+/// Updates the resolver type for a case. This operation only supports
+/// changing a case from Self-managed to AWS-supported resolution. Once a
+/// case is changed to AWS-supported, it cannot be changed back to
+/// Self-managed.
 pub fn (c: Client) update_resolver_type(input: UpdateResolverTypeRequest) -> UpdateResolverTypeResponse ! UpdateResolverTypeErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_update_resolver_type(c.params, input)) ?? e => return Err(UpdateResolverTypeErr.InvalidInput(e))
   var req = serialize_update_resolver_type(ep, input, "") ?? e => return Err(UpdateResolverTypeErr.InvalidInput(e))

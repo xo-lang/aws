@@ -8,6 +8,351 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Creates a Lambda Event Function. To create a function, you need a
+/// deployment package and an execution role . The deployment package is a
+/// .zip file archive or container image that contains your function code.
+/// The execution role grants the function permission to use Amazon Web
+/// Services services, such as Amazon CloudWatch Logs for log streaming and
+/// X-Ray for request tracing. If the deployment package is a container
+/// image , then you set the package type to Image . For a container image,
+/// the code property must include the URI of a container image in the
+/// Amazon ECR registry. You do not need to specify the handler and runtime
+/// properties. If the deployment package is a .zip file archive , then you
+/// set the package type to Zip . For a .zip file archive, the code property
+/// specifies the location of the .zip file. You must also specify the
+/// handler and runtime properties. The code in the deployment package must
+/// be compatible with the target instruction set architecture of the
+/// function ( x86-64 or arm64 ). If you do not specify the architecture,
+/// then the default value is x86-64 . When you create a function, Lambda
+/// provisions an instance of the function and its supporting resources. If
+/// your function connects to a VPC, this process can take a minute or so.
+/// During this time, you can't invoke or modify the function. The State ,
+/// StateReason , and StateReasonCode fields in the response from
+/// GetFunctionConfiguration indicate when the function is ready to invoke.
+/// For more information, see Lambda function states . A function has an
+/// unpublished version, and can have published versions and aliases. The
+/// unpublished version changes when you update your function's code and
+/// configuration. A published version is a snapshot of your function code
+/// and configuration that can't be changed. An alias is a named resource
+/// that maps to a version, and can be changed to map to a different
+/// version. Use the Publish parameter to create version 1 of your function
+/// from its initial configuration. The other parameters let you configure
+/// version-specific and function-level settings. You can modify
+/// version-specific settings later with UpdateFunctionConfiguration .
+/// Function-level settings apply to both the unpublished and published
+/// versions of the function, and include tags ( TagResource ) and
+/// per-function concurrency limits ( PutFunctionConcurrency ). You can use
+/// code signing if your deployment package is a .zip file archive. To
+/// enable code signing for this function, specify the ARN of a code-signing
+/// configuration. When a user attempts to deploy a code package with
+/// UpdateFunctionCode , Lambda checks that the code package has a valid
+/// signature from a trusted publisher. The code-signing configuration
+/// includes set of signing profiles, which define the trusted publishers
+/// for this function. If another Amazon Web Services account or an Amazon
+/// Web Services service invokes your function, use AddPermission to grant
+/// permission by creating a resource-based Identity and Access Management
+/// (IAM) policy. You can grant permissions at the function level, on a
+/// version, or on an alias. To invoke your function directly, use Invoke .
+/// To invoke your function in response to events in other Amazon Web
+/// Services services, create an event source mapping (
+/// CreateEventSourceMapping ), or configure a function trigger in the other
+/// service. For more information, see Invoking Lambda functions .
+pub fn (c: Client) create_function(input: CreateFunctionRequest) -> FunctionConfiguration ! CreateFunctionErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_function(c.params, input)) ?? e => return Err(CreateFunctionErr.InvalidInput(e))
+  var req = serialize_create_function(ep, input, "") ?? e => return Err(CreateFunctionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateFunctionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_function_error(resp))
+  }
+  deserialize_create_function(resp) ?? e => Err(CreateFunctionErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_function_url_config(base: EndpointParameters, input: CreateFunctionUrlConfigRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateFunctionUrlConfig.
+pub fn serialize_create_function_url_config(ep: rest.Endpoint, input: CreateFunctionUrlConfigRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_function_name = match input.function_name {
+    Some(v) => v
+    None => return Err("input member FunctionName is required")
+  }
+  if label_function_name == "" {
+    return Err("input member FunctionName must not be empty")
+  }
+  if let Some(v) = input.qualifier {
+    qs.push(("Qualifier", v))
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.auth_type {
+    fs.push(("AuthType", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.cors {
+    fs.push(("Cors", json_of_cors(x)))
+  }
+  if let Some(x) = input.invoke_mode {
+    fs.push(("InvokeMode", json.Value.Str(x.value())))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-10-31/functions/${rest.escape(label_function_name, false)}/url"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_function_url_config(resp: http.Response) -> CreateFunctionUrlConfigResponse ! Str {
+  var out = CreateFunctionUrlConfigResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "FunctionUrl" => out.function_url = jsonv.read_str(fv)?
+      "FunctionArn" => out.function_arn = jsonv.read_str(fv)?
+      "AuthType" => out.auth_type = FunctionUrlAuthType.from(jsonv.read_str(fv)?)
+      "Cors" => out.cors = from_json_cors(fv)?
+      "CreationTime" => out.creation_time = jsonv.read_str(fv)?
+      "InvokeMode" => out.invoke_mode = InvokeMode.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of CreateFunctionUrlConfig.
+pub enum CreateFunctionUrlConfigErr {
+  InvalidParameterValueException(e: InvalidParameterValueException)
+  ResourceConflictException(e: ResourceConflictException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ServiceException(e: ServiceException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: CreateFunctionUrlConfigErr) display() -> Str {
+  match e {
+    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
+    ResourceConflictException(x) => "ResourceConflictException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ServiceException(x) => "ServiceException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_create_function_url_config_error(resp: http.Response) -> CreateFunctionUrlConfigErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
+      Ok(x) => return CreateFunctionUrlConfigErr.InvalidParameterValueException(x)
+      Err(msg) => return CreateFunctionUrlConfigErr.Deserialize(msg)
+    }
+    "ResourceConflictException" => match read_error_resource_conflict_exception(resp, body) {
+      Ok(x) => return CreateFunctionUrlConfigErr.ResourceConflictException(x)
+      Err(msg) => return CreateFunctionUrlConfigErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return CreateFunctionUrlConfigErr.ResourceNotFoundException(x)
+      Err(msg) => return CreateFunctionUrlConfigErr.Deserialize(msg)
+    }
+    "ServiceException" => match read_error_service_exception(resp, body) {
+      Ok(x) => return CreateFunctionUrlConfigErr.ServiceException(x)
+      Err(msg) => return CreateFunctionUrlConfigErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return CreateFunctionUrlConfigErr.TooManyRequestsException(x)
+      Err(msg) => return CreateFunctionUrlConfigErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  CreateFunctionUrlConfigErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates a Lambda function URL with the specified configuration
+/// parameters. A function URL is a dedicated HTTP(S) endpoint that you can
+/// use to invoke your function.
+pub fn (c: Client) create_function_url_config(input: CreateFunctionUrlConfigRequest) -> CreateFunctionUrlConfigResponse ! CreateFunctionUrlConfigErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_function_url_config(c.params, input)) ?? e => return Err(CreateFunctionUrlConfigErr.InvalidInput(e))
+  var req = serialize_create_function_url_config(ep, input, "") ?? e => return Err(CreateFunctionUrlConfigErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateFunctionUrlConfigErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_function_url_config_error(resp))
+  }
+  deserialize_create_function_url_config(resp) ?? e => Err(CreateFunctionUrlConfigErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_layer(base: EndpointParameters, input: CreateLayerRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateLayer.
+pub fn serialize_create_layer(ep: rest.Endpoint, input: CreateLayerRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.layer_name {
+    fs.push(("LayerName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.description {
+    fs.push(("Description", json.Value.Str(x)))
+  }
+  if let Some(x) = input.tags {
+    fs.push(("Tags", json_of_tags(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2018-10-31/layers"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_layer(resp: http.Response) -> CreateLayerResponse ! Str {
+  var out = CreateLayerResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "LayerName" => out.layer_name = jsonv.read_str(fv)?
+      "LayerArn" => out.layer_arn = jsonv.read_str(fv)?
+      "Description" => out.description = jsonv.read_str(fv)?
+      "State" => out.state = LayerState.from(jsonv.read_str(fv)?)
+      "LastModified" => out.last_modified = jsonv.read_str(fv)?
+      "StateReason" => out.state_reason = jsonv.read_str(fv)?
+      "StateReasonCode" => out.state_reason_code = LayerStateReasonCode.from(jsonv.read_str(fv)?)
+      "LastUpdateStatus" => out.last_update_status = LastUpdateStatus.from(jsonv.read_str(fv)?)
+      "LastUpdateStatusReason" => out.last_update_status_reason = jsonv.read_str(fv)?
+      "LastUpdateStatusReasonCode" => out.last_update_status_reason_code = LayerLastUpdateStatusReasonCode.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of CreateLayer.
+pub enum CreateLayerErr {
+  InvalidParameterValueException(e: InvalidParameterValueException)
+  ResourceConflictException(e: ResourceConflictException)
+  ServiceException(e: ServiceException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: CreateLayerErr) display() -> Str {
+  match e {
+    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
+    ResourceConflictException(x) => "ResourceConflictException: ${x:?}"
+    ServiceException(x) => "ServiceException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_create_layer_error(resp: http.Response) -> CreateLayerErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
+      Ok(x) => return CreateLayerErr.InvalidParameterValueException(x)
+      Err(msg) => return CreateLayerErr.Deserialize(msg)
+    }
+    "ResourceConflictException" => match read_error_resource_conflict_exception(resp, body) {
+      Ok(x) => return CreateLayerErr.ResourceConflictException(x)
+      Err(msg) => return CreateLayerErr.Deserialize(msg)
+    }
+    "ServiceException" => match read_error_service_exception(resp, body) {
+      Ok(x) => return CreateLayerErr.ServiceException(x)
+      Err(msg) => return CreateLayerErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return CreateLayerErr.TooManyRequestsException(x)
+      Err(msg) => return CreateLayerErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  CreateLayerErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates an Lambda layer resource. You can add a description and tags to
+/// the layer. You can use tags with attribute-based access control (ABAC)
+/// to control access to the layer and its versions. For more information,
+/// see Define permissions based on attributes with ABAC authorization . To
+/// add a version to the layer, use PublishLayerVersion . The layer's State
+/// is Pending until the layer is ready. Use GetLayer to check when the
+/// State is Active .
+pub fn (c: Client) create_layer(input: CreateLayerRequest) -> CreateLayerResponse ! CreateLayerErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_layer(c.params, input)) ?? e => return Err(CreateLayerErr.InvalidInput(e))
+  var req = serialize_create_layer(ep, input, "") ?? e => return Err(CreateLayerErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateLayerErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_layer_error(resp))
+  }
+  deserialize_create_layer(resp) ?? e => Err(CreateLayerErr.Deserialize(e))
+}
+
+pub fn endpoint_params_delete_alias(base: EndpointParameters, input: DeleteAliasRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
 /// The HTTP request of DeleteAlias.
 pub fn serialize_delete_alias(ep: rest.Endpoint, input: DeleteAliasRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
   let _ = (idempotency_token, min_compress)
@@ -1220,6 +1565,135 @@ pub fn (c: Client) delete_function_url_config(input: DeleteFunctionUrlConfigRequ
   deserialize_delete_function_url_config(resp) ?? e => Err(DeleteFunctionUrlConfigErr.Deserialize(e))
 }
 
+pub fn endpoint_params_delete_layer(base: EndpointParameters, input: DeleteLayerRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DeleteLayer.
+pub fn serialize_delete_layer(ep: rest.Endpoint, input: DeleteLayerRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_layer_name = match input.layer_name {
+    Some(v) => v
+    None => return Err("input member LayerName is required")
+  }
+  if label_layer_name == "" {
+    return Err("input member LayerName must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "DELETE",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2018-10-31/layers/${rest.escape(label_layer_name, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_delete_layer(resp: http.Response) -> DeleteLayerResponse ! Str {
+  var out = DeleteLayerResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "LayerName" => out.layer_name = jsonv.read_str(fv)?
+      "LayerArn" => out.layer_arn = jsonv.read_str(fv)?
+      "Description" => out.description = jsonv.read_str(fv)?
+      "State" => out.state = LayerState.from(jsonv.read_str(fv)?)
+      "LastModified" => out.last_modified = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of DeleteLayer.
+pub enum DeleteLayerErr {
+  InvalidParameterValueException(e: InvalidParameterValueException)
+  ResourceConflictException(e: ResourceConflictException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ServiceException(e: ServiceException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: DeleteLayerErr) display() -> Str {
+  match e {
+    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
+    ResourceConflictException(x) => "ResourceConflictException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ServiceException(x) => "ServiceException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_delete_layer_error(resp: http.Response) -> DeleteLayerErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
+      Ok(x) => return DeleteLayerErr.InvalidParameterValueException(x)
+      Err(msg) => return DeleteLayerErr.Deserialize(msg)
+    }
+    "ResourceConflictException" => match read_error_resource_conflict_exception(resp, body) {
+      Ok(x) => return DeleteLayerErr.ResourceConflictException(x)
+      Err(msg) => return DeleteLayerErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return DeleteLayerErr.ResourceNotFoundException(x)
+      Err(msg) => return DeleteLayerErr.Deserialize(msg)
+    }
+    "ServiceException" => match read_error_service_exception(resp, body) {
+      Ok(x) => return DeleteLayerErr.ServiceException(x)
+      Err(msg) => return DeleteLayerErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return DeleteLayerErr.TooManyRequestsException(x)
+      Err(msg) => return DeleteLayerErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  DeleteLayerErr.Api(restjson.api_error(resp, body))
+}
+
+/// Deletes an Lambda layer resource and all of its versions. Lambda also
+/// deletes the permissions of each version and the tags of the layer. The
+/// layer enters the Deleting state and might not be deleted immediately.
+/// You can't recover a deleted layer. If the layer name has versions but no
+/// layer resource, DeleteLayer returns ResourceNotFoundException .
+pub fn (c: Client) delete_layer(input: DeleteLayerRequest) -> DeleteLayerResponse ! DeleteLayerErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_delete_layer(c.params, input)) ?? e => return Err(DeleteLayerErr.InvalidInput(e))
+  var req = serialize_delete_layer(ep, input, "") ?? e => return Err(DeleteLayerErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteLayerErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_delete_layer_error(resp))
+  }
+  deserialize_delete_layer(resp) ?? e => Err(DeleteLayerErr.Deserialize(e))
+}
+
 pub fn endpoint_params_delete_layer_version(base: EndpointParameters, input: DeleteLayerVersionRequest) -> EndpointParameters {
   let _ = input
   base
@@ -1612,6 +2086,7 @@ pub fn deserialize_get_account_settings(resp: http.Response) -> GetAccountSettin
 
 /// The errors of GetAccountSettings.
 pub enum GetAccountSettingsErr {
+  InvalidParameterValueException(e: InvalidParameterValueException)
   ServiceException(e: ServiceException)
   TooManyRequestsException(e: TooManyRequestsException)
   /// A service error the model does not list for this operation.
@@ -1626,6 +2101,7 @@ pub enum GetAccountSettingsErr {
 
 pub fn (e: GetAccountSettingsErr) display() -> Str {
   match e {
+    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
     ServiceException(x) => "ServiceException: ${x:?}"
     TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
     Api(x) => x.display()
@@ -1638,6 +2114,10 @@ pub fn (e: GetAccountSettingsErr) display() -> Str {
 pub fn deserialize_get_account_settings_error(resp: http.Response) -> GetAccountSettingsErr {
   let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
   match restjson.error_code(resp, body) {
+    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
+      Ok(x) => return GetAccountSettingsErr.InvalidParameterValueException(x)
+      Err(msg) => return GetAccountSettingsErr.Deserialize(msg)
+    }
     "ServiceException" => match read_error_service_exception(resp, body) {
       Ok(x) => return GetAccountSettingsErr.ServiceException(x)
       Err(msg) => return GetAccountSettingsErr.Deserialize(msg)
@@ -3642,6 +4122,134 @@ pub fn (c: Client) get_function_url_config(input: GetFunctionUrlConfigRequest) -
     return Err(deserialize_get_function_url_config_error(resp))
   }
   deserialize_get_function_url_config(resp) ?? e => Err(GetFunctionUrlConfigErr.Deserialize(e))
+}
+
+pub fn endpoint_params_get_layer(base: EndpointParameters, input: GetLayerRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of GetLayer.
+pub fn serialize_get_layer(ep: rest.Endpoint, input: GetLayerRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_layer_name = match input.layer_name {
+    Some(v) => v
+    None => return Err("input member LayerName is required")
+  }
+  if label_layer_name == "" {
+    return Err("input member LayerName must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2018-10-31/layers/${rest.escape(label_layer_name, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_get_layer(resp: http.Response) -> GetLayerResponse ! Str {
+  var out = GetLayerResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "LayerName" => out.layer_name = jsonv.read_str(fv)?
+      "LayerArn" => out.layer_arn = jsonv.read_str(fv)?
+      "Description" => out.description = jsonv.read_str(fv)?
+      "State" => out.state = LayerState.from(jsonv.read_str(fv)?)
+      "LastModified" => out.last_modified = jsonv.read_str(fv)?
+      "StateReason" => out.state_reason = jsonv.read_str(fv)?
+      "StateReasonCode" => out.state_reason_code = LayerStateReasonCode.from(jsonv.read_str(fv)?)
+      "LastUpdateStatus" => out.last_update_status = LastUpdateStatus.from(jsonv.read_str(fv)?)
+      "LastUpdateStatusReason" => out.last_update_status_reason = jsonv.read_str(fv)?
+      "LastUpdateStatusReasonCode" => out.last_update_status_reason_code = LayerLastUpdateStatusReasonCode.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of GetLayer.
+pub enum GetLayerErr {
+  InvalidParameterValueException(e: InvalidParameterValueException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ServiceException(e: ServiceException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: GetLayerErr) display() -> Str {
+  match e {
+    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ServiceException(x) => "ServiceException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_get_layer_error(resp: http.Response) -> GetLayerErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
+      Ok(x) => return GetLayerErr.InvalidParameterValueException(x)
+      Err(msg) => return GetLayerErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return GetLayerErr.ResourceNotFoundException(x)
+      Err(msg) => return GetLayerErr.Deserialize(msg)
+    }
+    "ServiceException" => match read_error_service_exception(resp, body) {
+      Ok(x) => return GetLayerErr.ServiceException(x)
+      Err(msg) => return GetLayerErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return GetLayerErr.TooManyRequestsException(x)
+      Err(msg) => return GetLayerErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  GetLayerErr.Api(restjson.api_error(resp, body))
+}
+
+/// Gets information about an Lambda layer resource, including its state and
+/// description. To get information about a version of the layer, use
+/// GetLayerVersion . If the layer name has versions but no layer resource,
+/// GetLayer returns ResourceNotFoundException . To get information about
+/// those versions, use ListLayerVersions and GetLayerVersion .
+pub fn (c: Client) get_layer(input: GetLayerRequest) -> GetLayerResponse ! GetLayerErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_get_layer(c.params, input)) ?? e => return Err(GetLayerErr.InvalidInput(e))
+  var req = serialize_get_layer(ep, input, "") ?? e => return Err(GetLayerErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(GetLayerErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_get_layer_error(resp))
+  }
+  deserialize_get_layer(resp) ?? e => Err(GetLayerErr.Deserialize(e))
 }
 
 pub fn endpoint_params_get_layer_version(base: EndpointParameters, input: GetLayerVersionRequest) -> EndpointParameters {
@@ -6960,6 +7568,11 @@ pub fn serialize_list_layers(ep: rest.Endpoint, input: ListLayersRequest, idempo
   if let Some(v) = input.max_items {
     qs.push(("MaxItems", "${v}"))
   }
+  if let Some(xs) = input.states {
+    for x in xs {
+      qs.push(("States", x.value()))
+    }
+  }
   var body = b""
   if !body.is_empty() {
     headers.push(("Content-Length", "${body.len()}"))
@@ -7281,9 +7894,9 @@ pub fn deserialize_list_tags_error(resp: http.Response) -> ListTagsErr {
   ListTagsErr.Api(restjson.api_error(resp, body))
 }
 
-/// Returns a function, event source mapping, or code signing
-/// configuration's tags . You can also view function tags with GetFunction
-/// .
+/// Returns the tags of a function, event source mapping, code signing
+/// configuration, capacity provider, network connector, customer-managed
+/// runtime, or layer. You can also view function tags with GetFunction .
 pub fn (c: Client) list_tags(input: ListTagsRequest) -> ListTagsResponse ! ListTagsErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_list_tags(c.params, input)) ?? e => return Err(ListTagsErr.InvalidInput(e))
   var req = serialize_list_tags(ep, input, "") ?? e => return Err(ListTagsErr.InvalidInput(e))
@@ -9247,6 +9860,7 @@ pub enum RemovePermissionErr {
   InvalidParameterValueException(e: InvalidParameterValueException)
   PreconditionFailedException(e: PreconditionFailedException)
   PublicPolicyException(e: PublicPolicyException)
+  ResourceConflictException(e: ResourceConflictException)
   ResourceNotFoundException(e: ResourceNotFoundException)
   ServiceException(e: ServiceException)
   TooManyRequestsException(e: TooManyRequestsException)
@@ -9265,6 +9879,7 @@ pub fn (e: RemovePermissionErr) display() -> Str {
     InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
     PreconditionFailedException(x) => "PreconditionFailedException: ${x:?}"
     PublicPolicyException(x) => "PublicPolicyException: ${x:?}"
+    ResourceConflictException(x) => "ResourceConflictException: ${x:?}"
     ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
     ServiceException(x) => "ServiceException: ${x:?}"
     TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
@@ -9288,6 +9903,10 @@ pub fn deserialize_remove_permission_error(resp: http.Response) -> RemovePermiss
     }
     "PublicPolicyException" => match read_error_public_policy_exception(resp, body) {
       Ok(x) => return RemovePermissionErr.PublicPolicyException(x)
+      Err(msg) => return RemovePermissionErr.Deserialize(msg)
+    }
+    "ResourceConflictException" => match read_error_resource_conflict_exception(resp, body) {
+      Ok(x) => return RemovePermissionErr.ResourceConflictException(x)
       Err(msg) => return RemovePermissionErr.Deserialize(msg)
     }
     "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
@@ -9475,589 +10094,4 @@ pub fn (c: Client) resume_durable_execution(input: ResumeDurableExecutionRequest
     return Err(deserialize_resume_durable_execution_error(resp))
   }
   deserialize_resume_durable_execution(resp) ?? e => Err(ResumeDurableExecutionErr.Deserialize(e))
-}
-
-pub fn endpoint_params_send_durable_execution_callback_failure(base: EndpointParameters, input: SendDurableExecutionCallbackFailureRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of SendDurableExecutionCallbackFailure.
-pub fn serialize_send_durable_execution_callback_failure(ep: rest.Endpoint, input: SendDurableExecutionCallbackFailureRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_callback_id = match input.callback_id {
-    Some(v) => v
-    None => return Err("input member CallbackId is required")
-  }
-  if label_callback_id == "" {
-    return Err("input member CallbackId must not be empty")
-  }
-  var body = b""
-  if let Some(v) = input.error {
-    body = json_of_error_object(v).encode().bytes()
-    headers.push(("Content-Type", "application/json"))
-  } else {
-    body = b"{}"
-    headers.push(("Content-Type", "application/json"))
-  }
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2025-12-01/durable-execution-callbacks/${rest.escape(label_callback_id, false)}/fail"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_send_durable_execution_callback_failure(resp: http.Response) -> SendDurableExecutionCallbackFailureResponse ! Str {
-  var out = SendDurableExecutionCallbackFailureResponse{}
-  Ok(out)
-}
-
-/// The errors of SendDurableExecutionCallbackFailure.
-pub enum SendDurableExecutionCallbackFailureErr {
-  CallbackTimeoutException(e: CallbackTimeoutException)
-  InvalidParameterValueException(e: InvalidParameterValueException)
-  KMSAccessDeniedException(e: KMSAccessDeniedException)
-  KMSDisabledException(e: KMSDisabledException)
-  KMSInvalidStateException(e: KMSInvalidStateException)
-  KMSNotFoundException(e: KMSNotFoundException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ServiceException(e: ServiceException)
-  TooManyRequestsException(e: TooManyRequestsException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: SendDurableExecutionCallbackFailureErr) display() -> Str {
-  match e {
-    CallbackTimeoutException(x) => "CallbackTimeoutException: ${x:?}"
-    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
-    KMSAccessDeniedException(x) => "KMSAccessDeniedException: ${x:?}"
-    KMSDisabledException(x) => "KMSDisabledException: ${x:?}"
-    KMSInvalidStateException(x) => "KMSInvalidStateException: ${x:?}"
-    KMSNotFoundException(x) => "KMSNotFoundException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ServiceException(x) => "ServiceException: ${x:?}"
-    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_send_durable_execution_callback_failure_error(resp: http.Response) -> SendDurableExecutionCallbackFailureErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "CallbackTimeoutException" => match read_error_callback_timeout_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackFailureErr.CallbackTimeoutException(x)
-      Err(msg) => return SendDurableExecutionCallbackFailureErr.Deserialize(msg)
-    }
-    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackFailureErr.InvalidParameterValueException(x)
-      Err(msg) => return SendDurableExecutionCallbackFailureErr.Deserialize(msg)
-    }
-    "KMSAccessDeniedException" => match read_error_kms_access_denied_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackFailureErr.KMSAccessDeniedException(x)
-      Err(msg) => return SendDurableExecutionCallbackFailureErr.Deserialize(msg)
-    }
-    "KMSDisabledException" => match read_error_kms_disabled_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackFailureErr.KMSDisabledException(x)
-      Err(msg) => return SendDurableExecutionCallbackFailureErr.Deserialize(msg)
-    }
-    "KMSInvalidStateException" => match read_error_kms_invalid_state_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackFailureErr.KMSInvalidStateException(x)
-      Err(msg) => return SendDurableExecutionCallbackFailureErr.Deserialize(msg)
-    }
-    "KMSNotFoundException" => match read_error_kms_not_found_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackFailureErr.KMSNotFoundException(x)
-      Err(msg) => return SendDurableExecutionCallbackFailureErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackFailureErr.ResourceNotFoundException(x)
-      Err(msg) => return SendDurableExecutionCallbackFailureErr.Deserialize(msg)
-    }
-    "ServiceException" => match read_error_service_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackFailureErr.ServiceException(x)
-      Err(msg) => return SendDurableExecutionCallbackFailureErr.Deserialize(msg)
-    }
-    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackFailureErr.TooManyRequestsException(x)
-      Err(msg) => return SendDurableExecutionCallbackFailureErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  SendDurableExecutionCallbackFailureErr.Api(restjson.api_error(resp, body))
-}
-
-/// Sends a failure response for a callback operation in a durable
-/// execution. Use this API when an external system cannot complete a
-/// callback operation successfully.
-pub fn (c: Client) send_durable_execution_callback_failure(input: SendDurableExecutionCallbackFailureRequest) -> SendDurableExecutionCallbackFailureResponse ! SendDurableExecutionCallbackFailureErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_send_durable_execution_callback_failure(c.params, input)) ?? e => return Err(SendDurableExecutionCallbackFailureErr.InvalidInput(e))
-  var req = serialize_send_durable_execution_callback_failure(ep, input, "") ?? e => return Err(SendDurableExecutionCallbackFailureErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(SendDurableExecutionCallbackFailureErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_send_durable_execution_callback_failure_error(resp))
-  }
-  deserialize_send_durable_execution_callback_failure(resp) ?? e => Err(SendDurableExecutionCallbackFailureErr.Deserialize(e))
-}
-
-pub fn endpoint_params_send_durable_execution_callback_heartbeat(base: EndpointParameters, input: SendDurableExecutionCallbackHeartbeatRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of SendDurableExecutionCallbackHeartbeat.
-pub fn serialize_send_durable_execution_callback_heartbeat(ep: rest.Endpoint, input: SendDurableExecutionCallbackHeartbeatRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_callback_id = match input.callback_id {
-    Some(v) => v
-    None => return Err("input member CallbackId is required")
-  }
-  if label_callback_id == "" {
-    return Err("input member CallbackId must not be empty")
-  }
-  var body = b""
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2025-12-01/durable-execution-callbacks/${rest.escape(label_callback_id, false)}/heartbeat"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_send_durable_execution_callback_heartbeat(resp: http.Response) -> SendDurableExecutionCallbackHeartbeatResponse ! Str {
-  var out = SendDurableExecutionCallbackHeartbeatResponse{}
-  Ok(out)
-}
-
-/// The errors of SendDurableExecutionCallbackHeartbeat.
-pub enum SendDurableExecutionCallbackHeartbeatErr {
-  CallbackTimeoutException(e: CallbackTimeoutException)
-  InvalidParameterValueException(e: InvalidParameterValueException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ServiceException(e: ServiceException)
-  TooManyRequestsException(e: TooManyRequestsException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: SendDurableExecutionCallbackHeartbeatErr) display() -> Str {
-  match e {
-    CallbackTimeoutException(x) => "CallbackTimeoutException: ${x:?}"
-    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ServiceException(x) => "ServiceException: ${x:?}"
-    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_send_durable_execution_callback_heartbeat_error(resp: http.Response) -> SendDurableExecutionCallbackHeartbeatErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "CallbackTimeoutException" => match read_error_callback_timeout_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackHeartbeatErr.CallbackTimeoutException(x)
-      Err(msg) => return SendDurableExecutionCallbackHeartbeatErr.Deserialize(msg)
-    }
-    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackHeartbeatErr.InvalidParameterValueException(x)
-      Err(msg) => return SendDurableExecutionCallbackHeartbeatErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackHeartbeatErr.ResourceNotFoundException(x)
-      Err(msg) => return SendDurableExecutionCallbackHeartbeatErr.Deserialize(msg)
-    }
-    "ServiceException" => match read_error_service_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackHeartbeatErr.ServiceException(x)
-      Err(msg) => return SendDurableExecutionCallbackHeartbeatErr.Deserialize(msg)
-    }
-    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackHeartbeatErr.TooManyRequestsException(x)
-      Err(msg) => return SendDurableExecutionCallbackHeartbeatErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  SendDurableExecutionCallbackHeartbeatErr.Api(restjson.api_error(resp, body))
-}
-
-/// Sends a heartbeat signal for a long-running callback operation to
-/// prevent timeout. Use this API to extend the callback timeout period
-/// while the external operation is still in progress.
-pub fn (c: Client) send_durable_execution_callback_heartbeat(input: SendDurableExecutionCallbackHeartbeatRequest) -> SendDurableExecutionCallbackHeartbeatResponse ! SendDurableExecutionCallbackHeartbeatErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_send_durable_execution_callback_heartbeat(c.params, input)) ?? e => return Err(SendDurableExecutionCallbackHeartbeatErr.InvalidInput(e))
-  var req = serialize_send_durable_execution_callback_heartbeat(ep, input, "") ?? e => return Err(SendDurableExecutionCallbackHeartbeatErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(SendDurableExecutionCallbackHeartbeatErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_send_durable_execution_callback_heartbeat_error(resp))
-  }
-  deserialize_send_durable_execution_callback_heartbeat(resp) ?? e => Err(SendDurableExecutionCallbackHeartbeatErr.Deserialize(e))
-}
-
-pub fn endpoint_params_send_durable_execution_callback_success(base: EndpointParameters, input: SendDurableExecutionCallbackSuccessRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of SendDurableExecutionCallbackSuccess.
-pub fn serialize_send_durable_execution_callback_success(ep: rest.Endpoint, input: SendDurableExecutionCallbackSuccessRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_callback_id = match input.callback_id {
-    Some(v) => v
-    None => return Err("input member CallbackId is required")
-  }
-  if label_callback_id == "" {
-    return Err("input member CallbackId must not be empty")
-  }
-  var body = b""
-  if let Some(v) = input.result {
-    body = v
-    headers.push(("Content-Type", "application/octet-stream"))
-  }
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2025-12-01/durable-execution-callbacks/${rest.escape(label_callback_id, false)}/succeed"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_send_durable_execution_callback_success(resp: http.Response) -> SendDurableExecutionCallbackSuccessResponse ! Str {
-  var out = SendDurableExecutionCallbackSuccessResponse{}
-  Ok(out)
-}
-
-/// The errors of SendDurableExecutionCallbackSuccess.
-pub enum SendDurableExecutionCallbackSuccessErr {
-  CallbackTimeoutException(e: CallbackTimeoutException)
-  InvalidParameterValueException(e: InvalidParameterValueException)
-  KMSAccessDeniedException(e: KMSAccessDeniedException)
-  KMSDisabledException(e: KMSDisabledException)
-  KMSInvalidStateException(e: KMSInvalidStateException)
-  KMSNotFoundException(e: KMSNotFoundException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ServiceException(e: ServiceException)
-  TooManyRequestsException(e: TooManyRequestsException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: SendDurableExecutionCallbackSuccessErr) display() -> Str {
-  match e {
-    CallbackTimeoutException(x) => "CallbackTimeoutException: ${x:?}"
-    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
-    KMSAccessDeniedException(x) => "KMSAccessDeniedException: ${x:?}"
-    KMSDisabledException(x) => "KMSDisabledException: ${x:?}"
-    KMSInvalidStateException(x) => "KMSInvalidStateException: ${x:?}"
-    KMSNotFoundException(x) => "KMSNotFoundException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ServiceException(x) => "ServiceException: ${x:?}"
-    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_send_durable_execution_callback_success_error(resp: http.Response) -> SendDurableExecutionCallbackSuccessErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "CallbackTimeoutException" => match read_error_callback_timeout_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackSuccessErr.CallbackTimeoutException(x)
-      Err(msg) => return SendDurableExecutionCallbackSuccessErr.Deserialize(msg)
-    }
-    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackSuccessErr.InvalidParameterValueException(x)
-      Err(msg) => return SendDurableExecutionCallbackSuccessErr.Deserialize(msg)
-    }
-    "KMSAccessDeniedException" => match read_error_kms_access_denied_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackSuccessErr.KMSAccessDeniedException(x)
-      Err(msg) => return SendDurableExecutionCallbackSuccessErr.Deserialize(msg)
-    }
-    "KMSDisabledException" => match read_error_kms_disabled_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackSuccessErr.KMSDisabledException(x)
-      Err(msg) => return SendDurableExecutionCallbackSuccessErr.Deserialize(msg)
-    }
-    "KMSInvalidStateException" => match read_error_kms_invalid_state_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackSuccessErr.KMSInvalidStateException(x)
-      Err(msg) => return SendDurableExecutionCallbackSuccessErr.Deserialize(msg)
-    }
-    "KMSNotFoundException" => match read_error_kms_not_found_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackSuccessErr.KMSNotFoundException(x)
-      Err(msg) => return SendDurableExecutionCallbackSuccessErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackSuccessErr.ResourceNotFoundException(x)
-      Err(msg) => return SendDurableExecutionCallbackSuccessErr.Deserialize(msg)
-    }
-    "ServiceException" => match read_error_service_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackSuccessErr.ServiceException(x)
-      Err(msg) => return SendDurableExecutionCallbackSuccessErr.Deserialize(msg)
-    }
-    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
-      Ok(x) => return SendDurableExecutionCallbackSuccessErr.TooManyRequestsException(x)
-      Err(msg) => return SendDurableExecutionCallbackSuccessErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  SendDurableExecutionCallbackSuccessErr.Api(restjson.api_error(resp, body))
-}
-
-/// Sends a successful completion response for a callback operation in a
-/// durable execution. Use this API when an external system has successfully
-/// completed a callback operation.
-pub fn (c: Client) send_durable_execution_callback_success(input: SendDurableExecutionCallbackSuccessRequest) -> SendDurableExecutionCallbackSuccessResponse ! SendDurableExecutionCallbackSuccessErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_send_durable_execution_callback_success(c.params, input)) ?? e => return Err(SendDurableExecutionCallbackSuccessErr.InvalidInput(e))
-  var req = serialize_send_durable_execution_callback_success(ep, input, "") ?? e => return Err(SendDurableExecutionCallbackSuccessErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(SendDurableExecutionCallbackSuccessErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_send_durable_execution_callback_success_error(resp))
-  }
-  deserialize_send_durable_execution_callback_success(resp) ?? e => Err(SendDurableExecutionCallbackSuccessErr.Deserialize(e))
-}
-
-pub fn endpoint_params_stop_durable_execution(base: EndpointParameters, input: StopDurableExecutionRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StopDurableExecution.
-pub fn serialize_stop_durable_execution(ep: rest.Endpoint, input: StopDurableExecutionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_durable_execution_arn = match input.durable_execution_arn {
-    Some(v) => v
-    None => return Err("input member DurableExecutionArn is required")
-  }
-  if label_durable_execution_arn == "" {
-    return Err("input member DurableExecutionArn must not be empty")
-  }
-  var body = b""
-  if let Some(v) = input.error {
-    body = json_of_error_object(v).encode().bytes()
-    headers.push(("Content-Type", "application/json"))
-  } else {
-    body = b"{}"
-    headers.push(("Content-Type", "application/json"))
-  }
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2025-12-01/durable-executions/${rest.escape(label_durable_execution_arn, false)}/stop"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_stop_durable_execution(resp: http.Response) -> StopDurableExecutionResponse ! Str {
-  var out = StopDurableExecutionResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "StopTimestamp" => out.stop_timestamp = jsonv.read_time(fv, "epoch-seconds")?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StopDurableExecution.
-pub enum StopDurableExecutionErr {
-  InvalidParameterValueException(e: InvalidParameterValueException)
-  KMSAccessDeniedException(e: KMSAccessDeniedException)
-  KMSDisabledException(e: KMSDisabledException)
-  KMSInvalidStateException(e: KMSInvalidStateException)
-  KMSNotFoundException(e: KMSNotFoundException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ServiceException(e: ServiceException)
-  TooManyRequestsException(e: TooManyRequestsException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StopDurableExecutionErr) display() -> Str {
-  match e {
-    InvalidParameterValueException(x) => "InvalidParameterValueException: ${x:?}"
-    KMSAccessDeniedException(x) => "KMSAccessDeniedException: ${x:?}"
-    KMSDisabledException(x) => "KMSDisabledException: ${x:?}"
-    KMSInvalidStateException(x) => "KMSInvalidStateException: ${x:?}"
-    KMSNotFoundException(x) => "KMSNotFoundException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ServiceException(x) => "ServiceException: ${x:?}"
-    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_stop_durable_execution_error(resp: http.Response) -> StopDurableExecutionErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InvalidParameterValueException" => match read_error_invalid_parameter_value_exception(resp, body) {
-      Ok(x) => return StopDurableExecutionErr.InvalidParameterValueException(x)
-      Err(msg) => return StopDurableExecutionErr.Deserialize(msg)
-    }
-    "KMSAccessDeniedException" => match read_error_kms_access_denied_exception(resp, body) {
-      Ok(x) => return StopDurableExecutionErr.KMSAccessDeniedException(x)
-      Err(msg) => return StopDurableExecutionErr.Deserialize(msg)
-    }
-    "KMSDisabledException" => match read_error_kms_disabled_exception(resp, body) {
-      Ok(x) => return StopDurableExecutionErr.KMSDisabledException(x)
-      Err(msg) => return StopDurableExecutionErr.Deserialize(msg)
-    }
-    "KMSInvalidStateException" => match read_error_kms_invalid_state_exception(resp, body) {
-      Ok(x) => return StopDurableExecutionErr.KMSInvalidStateException(x)
-      Err(msg) => return StopDurableExecutionErr.Deserialize(msg)
-    }
-    "KMSNotFoundException" => match read_error_kms_not_found_exception(resp, body) {
-      Ok(x) => return StopDurableExecutionErr.KMSNotFoundException(x)
-      Err(msg) => return StopDurableExecutionErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StopDurableExecutionErr.ResourceNotFoundException(x)
-      Err(msg) => return StopDurableExecutionErr.Deserialize(msg)
-    }
-    "ServiceException" => match read_error_service_exception(resp, body) {
-      Ok(x) => return StopDurableExecutionErr.ServiceException(x)
-      Err(msg) => return StopDurableExecutionErr.Deserialize(msg)
-    }
-    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
-      Ok(x) => return StopDurableExecutionErr.TooManyRequestsException(x)
-      Err(msg) => return StopDurableExecutionErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StopDurableExecutionErr.Api(restjson.api_error(resp, body))
-}
-
-/// Stops a running or paused durable execution . The execution transitions
-/// to STOPPED status and cannot be resumed. Any in-progress operations are
-/// terminated.
-pub fn (c: Client) stop_durable_execution(input: StopDurableExecutionRequest) -> StopDurableExecutionResponse ! StopDurableExecutionErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_stop_durable_execution(c.params, input)) ?? e => return Err(StopDurableExecutionErr.InvalidInput(e))
-  var req = serialize_stop_durable_execution(ep, input, "") ?? e => return Err(StopDurableExecutionErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StopDurableExecutionErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_stop_durable_execution_error(resp))
-  }
-  deserialize_stop_durable_execution(resp) ?? e => Err(StopDurableExecutionErr.Deserialize(e))
-}
-
-pub fn endpoint_params_tag_resource(base: EndpointParameters, input: TagResourceRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of TagResource.
-pub fn serialize_tag_resource(ep: rest.Endpoint, input: TagResourceRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_resource = match input.resource {
-    Some(v) => v
-    None => return Err("input member Resource is required")
-  }
-  if label_resource == "" {
-    return Err("input member Resource must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.tags {
-    fs.push(("Tags", json_of_tags(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2017-03-31/tags/${rest.escape(label_resource, false)}"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
 }

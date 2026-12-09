@@ -8,6 +8,117 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn endpoint_params_describe_snapshot_schedule(base: EndpointParameters, input: DescribeSnapshotScheduleInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DescribeSnapshotSchedule.
+pub fn serialize_describe_snapshot_schedule(ep: rest.Endpoint, input: DescribeSnapshotScheduleInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.volume_arn {
+    fs.push(("VolumeARN", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "StorageGateway_20130630.DescribeSnapshotSchedule"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_describe_snapshot_schedule(resp: http.Response) -> DescribeSnapshotScheduleOutput ! Str {
+  var out = DescribeSnapshotScheduleOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "VolumeARN" => out.volume_arn = jsonv.read_str(fv)?
+      "StartAt" => out.start_at = jsonv.read_int(fv)?
+      "RecurrenceInHours" => out.recurrence_in_hours = jsonv.read_int(fv)?
+      "Description" => out.description = jsonv.read_str(fv)?
+      "Timezone" => out.timezone = jsonv.read_str(fv)?
+      "Tags" => out.tags = from_json_tags(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of DescribeSnapshotSchedule.
+pub enum DescribeSnapshotScheduleErr {
+  InternalServerError(e: InternalServerError)
+  InvalidGatewayRequestException(e: InvalidGatewayRequestException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: DescribeSnapshotScheduleErr) display() -> Str {
+  match e {
+    InternalServerError(x) => "InternalServerError: ${x:?}"
+    InvalidGatewayRequestException(x) => "InvalidGatewayRequestException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_describe_snapshot_schedule_error(resp: http.Response) -> DescribeSnapshotScheduleErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServerError" => match read_error_internal_server_error(resp, body) {
+      Ok(x) => return DescribeSnapshotScheduleErr.InternalServerError(x)
+      Err(msg) => return DescribeSnapshotScheduleErr.Deserialize(msg)
+    }
+    "InvalidGatewayRequestException" => match read_error_invalid_gateway_request_exception(resp, body) {
+      Ok(x) => return DescribeSnapshotScheduleErr.InvalidGatewayRequestException(x)
+      Err(msg) => return DescribeSnapshotScheduleErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  DescribeSnapshotScheduleErr.Api(restjson.api_error(resp, body))
+}
+
+/// Describes the snapshot schedule for the specified gateway volume. The
+/// snapshot schedule information includes intervals at which snapshots are
+/// automatically initiated on the volume. This operation is only supported
+/// in the cached volume and stored volume types.
+pub fn (c: Client) describe_snapshot_schedule(input: DescribeSnapshotScheduleInput) -> DescribeSnapshotScheduleOutput ! DescribeSnapshotScheduleErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_describe_snapshot_schedule(c.params, input)) ?? e => return Err(DescribeSnapshotScheduleErr.InvalidInput(e))
+  var req = serialize_describe_snapshot_schedule(ep, input, "") ?? e => return Err(DescribeSnapshotScheduleErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DescribeSnapshotScheduleErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_describe_snapshot_schedule_error(resp))
+  }
+  deserialize_describe_snapshot_schedule(resp) ?? e => Err(DescribeSnapshotScheduleErr.Deserialize(e))
+}
+
 pub fn endpoint_params_describe_storedi_scsi_volumes(base: EndpointParameters, input: DescribeStorediSCSIVolumesInput) -> EndpointParameters {
   let _ = input
   base
@@ -4848,6 +4959,9 @@ pub fn serialize_update_gateway_software_now(ep: rest.Endpoint, input: UpdateGat
   if let Some(x) = input.gateway_arn {
     fs.push(("GatewayARN", json.Value.Str(x)))
   }
+  if let Some(x) = input.target_software_version {
+    fs.push(("TargetSoftwareVersion", json.Value.Str(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/x-amz-json-1.1"))
   headers.push(("X-Amz-Target", "StorageGateway_20130630.UpdateGatewaySoftwareNow"))
@@ -4875,6 +4989,7 @@ pub fn deserialize_update_gateway_software_now(resp: http.Response) -> UpdateGat
     }
     match k {
       "GatewayARN" => out.gateway_arn = jsonv.read_str(fv)?
+      "TargetSoftwareVersion" => out.target_software_version = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -4923,9 +5038,16 @@ pub fn deserialize_update_gateway_software_now_error(resp: http.Response) -> Upd
 }
 
 /// Updates the gateway virtual machine (VM) software. The request
-/// immediately triggers the software update. When you make this request,
-/// you get a 200 OK success response immediately. However, it might take
-/// some time for the update to complete. You can call
+/// immediately triggers the software update. By default, the gateway
+/// updates to the latest software version that is available to it. To
+/// update the gateway to a specific software version that was already made
+/// available to it instead, specify TargetSoftwareVersion . You can't
+/// specify TargetSoftwareVersion for Amazon FSx File Gateway. For
+/// information about the software versions for each gateway type, see the
+/// release notes in the Amazon S3 File Gateway User Guide , the Volume
+/// Gateway User Guide , or the Tape Gateway User Guide . When you make this
+/// request, you get a 200 OK success response immediately. However, it
+/// might take some time for the update to complete. You can call
 /// DescribeGatewayInformation to verify the gateway is in the STATE_RUNNING
 /// state. A software update forces a system restart of your gateway. You
 /// can minimize the chance of any disruption to your applications by
@@ -5505,6 +5627,167 @@ pub fn (c: Client) update_smb_file_share_visibility(input: UpdateSMBFileShareVis
     return Err(deserialize_update_smb_file_share_visibility_error(resp))
   }
   deserialize_update_smb_file_share_visibility(resp) ?? e => Err(UpdateSMBFileShareVisibilityErr.Deserialize(e))
+}
+
+pub fn endpoint_params_update_smb_ldaps_settings(base: EndpointParameters, input: UpdateSMBLdapsSettingsInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of UpdateSMBLdapsSettings.
+pub fn serialize_update_smb_ldaps_settings(ep: rest.Endpoint, input: UpdateSMBLdapsSettingsInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.gateway_arn {
+    fs.push(("GatewayARN", json.Value.Str(x)))
+  }
+  if let Some(x) = input.transport {
+    fs.push(("Transport", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.ldaps_ca_certificate_bundle {
+    fs.push(("LdapsCaCertificateBundle", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "StorageGateway_20130630.UpdateSMBLdapsSettings"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_update_smb_ldaps_settings(resp: http.Response) -> UpdateSMBLdapsSettingsOutput ! Str {
+  var out = UpdateSMBLdapsSettingsOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "GatewayARN" => out.gateway_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of UpdateSMBLdapsSettings.
+pub enum UpdateSMBLdapsSettingsErr {
+  InternalServerError(e: InternalServerError)
+  InvalidGatewayRequestException(e: InvalidGatewayRequestException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: UpdateSMBLdapsSettingsErr) display() -> Str {
+  match e {
+    InternalServerError(x) => "InternalServerError: ${x:?}"
+    InvalidGatewayRequestException(x) => "InvalidGatewayRequestException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_update_smb_ldaps_settings_error(resp: http.Response) -> UpdateSMBLdapsSettingsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServerError" => match read_error_internal_server_error(resp, body) {
+      Ok(x) => return UpdateSMBLdapsSettingsErr.InternalServerError(x)
+      Err(msg) => return UpdateSMBLdapsSettingsErr.Deserialize(msg)
+    }
+    "InvalidGatewayRequestException" => match read_error_invalid_gateway_request_exception(resp, body) {
+      Ok(x) => return UpdateSMBLdapsSettingsErr.InvalidGatewayRequestException(x)
+      Err(msg) => return UpdateSMBLdapsSettingsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  UpdateSMBLdapsSettingsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Sets the transport that an Amazon S3 file gateway uses to communicate
+/// with your Active Directory domain controllers, and optionally sets the
+/// certificate authority (CA) certificates that the gateway trusts for
+/// LDAPS. With LDAPS , the gateway sends LDAP traffic to the domain
+/// controller over TCP port 636 and no longer needs port 389. It checks
+/// that each domain controller's certificate chains to a CA certificate in
+/// the bundle and contains the domain controller's fully qualified domain
+/// name (FQDN). It doesn't check whether a certificate has been revoked. To
+/// stop trusting a CA, replace the bundle with one that doesn't contain it.
+/// This action is only supported for Amazon S3 file gateways. You can call
+/// this operation before or after the gateway joins the domain. If your
+/// network blocks port 389, set LDAPS before you join the gateway to the
+/// domain. A join over LDAP needs port 389. Applying a change doesn't
+/// require you to join the gateway to the domain again. On a joined
+/// gateway, setting LDAPS or switching from LDAPS to LDAP briefly restarts
+/// the gateway service that looks up Active Directory users and groups.
+/// Existing SMB connections stay open. UpdateSMBLdapsSettings doesn't test
+/// the connection to your domain controllers. If the bundle doesn't contain
+/// the CA that issued their certificates, the call succeeds, but the
+/// gateway can't look up Active Directory users and groups over LDAPS, and
+/// a later JoinDomain fails. The CA certificate bundle is replace-only. If
+/// you specify LdapsCaCertificateBundle , it replaces the bundle that the
+/// gateway stores. If you omit it, the gateway keeps the stored bundle.
+/// Switching the transport to LDAP keeps the stored bundle, so you can
+/// switch back to LDAPS later without supplying it again. The gateway
+/// reuses the stored bundle as it is and doesn't check whether its
+/// certificates have expired. To rotate CA certificates, first specify a
+/// bundle that contains both the old and the new CA certificates. After all
+/// your domain controllers use certificates from the new CA, specify a
+/// bundle that contains only the new CA certificates. Supply the
+/// certificates of the root CA and of every intermediate CA that issued
+/// your domain controllers' certificates, not a domain controller's own
+/// certificate. If a domain controller uses a self-signed certificate,
+/// supply that certificate. If your domain controller certificates were
+/// issued by AWS Private CA, use the Certificate value and, if it is
+/// present, the CertificateChain value that the
+/// GetCertificateAuthorityCertificate operation returns. Don't use a domain
+/// controller certificate that GetCertificate returns. LDAPS stops working
+/// when that certificate is renewed. This operation can return the
+/// following errorCode values in a StorageGatewayError :
+/// LdapsCertificateInvalid : The bundle isn't in PEM format, contains no
+/// certificate or more than 10 certificates, contains a certificate that
+/// can't be parsed, or contains a private key or another block that isn't a
+/// certificate. Nothing is changed. LdapsCertificateExpired : At least one
+/// certificate in the bundle has expired. Nothing is changed.
+/// LdapsCertificateNotFound : You specified LDAPS , but the request has no
+/// bundle and the gateway has none stored. Nothing is changed.
+/// OutdatedGateway or NotSupported : The gateway software version doesn't
+/// support LDAPS. Update the gateway software. Nothing is changed. If the
+/// call fails with an InternalServerError , the change might be partly
+/// applied. Call UpdateSMBLdapsSettings again with the same parameters. For
+/// information about the network ports that LDAPS requires, see Use LDAPS
+/// with Active Directory in the Amazon S3 File Gateway User Guide .
+pub fn (c: Client) update_smb_ldaps_settings(input: UpdateSMBLdapsSettingsInput) -> UpdateSMBLdapsSettingsOutput ! UpdateSMBLdapsSettingsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_update_smb_ldaps_settings(c.params, input)) ?? e => return Err(UpdateSMBLdapsSettingsErr.InvalidInput(e))
+  var req = serialize_update_smb_ldaps_settings(ep, input, "") ?? e => return Err(UpdateSMBLdapsSettingsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(UpdateSMBLdapsSettingsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_update_smb_ldaps_settings_error(resp))
+  }
+  deserialize_update_smb_ldaps_settings(resp) ?? e => Err(UpdateSMBLdapsSettingsErr.Deserialize(e))
 }
 
 pub fn endpoint_params_update_smb_local_groups(base: EndpointParameters, input: UpdateSMBLocalGroupsInput) -> EndpointParameters {

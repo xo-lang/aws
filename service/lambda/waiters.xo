@@ -522,6 +522,41 @@ fn jmes_of_concurrency(v: Concurrency) -> json.Value {
   json.Value.Object(fs)
 }
 
+fn jmes_of_get_layer_response(v: GetLayerResponse) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.layer_name {
+    fs.push(("LayerName", json.Value.Str(x)))
+  }
+  if let Some(x) = v.layer_arn {
+    fs.push(("LayerArn", json.Value.Str(x)))
+  }
+  if let Some(x) = v.description {
+    fs.push(("Description", json.Value.Str(x)))
+  }
+  if let Some(x) = v.state {
+    fs.push(("State", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.last_modified {
+    fs.push(("LastModified", json.Value.Str(x)))
+  }
+  if let Some(x) = v.state_reason {
+    fs.push(("StateReason", json.Value.Str(x)))
+  }
+  if let Some(x) = v.state_reason_code {
+    fs.push(("StateReasonCode", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.last_update_status {
+    fs.push(("LastUpdateStatus", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.last_update_status_reason {
+    fs.push(("LastUpdateStatusReason", json.Value.Str(x)))
+  }
+  if let Some(x) = v.last_update_status_reason_code {
+    fs.push(("LastUpdateStatusReasonCode", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
 /// Waits for the function's State to be Active. This waiter uses
 /// GetFunction API. This should be used after new function creation.
 ///
@@ -785,6 +820,98 @@ pub fn wait_until_published_version_active(c: Client, input: GetFunctionConfigur
     }
     if state == "failure" {
       return Err(waiter.WaitErr.Failure("PublishedVersionActive: an acceptor matched the failure state"))
+    }
+    let left = max_wait - c.transport.clock.since(start)
+    if left <= min_delay {
+      return Err(waiter.WaitErr.TimedOut(attempt))
+    }
+    c.transport.clock.sleep(waiter.delay(attempt + 1, min_delay, max_delay, left, c.transport.rand.float()))
+  }
+  Err(waiter.WaitErr.TimedOut(attempt))
+}
+
+/// Waits for the layer's State to be Active. This waiter uses GetLayer API.
+/// This should be used after new layer creation.
+///
+/// Calls GetLayer until the LayerActive acceptors reach success
+/// or failure, or `max_wait` passes. The delay between calls is
+/// Smithy's, from `min_delay` (1s) to `max_delay` (300s).
+pub fn wait_until_layer_active(c: Client, input: GetLayerRequest, max_wait: Duration, min_delay: Duration = 1s, max_delay: Duration = 300s) -> () ! waiter.WaitErr[GetLayerErr] uses (net.dial, clock, rand) {
+  let start = c.transport.clock.now()
+  var attempt = 0
+  while true {
+    attempt += 1
+    var state = ""
+    match (c with {transport: transport.with_feature(c.transport, "B")}).get_layer(input) {
+      Ok(out) => {
+        let o = jmes_of_get_layer_response(out)
+        if state == "" && waiter.path_matches(o, "State", "stringEquals", "Active") {
+          state = "success"
+        }
+        if state == "" && waiter.path_matches(o, "State", "stringEquals", "Failed") {
+          state = "failure"
+        }
+        if state == "" && waiter.path_matches(o, "State", "stringEquals", "Pending") {
+          state = "retry"
+        }
+      }
+      Err(e) => {
+        if state == "" {
+          return Err(waiter.WaitErr.Failed(e))
+        }
+      }
+    }
+    if state == "success" {
+      return Ok(())
+    }
+    if state == "failure" {
+      return Err(waiter.WaitErr.Failure("LayerActive: an acceptor matched the failure state"))
+    }
+    let left = max_wait - c.transport.clock.since(start)
+    if left <= min_delay {
+      return Err(waiter.WaitErr.TimedOut(attempt))
+    }
+    c.transport.clock.sleep(waiter.delay(attempt + 1, min_delay, max_delay, left, c.transport.rand.float()))
+  }
+  Err(waiter.WaitErr.TimedOut(attempt))
+}
+
+/// Waits for the layer's LastUpdateStatus to be Successful. This waiter
+/// uses GetLayer API. This should be used after layer updates.
+///
+/// Calls GetLayer until the LayerUpdated acceptors reach success
+/// or failure, or `max_wait` passes. The delay between calls is
+/// Smithy's, from `min_delay` (1s) to `max_delay` (300s).
+pub fn wait_until_layer_updated(c: Client, input: GetLayerRequest, max_wait: Duration, min_delay: Duration = 1s, max_delay: Duration = 300s) -> () ! waiter.WaitErr[GetLayerErr] uses (net.dial, clock, rand) {
+  let start = c.transport.clock.now()
+  var attempt = 0
+  while true {
+    attempt += 1
+    var state = ""
+    match (c with {transport: transport.with_feature(c.transport, "B")}).get_layer(input) {
+      Ok(out) => {
+        let o = jmes_of_get_layer_response(out)
+        if state == "" && waiter.path_matches(o, "LastUpdateStatus", "stringEquals", "Successful") {
+          state = "success"
+        }
+        if state == "" && waiter.path_matches(o, "LastUpdateStatus", "stringEquals", "Failed") {
+          state = "failure"
+        }
+        if state == "" && waiter.path_matches(o, "LastUpdateStatus", "stringEquals", "InProgress") {
+          state = "retry"
+        }
+      }
+      Err(e) => {
+        if state == "" {
+          return Err(waiter.WaitErr.Failed(e))
+        }
+      }
+    }
+    if state == "success" {
+      return Ok(())
+    }
+    if state == "failure" {
+      return Err(waiter.WaitErr.Failure("LayerUpdated: an acceptor matched the failure state"))
     }
     let left = max_wait - c.transport.clock.since(start)
     if left <= min_delay {

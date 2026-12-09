@@ -8,6 +8,194 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn endpoint_params_list_entity_owners(base: EndpointParameters, input: ListEntityOwnersInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListEntityOwners.
+pub fn serialize_list_entity_owners(ep: rest.Endpoint, input: ListEntityOwnersInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_identifier = match input.domain_identifier {
+    Some(v) => v
+    None => return Err("input member domainIdentifier is required")
+  }
+  if label_domain_identifier == "" {
+    return Err("input member domainIdentifier must not be empty")
+  }
+  let label_entity_type = match input.entity_type {
+    Some(v) => v.value()
+    None => return Err("input member entityType is required")
+  }
+  if label_entity_type == "" {
+    return Err("input member entityType must not be empty")
+  }
+  let label_entity_identifier = match input.entity_identifier {
+    Some(v) => v
+    None => return Err("input member entityIdentifier is required")
+  }
+  if label_entity_identifier == "" {
+    return Err("input member entityIdentifier must not be empty")
+  }
+  if let Some(v) = input.max_results {
+    qs.push(("maxResults", "${v}"))
+  }
+  if let Some(v) = input.next_token {
+    qs.push(("nextToken", v))
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/v2/domains/${rest.escape(label_domain_identifier, false)}/entities/${rest.escape(label_entity_type, false)}/${rest.escape(label_entity_identifier, false)}/owners"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_entity_owners(resp: http.Response) -> ListEntityOwnersOutput ! Str {
+  var out = ListEntityOwnersOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "owners" => out.owners = from_json_entity_owners(fv)?
+      "nextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListEntityOwners.
+pub enum ListEntityOwnersErr {
+  AccessDeniedException(e: AccessDeniedException)
+  InternalServerException(e: InternalServerException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  UnauthorizedException(e: UnauthorizedException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListEntityOwnersErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    InternalServerException(x) => "InternalServerException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    UnauthorizedException(x) => "UnauthorizedException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_entity_owners_error(resp: http.Response) -> ListEntityOwnersErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return ListEntityOwnersErr.AccessDeniedException(x)
+      Err(msg) => return ListEntityOwnersErr.Deserialize(msg)
+    }
+    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
+      Ok(x) => return ListEntityOwnersErr.InternalServerException(x)
+      Err(msg) => return ListEntityOwnersErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return ListEntityOwnersErr.ThrottlingException(x)
+      Err(msg) => return ListEntityOwnersErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return ListEntityOwnersErr.ValidationException(x)
+      Err(msg) => return ListEntityOwnersErr.Deserialize(msg)
+    }
+    "UnauthorizedException" => match read_error_unauthorized_exception(resp, body) {
+      Ok(x) => return ListEntityOwnersErr.UnauthorizedException(x)
+      Err(msg) => return ListEntityOwnersErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListEntityOwnersErr.Api(restjson.api_error(resp, body))
+}
+
+/// Lists the entity (domain units) owners.
+pub fn (c: Client) list_entity_owners(input: ListEntityOwnersInput) -> ListEntityOwnersOutput ! ListEntityOwnersErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_entity_owners(c.params, input)) ?? e => return Err(ListEntityOwnersErr.InvalidInput(e))
+  var req = serialize_list_entity_owners(ep, input, "") ?? e => return Err(ListEntityOwnersErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListEntityOwnersErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_entity_owners_error(resp))
+  }
+  deserialize_list_entity_owners(resp) ?? e => Err(ListEntityOwnersErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_environment_actions(base: EndpointParameters, input: ListEnvironmentActionsInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListEnvironmentActions.
+pub fn serialize_list_environment_actions(ep: rest.Endpoint, input: ListEnvironmentActionsInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_identifier = match input.domain_identifier {
+    Some(v) => v
+    None => return Err("input member domainIdentifier is required")
+  }
+  if label_domain_identifier == "" {
+    return Err("input member domainIdentifier must not be empty")
+  }
+  let label_environment_identifier = match input.environment_identifier {
+    Some(v) => v
+    None => return Err("input member environmentIdentifier is required")
+  }
+  if label_environment_identifier == "" {
+    return Err("input member environmentIdentifier must not be empty")
+  }
+  if let Some(v) = input.next_token {
+    qs.push(("nextToken", v))
+  }
+  if let Some(v) = input.max_results {
+    qs.push(("maxResults", "${v}"))
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/v2/domains/${rest.escape(label_domain_identifier, false)}/environments/${rest.escape(label_environment_identifier, false)}/actions"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
 pub fn deserialize_list_environment_actions(resp: http.Response) -> ListEnvironmentActionsOutput ! Str {
   var out = ListEnvironmentActionsOutput{}
   let body = jsonv.parse_body(resp.body)?
@@ -2483,6 +2671,9 @@ pub fn serialize_list_subscription_grants(ep: rest.Endpoint, input: ListSubscrip
   if let Some(v) = input.owning_group_id {
     qs.push(("owningGroupId", v))
   }
+  if let Some(v) = input.requester_id {
+    qs.push(("requesterId", v))
+  }
   if let Some(v) = input.sort_by {
     qs.push(("sortBy", v.value()))
   }
@@ -2643,6 +2834,9 @@ pub fn serialize_list_subscription_requests(ep: rest.Endpoint, input: ListSubscr
   }
   if let Some(v) = input.owning_group_id {
     qs.push(("owningGroupId", v))
+  }
+  if let Some(v) = input.requester_id {
+    qs.push(("requesterId", v))
   }
   if let Some(v) = input.sort_by {
     qs.push(("sortBy", v.value()))
@@ -2954,6 +3148,9 @@ pub fn serialize_list_subscriptions(ep: rest.Endpoint, input: ListSubscriptionsI
   }
   if let Some(v) = input.approver_project_id {
     qs.push(("approverProjectId", v))
+  }
+  if let Some(v) = input.requester_id {
+    qs.push(("requesterId", v))
   }
   if let Some(v) = input.sort_by {
     qs.push(("sortBy", v.value()))
@@ -4380,6 +4577,7 @@ pub fn deserialize_reject_subscription_request(resp: http.Response) -> RejectSub
       "decisionComment" => out.decision_comment = jsonv.read_str(fv)?
       "existingSubscriptionId" => out.existing_subscription_id = jsonv.read_str(fv)?
       "metadataForms" => out.metadata_forms = from_json_metadata_forms(fv)?
+      "defaultSubscribedLocation" => out.default_subscribed_location = from_json_subscribed_location(fv)?
       _ => {}
     }
   }
@@ -4820,6 +5018,7 @@ pub fn deserialize_revoke_subscription(resp: http.Response) -> RevokeSubscriptio
       "subscribedListing" => out.subscribed_listing = from_json_subscribed_listing(fv)?
       "subscriptionRequestId" => out.subscription_request_id = jsonv.read_str(fv)?
       "retainPermissions" => out.retain_permissions = jsonv.read_bool(fv)?
+      "defaultSubscribedLocation" => out.default_subscribed_location = from_json_subscribed_location(fv)?
       _ => {}
     }
   }
@@ -10596,146 +10795,4 @@ pub fn deserialize_update_rule_error(resp: http.Response) -> UpdateRuleErr {
     _ => {}
   }
   UpdateRuleErr.Api(restjson.api_error(resp, body))
-}
-
-/// Updates a rule. In Amazon DataZone, a rule is a formal agreement that
-/// enforces specific requirements across user workflows (e.g., publishing
-/// assets to the catalog, requesting subscriptions, creating projects)
-/// within the Amazon DataZone data portal. These rules help maintain
-/// consistency, ensure compliance, and uphold governance standards in data
-/// management processes. For instance, a metadata enforcement rule can
-/// specify the required information for creating a subscription request or
-/// publishing a data asset to the catalog, ensuring alignment with
-/// organizational standards.
-pub fn (c: Client) update_rule(input: UpdateRuleInput) -> UpdateRuleOutput ! UpdateRuleErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_update_rule(c.params, input)) ?? e => return Err(UpdateRuleErr.InvalidInput(e))
-  var req = serialize_update_rule(ep, input, "") ?? e => return Err(UpdateRuleErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(UpdateRuleErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_update_rule_error(resp))
-  }
-  deserialize_update_rule(resp) ?? e => Err(UpdateRuleErr.Deserialize(e))
-}
-
-pub fn endpoint_params_update_subscription_grant_status(base: EndpointParameters, input: UpdateSubscriptionGrantStatusInput) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of UpdateSubscriptionGrantStatus.
-pub fn serialize_update_subscription_grant_status(ep: rest.Endpoint, input: UpdateSubscriptionGrantStatusInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_domain_identifier = match input.domain_identifier {
-    Some(v) => v
-    None => return Err("input member domainIdentifier is required")
-  }
-  if label_domain_identifier == "" {
-    return Err("input member domainIdentifier must not be empty")
-  }
-  let label_identifier = match input.identifier {
-    Some(v) => v
-    None => return Err("input member identifier is required")
-  }
-  if label_identifier == "" {
-    return Err("input member identifier must not be empty")
-  }
-  let label_asset_identifier = match input.asset_identifier {
-    Some(v) => v
-    None => return Err("input member assetIdentifier is required")
-  }
-  if label_asset_identifier == "" {
-    return Err("input member assetIdentifier must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.status {
-    fs.push(("status", json.Value.Str(x.value())))
-  }
-  if let Some(x) = input.failure_cause {
-    fs.push(("failureCause", json_of_failure_cause(x)))
-  }
-  if let Some(x) = input.target_name {
-    fs.push(("targetName", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "PATCH",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/v2/domains/${rest.escape(label_domain_identifier, false)}/subscription-grants/${rest.escape(label_identifier, false)}/status/${rest.escape(label_asset_identifier, false)}"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_update_subscription_grant_status(resp: http.Response) -> UpdateSubscriptionGrantStatusOutput ! Str {
-  var out = UpdateSubscriptionGrantStatusOutput{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "id" => out.id = jsonv.read_str(fv)?
-      "createdBy" => out.created_by = jsonv.read_str(fv)?
-      "updatedBy" => out.updated_by = jsonv.read_str(fv)?
-      "domainId" => out.domain_id = jsonv.read_str(fv)?
-      "createdAt" => out.created_at = jsonv.read_time(fv, "epoch-seconds")?
-      "updatedAt" => out.updated_at = jsonv.read_time(fv, "epoch-seconds")?
-      "environmentId" => out.environment_id = jsonv.read_str(fv)?
-      "subscriptionTargetId" => out.subscription_target_id = jsonv.read_str(fv)?
-      "grantedEntity" => out.granted_entity = from_json_granted_entity(fv)?
-      "status" => out.status = SubscriptionGrantOverallStatus.from(jsonv.read_str(fv)?)
-      "assets" => out.assets = from_json_subscribed_assets(fv)?
-      "subscriptionId" => out.subscription_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of UpdateSubscriptionGrantStatus.
-pub enum UpdateSubscriptionGrantStatusErr {
-  AccessDeniedException(e: AccessDeniedException)
-  ConflictException(e: ConflictException)
-  InternalServerException(e: InternalServerException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ThrottlingException(e: ThrottlingException)
-  ValidationException(e: ValidationException)
-  UnauthorizedException(e: UnauthorizedException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: UpdateSubscriptionGrantStatusErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    ConflictException(x) => "ConflictException: ${x:?}"
-    InternalServerException(x) => "InternalServerException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ThrottlingException(x) => "ThrottlingException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    UnauthorizedException(x) => "UnauthorizedException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
 }

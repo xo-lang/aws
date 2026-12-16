@@ -143,6 +143,68 @@ fn from_json_cluster_list(v: json.Value) -> List[ClusterSummary] ! Str {
   Ok(out)
 }
 
+fn json_of_cluster_source(v: ClusterSource) -> json.Value {
+  match v {
+    PointInTime(x) => json.Value.Object([("pointInTime", json_of_point_in_time_source(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_cluster_source(v: json.Value) -> ClusterSource ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "pointInTime" => Ok(ClusterSource.PointInTime(from_json_point_in_time_source(fv)?))
+      _ => Ok(ClusterSource.Unknown(k))
+    }
+  }
+  Err("ClusterSource: no member set")
+}
+
+fn json_of_cluster_source_details(v: ClusterSourceDetails) -> json.Value {
+  match v {
+    PointInTime(x) => json.Value.Object([("pointInTime", json_of_point_in_time_source_details(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_cluster_source_details(v: json.Value) -> ClusterSourceDetails ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "pointInTime" => Ok(ClusterSourceDetails.PointInTime(from_json_point_in_time_source_details(fv)?))
+      _ => Ok(ClusterSourceDetails.Unknown(k))
+    }
+  }
+  Err("ClusterSourceDetails: no member set")
+}
+
+fn json_of_cluster_status_reason(v: ClusterStatusReason) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.error {
+    fs.push(("error", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_cluster_status_reason(v: json.Value) -> ClusterStatusReason ! Str {
+  var out = ClusterStatusReason{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "error" => out.error = ClusterStatusReasonCode.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_cluster_summary(v: ClusterSummary) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.identifier {
@@ -219,6 +281,12 @@ fn json_of_create_cluster_input(v: CreateClusterInput) -> json.Value {
   if let Some(x) = v.policy {
     fs.push(("policy", json.Value.Str(x)))
   }
+  if let Some(x) = v.recovery_period_in_days {
+    fs.push(("recoveryPeriodInDays", json.Value.Int(x)))
+  }
+  if let Some(x) = v.source {
+    fs.push(("source", json_of_cluster_source(x)))
+  }
   if let Some(x) = v.metric_groups {
     fs.push(("metricGroups", json_of_metric_group_request_list(x)))
   }
@@ -241,6 +309,8 @@ fn from_json_create_cluster_input(v: json.Value) -> CreateClusterInput ! Str {
       "clientToken" => out.client_token = jsonv.read_str(fv)?
       "multiRegionProperties" => out.multi_region_properties = from_json_multi_region_properties(fv)?
       "policy" => out.policy = jsonv.read_str(fv)?
+      "recoveryPeriodInDays" => out.recovery_period_in_days = jsonv.read_int(fv)?
+      "source" => out.source = from_json_cluster_source(fv)?
       "metricGroups" => out.metric_groups = from_json_metric_group_request_list(fv)?
       "bypassPolicyLockoutSafetyCheck" => out.bypass_policy_lockout_safety_check = jsonv.read_bool(fv)?
       _ => {}
@@ -275,6 +345,12 @@ fn json_of_create_cluster_output(v: CreateClusterOutput) -> json.Value {
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
   }
+  if let Some(x) = v.recovery_details {
+    fs.push(("recoveryDetails", json_of_recovery_details(x)))
+  }
+  if let Some(x) = v.source {
+    fs.push(("source", json_of_cluster_source_details(x)))
+  }
   if let Some(x) = v.metric_groups {
     fs.push(("metricGroups", json_of_metric_group_response_list(x)))
   }
@@ -296,6 +372,8 @@ fn from_json_create_cluster_output(v: json.Value) -> CreateClusterOutput ! Str {
       "encryptionDetails" => out.encryption_details = from_json_encryption_details(fv)?
       "deletionProtectionEnabled" => out.deletion_protection_enabled = jsonv.read_bool(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
+      "recoveryDetails" => out.recovery_details = from_json_recovery_details(fv)?
+      "source" => out.source = from_json_cluster_source_details(fv)?
       "metricGroups" => out.metric_groups = from_json_metric_group_response_list(fv)?
       _ => {}
     }
@@ -606,6 +684,9 @@ fn json_of_get_cluster_input(v: GetClusterInput) -> json.Value {
   if let Some(x) = v.identifier {
     fs.push(("identifier", json.Value.Str(x)))
   }
+  if let Some(x) = v.include_deleted {
+    fs.push(("includeDeleted", json.Value.Bool(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -617,6 +698,7 @@ fn from_json_get_cluster_input(v: json.Value) -> GetClusterInput ! Str {
     }
     match k {
       "identifier" => out.identifier = jsonv.read_str(fv)?
+      "includeDeleted" => out.include_deleted = jsonv.read_bool(fv)?
       _ => {}
     }
   }
@@ -640,6 +722,9 @@ fn json_of_get_cluster_output(v: GetClusterOutput) -> json.Value {
   if let Some(x) = v.deletion_protection_enabled {
     fs.push(("deletionProtectionEnabled", json.Value.Bool(x)))
   }
+  if let Some(x) = v.deletion_time {
+    fs.push(("deletionTime", jsonv.time(x, "epoch-seconds")))
+  }
   if let Some(x) = v.multi_region_properties {
     fs.push(("multiRegionProperties", json_of_multi_region_properties(x)))
   }
@@ -651,6 +736,18 @@ fn json_of_get_cluster_output(v: GetClusterOutput) -> json.Value {
   }
   if let Some(x) = v.endpoint {
     fs.push(("endpoint", json.Value.Str(x)))
+  }
+  if let Some(x) = v.recovery_details {
+    fs.push(("recoveryDetails", json_of_recovery_details(x)))
+  }
+  if let Some(x) = v.source {
+    fs.push(("source", json_of_cluster_source_details(x)))
+  }
+  if let Some(x) = v.creation_progress_percent {
+    fs.push(("creationProgressPercent", json.Value.Int(x)))
+  }
+  if let Some(x) = v.status_reason {
+    fs.push(("statusReason", json_of_cluster_status_reason(x)))
   }
   if let Some(x) = v.metric_groups {
     fs.push(("metricGroups", json_of_metric_group_response_list(x)))
@@ -670,10 +767,15 @@ fn from_json_get_cluster_output(v: json.Value) -> GetClusterOutput ! Str {
       "status" => out.status = ClusterStatus.from(jsonv.read_str(fv)?)
       "creationTime" => out.creation_time = jsonv.read_time(fv, "epoch-seconds")?
       "deletionProtectionEnabled" => out.deletion_protection_enabled = jsonv.read_bool(fv)?
+      "deletionTime" => out.deletion_time = jsonv.read_time(fv, "epoch-seconds")?
       "multiRegionProperties" => out.multi_region_properties = from_json_multi_region_properties(fv)?
       "tags" => out.tags = from_json_tag_map(fv)?
       "encryptionDetails" => out.encryption_details = from_json_encryption_details(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
+      "recoveryDetails" => out.recovery_details = from_json_recovery_details(fv)?
+      "source" => out.source = from_json_cluster_source_details(fv)?
+      "creationProgressPercent" => out.creation_progress_percent = jsonv.read_int(fv)?
+      "statusReason" => out.status_reason = from_json_cluster_status_reason(fv)?
       "metricGroups" => out.metric_groups = from_json_metric_group_response_list(fv)?
       _ => {}
     }
@@ -921,6 +1023,9 @@ fn json_of_list_clusters_input(v: ListClustersInput) -> json.Value {
   if let Some(x) = v.next_token {
     fs.push(("nextToken", json.Value.Str(x)))
   }
+  if let Some(x) = v.include_deleted {
+    fs.push(("includeDeleted", json.Value.Bool(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -933,6 +1038,7 @@ fn from_json_list_clusters_input(v: json.Value) -> ListClustersInput ! Str {
     match k {
       "maxResults" => out.max_results = jsonv.read_int(fv)?
       "nextToken" => out.next_token = jsonv.read_str(fv)?
+      "includeDeleted" => out.include_deleted = jsonv.read_bool(fv)?
       _ => {}
     }
   }
@@ -1167,6 +1273,76 @@ fn from_json_multi_region_properties(v: json.Value) -> MultiRegionProperties ! S
   Ok(out)
 }
 
+fn json_of_point_in_time_source(v: PointInTimeSource) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.source_cluster_identifier {
+    fs.push(("sourceClusterIdentifier", json.Value.Str(x)))
+  }
+  if let Some(x) = v.target_value {
+    fs.push(("target", json_of_point_in_time_target(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_point_in_time_source(v: json.Value) -> PointInTimeSource ! Str {
+  var out = PointInTimeSource{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "sourceClusterIdentifier" => out.source_cluster_identifier = jsonv.read_str(fv)?
+      "target" => out.target_value = from_json_point_in_time_target(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_point_in_time_source_details(v: PointInTimeSourceDetails) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.source_cluster_arn {
+    fs.push(("sourceClusterArn", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_point_in_time_source_details(v: json.Value) -> PointInTimeSourceDetails ! Str {
+  var out = PointInTimeSourceDetails{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "sourceClusterArn" => out.source_cluster_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_point_in_time_target(v: PointInTimeTarget) -> json.Value {
+  match v {
+    Timestamp(x) => json.Value.Object([("timestamp", jsonv.time(x, "epoch-seconds"))])
+    Timespec(x) => json.Value.Object([("timespec", json_of_timespec(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_point_in_time_target(v: json.Value) -> PointInTimeTarget ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "timestamp" => Ok(PointInTimeTarget.Timestamp(jsonv.read_time(fv, "epoch-seconds")?))
+      "timespec" => Ok(PointInTimeTarget.Timespec(from_json_timespec(fv)?))
+      _ => Ok(PointInTimeTarget.Unknown(k))
+    }
+  }
+  Err("PointInTimeTarget: no member set")
+}
+
 fn json_of_put_cluster_policy_input(v: PutClusterPolicyInput) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.identifier {
@@ -1221,6 +1397,36 @@ fn from_json_put_cluster_policy_output(v: json.Value) -> PutClusterPolicyOutput 
     }
     match k {
       "policyVersion" => out.policy_version = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_recovery_details(v: RecoveryDetails) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.earliest_recoverable_time {
+    fs.push(("earliestRecoverableTime", jsonv.time(x, "epoch-seconds")))
+  }
+  if let Some(x) = v.recovery_period_in_days {
+    fs.push(("recoveryPeriodInDays", json.Value.Int(x)))
+  }
+  if let Some(x) = v.recoverable_until {
+    fs.push(("recoverableUntil", jsonv.time(x, "epoch-seconds")))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_recovery_details(v: json.Value) -> RecoveryDetails ! Str {
+  var out = RecoveryDetails{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "earliestRecoverableTime" => out.earliest_recoverable_time = jsonv.read_time(fv, "epoch-seconds")?
+      "recoveryPeriodInDays" => out.recovery_period_in_days = jsonv.read_int(fv)?
+      "recoverableUntil" => out.recoverable_until = jsonv.read_time(fv, "epoch-seconds")?
       _ => {}
     }
   }
@@ -1487,6 +1693,32 @@ fn from_json_throttling_exception(v: json.Value) -> ThrottlingException ! Str {
   Ok(out)
 }
 
+fn json_of_timespec(v: Timespec) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.seconds {
+    fs.push(("seconds", json.Value.Int(x)))
+  }
+  if let Some(x) = v.nanoseconds {
+    fs.push(("nanoseconds", json.Value.Int(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_timespec(v: json.Value) -> Timespec ! Str {
+  var out = Timespec{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "seconds" => out.seconds = jsonv.read_int(fv)?
+      "nanoseconds" => out.nanoseconds = jsonv.read_int(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_untag_resource_input(v: UntagResourceInput) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.resource_arn {
@@ -1530,6 +1762,9 @@ fn json_of_update_cluster_input(v: UpdateClusterInput) -> json.Value {
   if let Some(x) = v.multi_region_properties {
     fs.push(("multiRegionProperties", json_of_multi_region_properties(x)))
   }
+  if let Some(x) = v.recovery_period_in_days {
+    fs.push(("recoveryPeriodInDays", json.Value.Int(x)))
+  }
   if let Some(x) = v.metric_groups {
     fs.push(("metricGroups", json_of_metric_group_request_list(x)))
   }
@@ -1548,6 +1783,7 @@ fn from_json_update_cluster_input(v: json.Value) -> UpdateClusterInput ! Str {
       "kmsEncryptionKey" => out.kms_encryption_key = jsonv.read_str(fv)?
       "clientToken" => out.client_token = jsonv.read_str(fv)?
       "multiRegionProperties" => out.multi_region_properties = from_json_multi_region_properties(fv)?
+      "recoveryPeriodInDays" => out.recovery_period_in_days = jsonv.read_int(fv)?
       "metricGroups" => out.metric_groups = from_json_metric_group_request_list(fv)?
       _ => {}
     }
@@ -1816,6 +2052,12 @@ pub fn serialize_create_cluster(ep: rest.Endpoint, input: CreateClusterInput, id
   if let Some(x) = input.policy {
     fs.push(("policy", json.Value.Str(x)))
   }
+  if let Some(x) = input.recovery_period_in_days {
+    fs.push(("recoveryPeriodInDays", json.Value.Int(x)))
+  }
+  if let Some(x) = input.source {
+    fs.push(("source", json_of_cluster_source(x)))
+  }
   if let Some(x) = input.metric_groups {
     fs.push(("metricGroups", json_of_metric_group_request_list(x)))
   }
@@ -1855,6 +2097,8 @@ pub fn deserialize_create_cluster(resp: http.Response) -> CreateClusterOutput ! 
       "encryptionDetails" => out.encryption_details = from_json_encryption_details(fv)?
       "deletionProtectionEnabled" => out.deletion_protection_enabled = jsonv.read_bool(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
+      "recoveryDetails" => out.recovery_details = from_json_recovery_details(fv)?
+      "source" => out.source = from_json_cluster_source_details(fv)?
       "metricGroups" => out.metric_groups = from_json_metric_group_response_list(fv)?
       _ => {}
     }
@@ -1865,6 +2109,7 @@ pub fn deserialize_create_cluster(resp: http.Response) -> CreateClusterOutput ! 
 /// The errors of CreateCluster.
 pub enum CreateClusterErr {
   ConflictException(e: ConflictException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
   ServiceQuotaExceededException(e: ServiceQuotaExceededException)
   ValidationException(e: ValidationException)
   AccessDeniedException(e: AccessDeniedException)
@@ -1883,6 +2128,7 @@ pub enum CreateClusterErr {
 pub fn (e: CreateClusterErr) display() -> Str {
   match e {
     ConflictException(x) => "ConflictException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
     ServiceQuotaExceededException(x) => "ServiceQuotaExceededException: ${x:?}"
     ValidationException(x) => "ValidationException: ${x:?}"
     AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
@@ -1900,6 +2146,10 @@ pub fn deserialize_create_cluster_error(resp: http.Response) -> CreateClusterErr
   match restjson.error_code(resp, body) {
     "ConflictException" => match read_error_conflict_exception(resp, body) {
       Ok(x) => return CreateClusterErr.ConflictException(x)
+      Err(msg) => return CreateClusterErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return CreateClusterErr.ResourceNotFoundException(x)
       Err(msg) => return CreateClusterErr.Deserialize(msg)
     }
     "ServiceQuotaExceededException" => match read_error_service_quota_exceeded_exception(resp, body) {
@@ -1943,7 +2193,13 @@ pub fn deserialize_create_cluster_error(resp: http.Response) -> CreateClusterErr
 /// When specifying multiRegionProperties.clusters , permission to add peer
 /// clusters. Resources: Local cluster:
 /// arn:aws:dsql:region:account-id:cluster/* Each peer cluster: exact ARN of
-/// each specified peer cluster dsql:PutWitnessRegion When specifying
+/// each specified peer cluster dsql:UpdateClusterRecoveryConfiguration With
+/// this permission, you can set the cluster's recovery period. You need
+/// this permission when you specify recoveryPeriodInDays . Resources:
+/// arn:aws:dsql:region:account-id:cluster/* dsql:CreateClusterFromSource
+/// With this permission, you can create a cluster from a source cluster's
+/// data. You need this permission when you specify source . Resources:
+/// exact ARN of the source cluster dsql:PutWitnessRegion When specifying
 /// multiRegionProperties.witnessRegion , permission to set a witness
 /// Region. This permission is checked both in the cluster Region and in the
 /// witness Region. Resources: arn:aws:dsql:region:account-id:cluster/*
@@ -2109,13 +2365,13 @@ pub fn deserialize_create_stream_error(resp: http.Response) -> CreateStreamErr {
   CreateStreamErr.Api(restjson.api_error(resp, body))
 }
 
-/// Creates a new change data capture (CDC) stream for a cluster. The stream
-/// captures database changes and delivers them to the specified target
-/// destination. Required permissions dsql:CreateStream Permission to create
-/// a new stream. Resources:
+/// Creates a new change data capture (CDC) stream for an Aurora DSQL
+/// cluster. The stream captures database changes and delivers them to the
+/// specified target destination. Required permissions dsql:CreateStream
+/// Permission to create a new stream. Resources:
 /// arn:aws:dsql:region:account-id:cluster/cluster-id iam:PassRole
 /// Permission to pass the IAM role specified in the target definition to
-/// the service. Resources: ARN of the IAM role specified in
+/// the Aurora DSQL service. Resources: ARN of the IAM role specified in
 /// targetDefinition.kinesis.roleArn kms:Decrypt Required when the cluster
 /// uses a customer managed KMS key (CMK). Permission to decrypt data using
 /// the cluster's CMK. Resources: ARN of the KMS key used by the cluster
@@ -2564,6 +2820,9 @@ pub fn serialize_get_cluster(ep: rest.Endpoint, input: GetClusterInput, idempote
   if label_identifier == "" {
     return Err("input member identifier must not be empty")
   }
+  if let Some(v) = input.include_deleted {
+    qs.push(("include-deleted", "${v}"))
+  }
   var body = b""
   if !body.is_empty() {
     headers.push(("Content-Length", "${body.len()}"))
@@ -2593,10 +2852,15 @@ pub fn deserialize_get_cluster(resp: http.Response) -> GetClusterOutput ! Str {
       "status" => out.status = ClusterStatus.from(jsonv.read_str(fv)?)
       "creationTime" => out.creation_time = jsonv.read_time(fv, "epoch-seconds")?
       "deletionProtectionEnabled" => out.deletion_protection_enabled = jsonv.read_bool(fv)?
+      "deletionTime" => out.deletion_time = jsonv.read_time(fv, "epoch-seconds")?
       "multiRegionProperties" => out.multi_region_properties = from_json_multi_region_properties(fv)?
       "tags" => out.tags = from_json_tag_map(fv)?
       "encryptionDetails" => out.encryption_details = from_json_encryption_details(fv)?
       "endpoint" => out.endpoint = jsonv.read_str(fv)?
+      "recoveryDetails" => out.recovery_details = from_json_recovery_details(fv)?
+      "source" => out.source = from_json_cluster_source_details(fv)?
+      "creationProgressPercent" => out.creation_progress_percent = jsonv.read_int(fv)?
+      "statusReason" => out.status_reason = from_json_cluster_status_reason(fv)?
       "metricGroups" => out.metric_groups = from_json_metric_group_response_list(fv)?
       _ => {}
     }
@@ -3074,6 +3338,9 @@ pub fn serialize_list_clusters(ep: rest.Endpoint, input: ListClustersInput, idem
   }
   if let Some(v) = input.next_token {
     qs.push(("next-token", v))
+  }
+  if let Some(v) = input.include_deleted {
+    qs.push(("include-deleted", "${v}"))
   }
   var body = b""
   if !body.is_empty() {
@@ -3847,6 +4114,9 @@ pub fn serialize_update_cluster(ep: rest.Endpoint, input: UpdateClusterInput, id
   if let Some(x) = input.multi_region_properties {
     fs.push(("multiRegionProperties", json_of_multi_region_properties(x)))
   }
+  if let Some(x) = input.recovery_period_in_days {
+    fs.push(("recoveryPeriodInDays", json.Value.Int(x)))
+  }
   if let Some(x) = input.metric_groups {
     fs.push(("metricGroups", json_of_metric_group_request_list(x)))
   }
@@ -3952,25 +4222,32 @@ pub fn deserialize_update_cluster_error(resp: http.Response) -> UpdateClusterErr
 
 /// The UpdateCluster API allows you to modify both single-Region and
 /// multi-Region cluster configurations. With the multiRegionProperties
-/// parameter, you can add or modify witness Region support and manage peer
-/// relationships with clusters in other Regions. Note that updating
+/// parameter, you can set the witness Region and peer clusters of a
+/// multi-Region cluster. UpdateCluster accepts multiRegionProperties when a
+/// multi-Region cluster is in the PENDING_SETUP state. After peering
+/// completes, UpdateCluster rejects any request that includes
+/// multiRegionProperties . To use a different witness Region or peer
+/// clusters, create a new multi-Region cluster. Note that updating
 /// multi-Region clusters requires additional IAM permissions beyond those
 /// needed for standard cluster updates, as detailed in the Permissions
 /// section. Required permissions dsql:UpdateCluster Permission to update a
 /// DSQL cluster. Resources: arn:aws:dsql: region : account-id :cluster/
-/// cluster-id dsql:PutMultiRegionProperties Permission to configure
-/// multi-Region properties for a cluster. Resources: arn:aws:dsql: region :
-/// account-id :cluster/ cluster-id dsql:GetCluster Permission to retrieve
-/// cluster information. Resources: arn:aws:dsql: region : account-id
-/// :cluster/ cluster-id dsql:AddPeerCluster Permission to add peer
-/// clusters. Resources: Local cluster: arn:aws:dsql: region : account-id
-/// :cluster/ cluster-id Each peer cluster: exact ARN of each specified peer
-/// cluster dsql:RemovePeerCluster Permission to remove peer clusters. When
-/// you list peer clusters in multiRegionProperties.clusters , you need this
-/// permission for each current peer cluster that your list omits.
-/// Resources: Each removed peer cluster: exact ARN of each removed peer
-/// cluster, in its own Region dsql:PutWitnessRegion Permission to set a
-/// witness Region. Resources: arn:aws:dsql: region : account-id :cluster/
+/// cluster-id dsql:UpdateClusterRecoveryConfiguration With this permission,
+/// you can set the cluster's recovery period. You need this permission when
+/// you specify recoveryPeriodInDays . Resources: arn:aws:dsql: region :
+/// account-id :cluster/ cluster-id dsql:PutMultiRegionProperties Permission
+/// to configure multi-Region properties for a cluster. Resources:
+/// arn:aws:dsql: region : account-id :cluster/ cluster-id dsql:GetCluster
+/// Permission to retrieve cluster information. Resources: arn:aws:dsql:
+/// region : account-id :cluster/ cluster-id dsql:AddPeerCluster Permission
+/// to add peer clusters. Resources: Local cluster: arn:aws:dsql: region :
+/// account-id :cluster/ cluster-id Each peer cluster: exact ARN of each
+/// specified peer cluster dsql:RemovePeerCluster Permission to remove peer
+/// clusters. When you list peer clusters in multiRegionProperties.clusters
+/// , you need this permission for each current peer cluster that your list
+/// omits. Resources: Each removed peer cluster: exact ARN of each removed
+/// peer cluster, in its own Region dsql:PutWitnessRegion Permission to set
+/// a witness Region. Resources: arn:aws:dsql: region : account-id :cluster/
 /// cluster-id Condition Keys: dsql:WitnessRegion (matching the specified
 /// witness Region) This permission is checked both in the cluster Region
 /// and in the witness Region. The witness Region specified in

@@ -299,6 +299,22 @@ fn from_json_acquired_limits(v: json.Value) -> List[AcquiredLimit] ! Str {
   Ok(out)
 }
 
+fn json_of_additional_fleet_regions(v: List[RegionConfiguration]) -> json.Value {
+  json.Value.List(v.map(fn(x: RegionConfiguration) -> json.Value { json_of_region_configuration(x) }))
+}
+
+fn from_json_additional_fleet_regions(v: json.Value) -> List[RegionConfiguration] ! Str {
+  var out: List[RegionConfiguration] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_region_configuration(fv)?)
+  }
+  Ok(out)
+}
+
 fn json_of_allowed_storage_profile_ids(v: List[Str]) -> json.Value {
   json.Value.List(v.map(fn(x: Str) -> json.Value { json.Value.Str(x) }))
 }
@@ -8009,6 +8025,9 @@ fn json_of_host_properties_response(v: HostPropertiesResponse) -> json.Value {
   if let Some(x) = v.ec2_instance_type {
     fs.push(("ec2InstanceType", json.Value.Str(x)))
   }
+  if let Some(x) = v.region {
+    fs.push(("region", json.Value.Str(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -8023,6 +8042,7 @@ fn from_json_host_properties_response(v: json.Value) -> HostPropertiesResponse !
       "hostName" => out.host_name = jsonv.read_str(fv)?
       "ec2InstanceArn" => out.ec2_instance_arn = jsonv.read_str(fv)?
       "ec2InstanceType" => out.ec2_instance_type = jsonv.read_str(fv)?
+      "region" => out.region = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -8247,6 +8267,9 @@ fn json_of_job_attachment_settings(v: JobAttachmentSettings) -> json.Value {
   if let Some(x) = v.root_prefix {
     fs.push(("rootPrefix", json.Value.Str(x)))
   }
+  if let Some(x) = v.multi_region_settings {
+    fs.push(("multiRegionSettings", json_of_multi_region_job_attachment_settings(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -8259,6 +8282,7 @@ fn from_json_job_attachment_settings(v: json.Value) -> JobAttachmentSettings ! S
     match k {
       "s3BucketName" => out.s3_bucket_name = jsonv.read_str(fv)?
       "rootPrefix" => out.root_prefix = jsonv.read_str(fv)?
+      "multiRegionSettings" => out.multi_region_settings = from_json_multi_region_job_attachment_settings(fv)?
       _ => {}
     }
   }
@@ -11243,6 +11267,48 @@ fn from_json_monitor_summary(v: json.Value) -> MonitorSummary ! Str {
   Ok(out)
 }
 
+fn json_of_multi_region_configuration(v: MultiRegionConfiguration) -> json.Value {
+  match v {
+    RegionSelection(x) => json.Value.Object([("regionSelection", json_of_region_selection_configuration(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_multi_region_configuration(v: json.Value) -> MultiRegionConfiguration ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "regionSelection" => Ok(MultiRegionConfiguration.RegionSelection(from_json_region_selection_configuration(fv)?))
+      _ => Ok(MultiRegionConfiguration.Unknown(k))
+    }
+  }
+  Err("MultiRegionConfiguration: no member set")
+}
+
+fn json_of_multi_region_job_attachment_settings(v: MultiRegionJobAttachmentSettings) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.regions {
+    fs.push(("regions", json_of_regional_job_attachment_settings(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_multi_region_job_attachment_settings(v: json.Value) -> MultiRegionJobAttachmentSettings ! Str {
+  var out = MultiRegionJobAttachmentSettings{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "regions" => out.regions = from_json_regional_job_attachment_settings(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_nested_int_string_list(v: List[Str]) -> json.Value {
   json.Value.List(v.map(fn(x: Str) -> json.Value { json.Value.Str(x) }))
 }
@@ -11899,6 +11965,96 @@ fn from_json_queue_summary(v: json.Value) -> QueueSummary ! Str {
       "updatedBy" => out.updated_by = jsonv.read_str(fv)?
       _ => {}
     }
+  }
+  Ok(out)
+}
+
+fn json_of_region_configuration(v: RegionConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.region {
+    fs.push(("region", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_region_configuration(v: json.Value) -> RegionConfiguration ! Str {
+  var out = RegionConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "region" => out.region = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_region_selection_configuration(v: RegionSelectionConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.regions {
+    fs.push(("regions", json_of_additional_fleet_regions(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_region_selection_configuration(v: json.Value) -> RegionSelectionConfiguration ! Str {
+  var out = RegionSelectionConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "regions" => out.regions = from_json_additional_fleet_regions(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_regional_job_attachment_setting(v: RegionalJobAttachmentSetting) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.region {
+    fs.push(("region", json.Value.Str(x)))
+  }
+  if let Some(x) = v.s3_bucket_name {
+    fs.push(("s3BucketName", json.Value.Str(x)))
+  }
+  if let Some(x) = v.root_prefix {
+    fs.push(("rootPrefix", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_regional_job_attachment_setting(v: json.Value) -> RegionalJobAttachmentSetting ! Str {
+  var out = RegionalJobAttachmentSetting{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "region" => out.region = jsonv.read_str(fv)?
+      "s3BucketName" => out.s3_bucket_name = jsonv.read_str(fv)?
+      "rootPrefix" => out.root_prefix = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_regional_job_attachment_settings(v: List[RegionalJobAttachmentSetting]) -> json.Value {
+  json.Value.List(v.map(fn(x: RegionalJobAttachmentSetting) -> json.Value { json_of_regional_job_attachment_setting(x) }))
+}
+
+fn from_json_regional_job_attachment_settings(v: json.Value) -> List[RegionalJobAttachmentSetting] ! Str {
+  var out: List[RegionalJobAttachmentSetting] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_regional_job_attachment_setting(fv)?)
   }
   Ok(out)
 }
@@ -12611,6 +12767,9 @@ fn json_of_service_managed_ec2_fleet_configuration(v: ServiceManagedEc2FleetConf
   if let Some(x) = v.auto_scaling_configuration {
     fs.push(("autoScalingConfiguration", json_of_service_managed_ec2_auto_scaling_configuration(x)))
   }
+  if let Some(x) = v.multi_region_configuration {
+    fs.push(("multiRegionConfiguration", json_of_multi_region_configuration(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -12627,6 +12786,7 @@ fn from_json_service_managed_ec2_fleet_configuration(v: json.Value) -> ServiceMa
       "storageProfileId" => out.storage_profile_id = jsonv.read_str(fv)?
       "persistentVolumeConfiguration" => out.persistent_volume_configuration = from_json_persistent_volume_configuration(fv)?
       "autoScalingConfiguration" => out.auto_scaling_configuration = from_json_service_managed_ec2_auto_scaling_configuration(fv)?
+      "multiRegionConfiguration" => out.multi_region_configuration = from_json_multi_region_configuration(fv)?
       _ => {}
     }
   }
@@ -13134,6 +13294,9 @@ fn json_of_statistics(v: Statistics) -> json.Value {
   if let Some(x) = v.aggregation_end_time {
     fs.push(("aggregationEndTime", jsonv.time(x, "date-time")))
   }
+  if let Some(x) = v.region {
+    fs.push(("region", json.Value.Str(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -13157,6 +13320,7 @@ fn from_json_statistics(v: json.Value) -> Statistics ! Str {
       "runtimeInSeconds" => out.runtime_in_seconds = from_json_stats(fv)?
       "aggregationStartTime" => out.aggregation_start_time = jsonv.read_time(fv, "date-time")?
       "aggregationEndTime" => out.aggregation_end_time = jsonv.read_time(fv, "date-time")?
+      "region" => out.region = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -14478,189 +14642,6 @@ fn from_json_untag_resource_request(v: json.Value) -> UntagResourceRequest ! Str
     match k {
       "resourceArn" => out.resource_arn = jsonv.read_str(fv)?
       "tagKeys" => out.tag_keys = from_json_string_list(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_untag_resource_response(v: UntagResourceResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  json.Value.Object(fs)
-}
-
-fn from_json_untag_resource_response(v: json.Value) -> UntagResourceResponse ! Str {
-  var out = UntagResourceResponse{}
-  let _ = jsonv.fields(v)?
-  Ok(out)
-}
-
-fn json_of_update_budget_request(v: UpdateBudgetRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.farm_id {
-    fs.push(("farmId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.budget_id {
-    fs.push(("budgetId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.client_token {
-    fs.push(("clientToken", json.Value.Str(x)))
-  }
-  if let Some(x) = v.display_name {
-    fs.push(("displayName", json.Value.Str(x)))
-  }
-  if let Some(x) = v.description {
-    fs.push(("description", json.Value.Str(x)))
-  }
-  if let Some(x) = v.status {
-    fs.push(("status", json.Value.Str(x.value())))
-  }
-  if let Some(x) = v.approximate_dollar_limit {
-    fs.push(("approximateDollarLimit", jsonv.float32(x)))
-  }
-  if let Some(x) = v.actions_to_add {
-    fs.push(("actionsToAdd", json_of_budget_actions_to_add(x)))
-  }
-  if let Some(x) = v.actions_to_remove {
-    fs.push(("actionsToRemove", json_of_budget_actions_to_remove(x)))
-  }
-  if let Some(x) = v.schedule {
-    fs.push(("schedule", json_of_budget_schedule(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_update_budget_request(v: json.Value) -> UpdateBudgetRequest ! Str {
-  var out = UpdateBudgetRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "farmId" => out.farm_id = jsonv.read_str(fv)?
-      "budgetId" => out.budget_id = jsonv.read_str(fv)?
-      "clientToken" => out.client_token = jsonv.read_str(fv)?
-      "displayName" => out.display_name = jsonv.read_str(fv)?
-      "description" => out.description = jsonv.read_str(fv)?
-      "status" => out.status = BudgetStatus.from(jsonv.read_str(fv)?)
-      "approximateDollarLimit" => out.approximate_dollar_limit = jsonv.read_float32(fv)?
-      "actionsToAdd" => out.actions_to_add = from_json_budget_actions_to_add(fv)?
-      "actionsToRemove" => out.actions_to_remove = from_json_budget_actions_to_remove(fv)?
-      "schedule" => out.schedule = from_json_budget_schedule(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_update_budget_response(v: UpdateBudgetResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  json.Value.Object(fs)
-}
-
-fn from_json_update_budget_response(v: json.Value) -> UpdateBudgetResponse ! Str {
-  var out = UpdateBudgetResponse{}
-  let _ = jsonv.fields(v)?
-  Ok(out)
-}
-
-fn json_of_update_farm_request(v: UpdateFarmRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.farm_id {
-    fs.push(("farmId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.display_name {
-    fs.push(("displayName", json.Value.Str(x)))
-  }
-  if let Some(x) = v.description {
-    fs.push(("description", json.Value.Str(x)))
-  }
-  if let Some(x) = v.cost_scale_factor {
-    fs.push(("costScaleFactor", jsonv.float32(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_update_farm_request(v: json.Value) -> UpdateFarmRequest ! Str {
-  var out = UpdateFarmRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "farmId" => out.farm_id = jsonv.read_str(fv)?
-      "displayName" => out.display_name = jsonv.read_str(fv)?
-      "description" => out.description = jsonv.read_str(fv)?
-      "costScaleFactor" => out.cost_scale_factor = jsonv.read_float32(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_update_farm_response(v: UpdateFarmResponse) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  json.Value.Object(fs)
-}
-
-fn from_json_update_farm_response(v: json.Value) -> UpdateFarmResponse ! Str {
-  var out = UpdateFarmResponse{}
-  let _ = jsonv.fields(v)?
-  Ok(out)
-}
-
-fn json_of_update_fleet_request(v: UpdateFleetRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.farm_id {
-    fs.push(("farmId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.fleet_id {
-    fs.push(("fleetId", json.Value.Str(x)))
-  }
-  if let Some(x) = v.client_token {
-    fs.push(("clientToken", json.Value.Str(x)))
-  }
-  if let Some(x) = v.display_name {
-    fs.push(("displayName", json.Value.Str(x)))
-  }
-  if let Some(x) = v.description {
-    fs.push(("description", json.Value.Str(x)))
-  }
-  if let Some(x) = v.role_arn {
-    fs.push(("roleArn", json.Value.Str(x)))
-  }
-  if let Some(x) = v.min_worker_count {
-    fs.push(("minWorkerCount", json.Value.Int(x)))
-  }
-  if let Some(x) = v.max_worker_count {
-    fs.push(("maxWorkerCount", json.Value.Int(x)))
-  }
-  if let Some(x) = v.configuration {
-    fs.push(("configuration", json_of_fleet_configuration(x)))
-  }
-  if let Some(x) = v.host_configuration {
-    fs.push(("hostConfiguration", json_of_host_configuration(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_update_fleet_request(v: json.Value) -> UpdateFleetRequest ! Str {
-  var out = UpdateFleetRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "farmId" => out.farm_id = jsonv.read_str(fv)?
-      "fleetId" => out.fleet_id = jsonv.read_str(fv)?
-      "clientToken" => out.client_token = jsonv.read_str(fv)?
-      "displayName" => out.display_name = jsonv.read_str(fv)?
-      "description" => out.description = jsonv.read_str(fv)?
-      "roleArn" => out.role_arn = jsonv.read_str(fv)?
-      "minWorkerCount" => out.min_worker_count = jsonv.read_int(fv)?
-      "maxWorkerCount" => out.max_worker_count = jsonv.read_int(fv)?
-      "configuration" => out.configuration = from_json_fleet_configuration(fv)?
-      "hostConfiguration" => out.host_configuration = from_json_host_configuration(fv)?
       _ => {}
     }
   }

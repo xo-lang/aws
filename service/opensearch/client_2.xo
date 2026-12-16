@@ -8,6 +8,732 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Creates a new direct-query data source to the specified domain. For more
+/// information, see Creating Amazon OpenSearch Service data source
+/// integrations with Amazon S3 .
+pub fn (c: Client) add_data_source(input: AddDataSourceRequest) -> AddDataSourceResponse ! AddDataSourceErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_add_data_source(c.params, input)) ?? e => return Err(AddDataSourceErr.InvalidInput(e))
+  var req = serialize_add_data_source(ep, input, "") ?? e => return Err(AddDataSourceErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(AddDataSourceErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_add_data_source_error(resp))
+  }
+  deserialize_add_data_source(resp) ?? e => Err(AddDataSourceErr.Deserialize(e))
+}
+
+pub fn endpoint_params_add_direct_query_data_source(base: EndpointParameters, input: AddDirectQueryDataSourceRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of AddDirectQueryDataSource.
+pub fn serialize_add_direct_query_data_source(ep: rest.Endpoint, input: AddDirectQueryDataSourceRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.data_source_name {
+    fs.push(("DataSourceName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.data_source_type {
+    fs.push(("DataSourceType", json_of_direct_query_data_source_type(x)))
+  }
+  if let Some(x) = input.description {
+    fs.push(("Description", json.Value.Str(x)))
+  }
+  if let Some(x) = input.open_search_arns {
+    fs.push(("OpenSearchArns", json_of_direct_query_open_search_arn_list(x)))
+  }
+  if let Some(x) = input.data_source_access_policy {
+    fs.push(("DataSourceAccessPolicy", json.Value.Str(x)))
+  }
+  if let Some(x) = input.tag_list {
+    fs.push(("TagList", json_of_tag_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/directQueryDataSource"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_add_direct_query_data_source(resp: http.Response) -> AddDirectQueryDataSourceResponse ! Str {
+  var out = AddDirectQueryDataSourceResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "DataSourceArn" => out.data_source_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of AddDirectQueryDataSource.
+pub enum AddDirectQueryDataSourceErr {
+  BaseException(e: BaseException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  LimitExceededException(e: LimitExceededException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: AddDirectQueryDataSourceErr) display() -> Str {
+  match e {
+    BaseException(x) => "BaseException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_add_direct_query_data_source_error(resp: http.Response) -> AddDirectQueryDataSourceErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BaseException" => match read_error_base_exception(resp, body) {
+      Ok(x) => return AddDirectQueryDataSourceErr.BaseException(x)
+      Err(msg) => return AddDirectQueryDataSourceErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return AddDirectQueryDataSourceErr.DisabledOperationException(x)
+      Err(msg) => return AddDirectQueryDataSourceErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return AddDirectQueryDataSourceErr.InternalException(x)
+      Err(msg) => return AddDirectQueryDataSourceErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return AddDirectQueryDataSourceErr.LimitExceededException(x)
+      Err(msg) => return AddDirectQueryDataSourceErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return AddDirectQueryDataSourceErr.ResourceNotFoundException(x)
+      Err(msg) => return AddDirectQueryDataSourceErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return AddDirectQueryDataSourceErr.ValidationException(x)
+      Err(msg) => return AddDirectQueryDataSourceErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  AddDirectQueryDataSourceErr.Api(restjson.api_error(resp, body))
+}
+
+/// Adds a new data source in Amazon OpenSearch Service so that you can
+/// perform direct queries on external data.
+pub fn (c: Client) add_direct_query_data_source(input: AddDirectQueryDataSourceRequest) -> AddDirectQueryDataSourceResponse ! AddDirectQueryDataSourceErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_add_direct_query_data_source(c.params, input)) ?? e => return Err(AddDirectQueryDataSourceErr.InvalidInput(e))
+  var req = serialize_add_direct_query_data_source(ep, input, "") ?? e => return Err(AddDirectQueryDataSourceErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(AddDirectQueryDataSourceErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_add_direct_query_data_source_error(resp))
+  }
+  deserialize_add_direct_query_data_source(resp) ?? e => Err(AddDirectQueryDataSourceErr.Deserialize(e))
+}
+
+pub fn endpoint_params_add_replication_peer(base: EndpointParameters, input: AddReplicationPeerRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of AddReplicationPeer.
+pub fn serialize_add_replication_peer(ep: rest.Endpoint, input: AddReplicationPeerRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.peer_domain_arn {
+    fs.push(("PeerDomainArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.dry_run {
+    fs.push(("DryRun", json.Value.Bool(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/replication/addPeer"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_add_replication_peer(resp: http.Response) -> AddReplicationPeerResponse ! Str {
+  var out = AddReplicationPeerResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "DomainArn" => out.domain_arn = jsonv.read_str(fv)?
+      "Status" => out.status = ReplicationStatus.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of AddReplicationPeer.
+pub enum AddReplicationPeerErr {
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  ResourceAlreadyExistsException(e: ResourceAlreadyExistsException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: AddReplicationPeerErr) display() -> Str {
+  match e {
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceAlreadyExistsException(x) => "ResourceAlreadyExistsException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_add_replication_peer_error(resp: http.Response) -> AddReplicationPeerErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return AddReplicationPeerErr.DisabledOperationException(x)
+      Err(msg) => return AddReplicationPeerErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return AddReplicationPeerErr.InternalException(x)
+      Err(msg) => return AddReplicationPeerErr.Deserialize(msg)
+    }
+    "ResourceAlreadyExistsException" => match read_error_resource_already_exists_exception(resp, body) {
+      Ok(x) => return AddReplicationPeerErr.ResourceAlreadyExistsException(x)
+      Err(msg) => return AddReplicationPeerErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return AddReplicationPeerErr.ResourceNotFoundException(x)
+      Err(msg) => return AddReplicationPeerErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return AddReplicationPeerErr.ValidationException(x)
+      Err(msg) => return AddReplicationPeerErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  AddReplicationPeerErr.Api(restjson.api_error(resp, body))
+}
+
+/// Starts replicating a domain to a peer domain in another AWS Region. A
+/// domain can have one peer. The domain you call becomes the primary and
+/// the peer becomes the secondary, which receives a copy of the primary's
+/// indexes and serves read requests. Replication is established
+/// asynchronously. Use the DescribeDomainReplication operation to check
+/// whether the relationship has reached the ACTIVE state.
+pub fn (c: Client) add_replication_peer(input: AddReplicationPeerRequest) -> AddReplicationPeerResponse ! AddReplicationPeerErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_add_replication_peer(c.params, input)) ?? e => return Err(AddReplicationPeerErr.InvalidInput(e))
+  var req = serialize_add_replication_peer(ep, input, "") ?? e => return Err(AddReplicationPeerErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(AddReplicationPeerErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_add_replication_peer_error(resp))
+  }
+  deserialize_add_replication_peer(resp) ?? e => Err(AddReplicationPeerErr.Deserialize(e))
+}
+
+pub fn endpoint_params_add_tags(base: EndpointParameters, input: AddTagsRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of AddTags.
+pub fn serialize_add_tags(ep: rest.Endpoint, input: AddTagsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.arn {
+    fs.push(("ARN", json.Value.Str(x)))
+  }
+  if let Some(x) = input.tag_list {
+    fs.push(("TagList", json_of_tag_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/tags"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_add_tags(resp: http.Response) -> () ! Str {
+  let _ = resp
+  Ok(())
+}
+
+/// The errors of AddTags.
+pub enum AddTagsErr {
+  BaseException(e: BaseException)
+  InternalException(e: InternalException)
+  LimitExceededException(e: LimitExceededException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: AddTagsErr) display() -> Str {
+  match e {
+    BaseException(x) => "BaseException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_add_tags_error(resp: http.Response) -> AddTagsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BaseException" => match read_error_base_exception(resp, body) {
+      Ok(x) => return AddTagsErr.BaseException(x)
+      Err(msg) => return AddTagsErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return AddTagsErr.InternalException(x)
+      Err(msg) => return AddTagsErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return AddTagsErr.LimitExceededException(x)
+      Err(msg) => return AddTagsErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return AddTagsErr.ValidationException(x)
+      Err(msg) => return AddTagsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  AddTagsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Attaches tags to an existing Amazon OpenSearch Service domain, data
+/// source, or application. Tags are a set of case-sensitive key-value
+/// pairs. A domain, data source, or application can have up to 10 tags. For
+/// more information, see Tagging Amazon OpenSearch Service resources .
+pub fn (c: Client) add_tags(input: AddTagsRequest) -> () ! AddTagsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_add_tags(c.params, input)) ?? e => return Err(AddTagsErr.InvalidInput(e))
+  var req = serialize_add_tags(ep, input, "") ?? e => return Err(AddTagsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(AddTagsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_add_tags_error(resp))
+  }
+  deserialize_add_tags(resp) ?? e => Err(AddTagsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_associate_package(base: EndpointParameters, input: AssociatePackageRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of AssociatePackage.
+pub fn serialize_associate_package(ep: rest.Endpoint, input: AssociatePackageRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_package_id = match input.package_id {
+    Some(v) => v
+    None => return Err("input member PackageID is required")
+  }
+  if label_package_id == "" {
+    return Err("input member PackageID must not be empty")
+  }
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.prerequisite_package_id_list {
+    fs.push(("PrerequisitePackageIDList", json_of_package_id_list(x)))
+  }
+  if let Some(x) = input.association_configuration {
+    fs.push(("AssociationConfiguration", json_of_package_association_configuration(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/packages/associate/${rest.escape(label_package_id, false)}/${rest.escape(label_domain_name, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_associate_package(resp: http.Response) -> AssociatePackageResponse ! Str {
+  var out = AssociatePackageResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "DomainPackageDetails" => out.domain_package_details = from_json_domain_package_details(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of AssociatePackage.
+pub enum AssociatePackageErr {
+  AccessDeniedException(e: AccessDeniedException)
+  BaseException(e: BaseException)
+  ConflictException(e: ConflictException)
+  InternalException(e: InternalException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: AssociatePackageErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    BaseException(x) => "BaseException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_associate_package_error(resp: http.Response) -> AssociatePackageErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return AssociatePackageErr.AccessDeniedException(x)
+      Err(msg) => return AssociatePackageErr.Deserialize(msg)
+    }
+    "BaseException" => match read_error_base_exception(resp, body) {
+      Ok(x) => return AssociatePackageErr.BaseException(x)
+      Err(msg) => return AssociatePackageErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return AssociatePackageErr.ConflictException(x)
+      Err(msg) => return AssociatePackageErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return AssociatePackageErr.InternalException(x)
+      Err(msg) => return AssociatePackageErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return AssociatePackageErr.ResourceNotFoundException(x)
+      Err(msg) => return AssociatePackageErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return AssociatePackageErr.ValidationException(x)
+      Err(msg) => return AssociatePackageErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  AssociatePackageErr.Api(restjson.api_error(resp, body))
+}
+
+/// Associates a package with an Amazon OpenSearch Service domain. For more
+/// information, see Custom packages for Amazon OpenSearch Service .
+pub fn (c: Client) associate_package(input: AssociatePackageRequest) -> AssociatePackageResponse ! AssociatePackageErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_associate_package(c.params, input)) ?? e => return Err(AssociatePackageErr.InvalidInput(e))
+  var req = serialize_associate_package(ep, input, "") ?? e => return Err(AssociatePackageErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(AssociatePackageErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_associate_package_error(resp))
+  }
+  deserialize_associate_package(resp) ?? e => Err(AssociatePackageErr.Deserialize(e))
+}
+
+pub fn endpoint_params_associate_packages(base: EndpointParameters, input: AssociatePackagesRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of AssociatePackages.
+pub fn serialize_associate_packages(ep: rest.Endpoint, input: AssociatePackagesRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.package_list {
+    fs.push(("PackageList", json_of_package_details_for_association_list(x)))
+  }
+  if let Some(x) = input.domain_name {
+    fs.push(("DomainName", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/packages/associateMultiple"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_associate_packages(resp: http.Response) -> AssociatePackagesResponse ! Str {
+  var out = AssociatePackagesResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "DomainPackageDetailsList" => out.domain_package_details_list = from_json_domain_package_details_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of AssociatePackages.
+pub enum AssociatePackagesErr {
+  BaseException(e: BaseException)
+  ConflictException(e: ConflictException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: AssociatePackagesErr) display() -> Str {
+  match e {
+    BaseException(x) => "BaseException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_associate_packages_error(resp: http.Response) -> AssociatePackagesErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "BaseException" => match read_error_base_exception(resp, body) {
+      Ok(x) => return AssociatePackagesErr.BaseException(x)
+      Err(msg) => return AssociatePackagesErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return AssociatePackagesErr.ConflictException(x)
+      Err(msg) => return AssociatePackagesErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return AssociatePackagesErr.DisabledOperationException(x)
+      Err(msg) => return AssociatePackagesErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return AssociatePackagesErr.InternalException(x)
+      Err(msg) => return AssociatePackagesErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return AssociatePackagesErr.ResourceNotFoundException(x)
+      Err(msg) => return AssociatePackagesErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return AssociatePackagesErr.ValidationException(x)
+      Err(msg) => return AssociatePackagesErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  AssociatePackagesErr.Api(restjson.api_error(resp, body))
+}
+
+/// Operation in the Amazon OpenSearch Service API for associating multiple
+/// packages with a domain simultaneously.
+pub fn (c: Client) associate_packages(input: AssociatePackagesRequest) -> AssociatePackagesResponse ! AssociatePackagesErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_associate_packages(c.params, input)) ?? e => return Err(AssociatePackagesErr.InvalidInput(e))
+  var req = serialize_associate_packages(ep, input, "") ?? e => return Err(AssociatePackagesErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(AssociatePackagesErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_associate_packages_error(resp))
+  }
+  deserialize_associate_packages(resp) ?? e => Err(AssociatePackagesErr.Deserialize(e))
+}
+
+pub fn endpoint_params_attach_data_source(base: EndpointParameters, input: AttachDataSourceRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of AttachDataSource.
+pub fn serialize_attach_data_source(ep: rest.Endpoint, input: AttachDataSourceRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_id = match input.id {
+    Some(v) => v
+    None => return Err("input member id is required")
+  }
+  if label_id == "" {
+    return Err("input member id must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.data_source_arn {
+    fs.push(("dataSourceArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.workspace_id {
+    fs.push(("workspaceId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.workspace_configuration {
+    fs.push(("workspaceConfiguration", json_of_workspace_configuration_input(x)))
+  }
+  if let Some(x) = input.client_token {
+    fs.push(("clientToken", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/application/${rest.escape(label_id, false)}/attachDataSource"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
 pub fn deserialize_attach_data_source(resp: http.Response) -> AttachDataSourceResponse ! Str {
   var out = AttachDataSourceResponse{}
   let body = jsonv.parse_body(resp.body)?
@@ -381,6 +1107,150 @@ pub fn (c: Client) cancel_domain_config_change(input: CancelDomainConfigChangeRe
     return Err(deserialize_cancel_domain_config_change_error(resp))
   }
   deserialize_cancel_domain_config_change(resp) ?? e => Err(CancelDomainConfigChangeErr.Deserialize(e))
+}
+
+pub fn endpoint_params_cancel_ingestion_job(base: EndpointParameters, input: CancelIngestionJobRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CancelIngestionJob.
+pub fn serialize_cancel_ingestion_job(ep: rest.Endpoint, input: CancelIngestionJobRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  let label_ingestion_job_id = match input.ingestion_job_id {
+    Some(v) => v
+    None => return Err("input member IngestionJobId is required")
+  }
+  if label_ingestion_job_id == "" {
+    return Err("input member IngestionJobId must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/ingestionJob/${rest.escape(label_ingestion_job_id, false)}/cancel"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_cancel_ingestion_job(resp: http.Response) -> CancelIngestionJobResponse ! Str {
+  var out = CancelIngestionJobResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "IngestionJobId" => out.ingestion_job_id = jsonv.read_str(fv)?
+      "DomainName" => out.domain_name = jsonv.read_str(fv)?
+      "IngestionJobName" => out.ingestion_job_name = jsonv.read_str(fv)?
+      "Status" => out.status = IngestionJobStatus.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of CancelIngestionJob.
+pub enum CancelIngestionJobErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConflictException(e: ConflictException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: CancelIngestionJobErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_cancel_ingestion_job_error(resp: http.Response) -> CancelIngestionJobErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return CancelIngestionJobErr.AccessDeniedException(x)
+      Err(msg) => return CancelIngestionJobErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return CancelIngestionJobErr.ConflictException(x)
+      Err(msg) => return CancelIngestionJobErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return CancelIngestionJobErr.DisabledOperationException(x)
+      Err(msg) => return CancelIngestionJobErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return CancelIngestionJobErr.InternalException(x)
+      Err(msg) => return CancelIngestionJobErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return CancelIngestionJobErr.ResourceNotFoundException(x)
+      Err(msg) => return CancelIngestionJobErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return CancelIngestionJobErr.ThrottlingException(x)
+      Err(msg) => return CancelIngestionJobErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return CancelIngestionJobErr.ValidationException(x)
+      Err(msg) => return CancelIngestionJobErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  CancelIngestionJobErr.Api(restjson.api_error(resp, body))
+}
+
+/// Cancels an in-progress ingestion job. Documents that were already
+/// indexed before the cancellation remain in the index.
+pub fn (c: Client) cancel_ingestion_job(input: CancelIngestionJobRequest) -> CancelIngestionJobResponse ! CancelIngestionJobErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_cancel_ingestion_job(c.params, input)) ?? e => return Err(CancelIngestionJobErr.InvalidInput(e))
+  var req = serialize_cancel_ingestion_job(ep, input, "") ?? e => return Err(CancelIngestionJobErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CancelIngestionJobErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_cancel_ingestion_job_error(resp))
+  }
+  deserialize_cancel_ingestion_job(resp) ?? e => Err(CancelIngestionJobErr.Deserialize(e))
 }
 
 pub fn endpoint_params_cancel_service_software_update(base: EndpointParameters, input: CancelServiceSoftwareUpdateRequest) -> EndpointParameters {
@@ -1146,6 +2016,356 @@ pub fn (c: Client) create_index(input: CreateIndexRequest) -> CreateIndexRespons
     return Err(deserialize_create_index_error(resp))
   }
   deserialize_create_index(resp) ?? e => Err(CreateIndexErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_ingestion_job(base: EndpointParameters, input: CreateIngestionJobRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateIngestionJob.
+pub fn serialize_create_ingestion_job(ep: rest.Endpoint, input: CreateIngestionJobRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.ingestion_job_name {
+    fs.push(("IngestionJobName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.index_name {
+    fs.push(("IndexName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.failure_index_name {
+    fs.push(("FailureIndexName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.source {
+    fs.push(("Source", json_of_ingestion_job_source(x)))
+  }
+  if let Some(x) = input.tag_list {
+    fs.push(("TagList", json_of_tag_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/ingestionJob"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_ingestion_job(resp: http.Response) -> CreateIngestionJobResponse ! Str {
+  var out = CreateIngestionJobResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "IngestionJobDetail" => out.ingestion_job_detail = from_json_ingestion_job_detail(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of CreateIngestionJob.
+pub enum CreateIngestionJobErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConflictException(e: ConflictException)
+  DependencyFailureException(e: DependencyFailureException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  LimitExceededException(e: LimitExceededException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ServiceQuotaExceededException(e: ServiceQuotaExceededException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: CreateIngestionJobErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    DependencyFailureException(x) => "DependencyFailureException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ServiceQuotaExceededException(x) => "ServiceQuotaExceededException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_create_ingestion_job_error(resp: http.Response) -> CreateIngestionJobErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.AccessDeniedException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.ConflictException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    "DependencyFailureException" => match read_error_dependency_failure_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.DependencyFailureException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.DisabledOperationException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.InternalException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.LimitExceededException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.ResourceNotFoundException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    "ServiceQuotaExceededException" => match read_error_service_quota_exceeded_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.ServiceQuotaExceededException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.ThrottlingException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return CreateIngestionJobErr.ValidationException(x)
+      Err(msg) => return CreateIngestionJobErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  CreateIngestionJobErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates an ingestion job that performs a one-time bulk ingestion of data
+/// from an Amazon S3 bucket into an index in an OpenSearch Service domain.
+/// An ingestion job scans the source bucket, indexes the documents it
+/// finds, and then completes. To continuously ingest new data as it
+/// arrives, use CreateIngestionStream instead.
+pub fn (c: Client) create_ingestion_job(input: CreateIngestionJobRequest) -> CreateIngestionJobResponse ! CreateIngestionJobErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_ingestion_job(c.params, input)) ?? e => return Err(CreateIngestionJobErr.InvalidInput(e))
+  var req = serialize_create_ingestion_job(ep, input, "") ?? e => return Err(CreateIngestionJobErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateIngestionJobErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_ingestion_job_error(resp))
+  }
+  deserialize_create_ingestion_job(resp) ?? e => Err(CreateIngestionJobErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_ingestion_stream(base: EndpointParameters, input: CreateIngestionStreamRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateIngestionStream.
+pub fn serialize_create_ingestion_stream(ep: rest.Endpoint, input: CreateIngestionStreamRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.ingestion_stream_name {
+    fs.push(("IngestionStreamName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.index_name {
+    fs.push(("IndexName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.failure_index_name {
+    fs.push(("FailureIndexName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.source {
+    fs.push(("Source", json_of_ingestion_stream_source(x)))
+  }
+  if let Some(x) = input.role_arn {
+    fs.push(("RoleArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.tag_list {
+    fs.push(("TagList", json_of_tag_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/ingestionStream"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_ingestion_stream(resp: http.Response) -> CreateIngestionStreamResponse ! Str {
+  var out = CreateIngestionStreamResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "IngestionStreamDetail" => out.ingestion_stream_detail = from_json_ingestion_stream_detail(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of CreateIngestionStream.
+pub enum CreateIngestionStreamErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConflictException(e: ConflictException)
+  DependencyFailureException(e: DependencyFailureException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  LimitExceededException(e: LimitExceededException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ServiceQuotaExceededException(e: ServiceQuotaExceededException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: CreateIngestionStreamErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    DependencyFailureException(x) => "DependencyFailureException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ServiceQuotaExceededException(x) => "ServiceQuotaExceededException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_create_ingestion_stream_error(resp: http.Response) -> CreateIngestionStreamErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.AccessDeniedException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.ConflictException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    "DependencyFailureException" => match read_error_dependency_failure_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.DependencyFailureException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.DisabledOperationException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.InternalException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.LimitExceededException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.ResourceNotFoundException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    "ServiceQuotaExceededException" => match read_error_service_quota_exceeded_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.ServiceQuotaExceededException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.ThrottlingException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return CreateIngestionStreamErr.ValidationException(x)
+      Err(msg) => return CreateIngestionStreamErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  CreateIngestionStreamErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates an ingestion stream that continuously ingests data from Amazon
+/// S3 buckets into an index in an OpenSearch Service domain. An ingestion
+/// stream processes Amazon S3 event notifications delivered to an Amazon
+/// SQS queue and ingests new objects as they arrive. The stream continues
+/// to ingest data until you delete it. To perform a one-time bulk ingestion
+/// instead, use CreateIngestionJob .
+pub fn (c: Client) create_ingestion_stream(input: CreateIngestionStreamRequest) -> CreateIngestionStreamResponse ! CreateIngestionStreamErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_ingestion_stream(c.params, input)) ?? e => return Err(CreateIngestionStreamErr.InvalidInput(e))
+  var req = serialize_create_ingestion_stream(ep, input, "") ?? e => return Err(CreateIngestionStreamErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateIngestionStreamErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_ingestion_stream_error(resp))
+  }
+  deserialize_create_ingestion_stream(resp) ?? e => Err(CreateIngestionStreamErr.Deserialize(e))
 }
 
 pub fn endpoint_params_create_outbound_connection(base: EndpointParameters, input: CreateOutboundConnectionRequest) -> EndpointParameters {
@@ -2298,6 +3518,150 @@ pub fn (c: Client) delete_index(input: DeleteIndexRequest) -> DeleteIndexRespons
     return Err(deserialize_delete_index_error(resp))
   }
   deserialize_delete_index(resp) ?? e => Err(DeleteIndexErr.Deserialize(e))
+}
+
+pub fn endpoint_params_delete_ingestion_stream(base: EndpointParameters, input: DeleteIngestionStreamRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DeleteIngestionStream.
+pub fn serialize_delete_ingestion_stream(ep: rest.Endpoint, input: DeleteIngestionStreamRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  let label_ingestion_stream_id = match input.ingestion_stream_id {
+    Some(v) => v
+    None => return Err("input member IngestionStreamId is required")
+  }
+  if label_ingestion_stream_id == "" {
+    return Err("input member IngestionStreamId must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "DELETE",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/ingestionStream/${rest.escape(label_ingestion_stream_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_delete_ingestion_stream(resp: http.Response) -> DeleteIngestionStreamResponse ! Str {
+  var out = DeleteIngestionStreamResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "IngestionStreamId" => out.ingestion_stream_id = jsonv.read_str(fv)?
+      "DomainName" => out.domain_name = jsonv.read_str(fv)?
+      "IngestionStreamName" => out.ingestion_stream_name = jsonv.read_str(fv)?
+      "Status" => out.status = IngestionStreamStatus.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of DeleteIngestionStream.
+pub enum DeleteIngestionStreamErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConflictException(e: ConflictException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: DeleteIngestionStreamErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConflictException(x) => "ConflictException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_delete_ingestion_stream_error(resp: http.Response) -> DeleteIngestionStreamErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return DeleteIngestionStreamErr.AccessDeniedException(x)
+      Err(msg) => return DeleteIngestionStreamErr.Deserialize(msg)
+    }
+    "ConflictException" => match read_error_conflict_exception(resp, body) {
+      Ok(x) => return DeleteIngestionStreamErr.ConflictException(x)
+      Err(msg) => return DeleteIngestionStreamErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return DeleteIngestionStreamErr.DisabledOperationException(x)
+      Err(msg) => return DeleteIngestionStreamErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return DeleteIngestionStreamErr.InternalException(x)
+      Err(msg) => return DeleteIngestionStreamErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return DeleteIngestionStreamErr.ResourceNotFoundException(x)
+      Err(msg) => return DeleteIngestionStreamErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return DeleteIngestionStreamErr.ThrottlingException(x)
+      Err(msg) => return DeleteIngestionStreamErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return DeleteIngestionStreamErr.ValidationException(x)
+      Err(msg) => return DeleteIngestionStreamErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  DeleteIngestionStreamErr.Api(restjson.api_error(resp, body))
+}
+
+/// Deletes an ingestion stream. Documents that were already indexed by the
+/// stream remain in the index.
+pub fn (c: Client) delete_ingestion_stream(input: DeleteIngestionStreamRequest) -> DeleteIngestionStreamResponse ! DeleteIngestionStreamErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_delete_ingestion_stream(c.params, input)) ?? e => return Err(DeleteIngestionStreamErr.InvalidInput(e))
+  var req = serialize_delete_ingestion_stream(ep, input, "") ?? e => return Err(DeleteIngestionStreamErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteIngestionStreamErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_delete_ingestion_stream_error(resp))
+  }
+  deserialize_delete_ingestion_stream(resp) ?? e => Err(DeleteIngestionStreamErr.Deserialize(e))
 }
 
 pub fn endpoint_params_delete_outbound_connection(base: EndpointParameters, input: DeleteOutboundConnectionRequest) -> EndpointParameters {
@@ -6566,6 +7930,276 @@ pub fn (c: Client) get_index(input: GetIndexRequest) -> GetIndexResponse ! GetIn
   deserialize_get_index(resp) ?? e => Err(GetIndexErr.Deserialize(e))
 }
 
+pub fn endpoint_params_get_ingestion_job(base: EndpointParameters, input: GetIngestionJobRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of GetIngestionJob.
+pub fn serialize_get_ingestion_job(ep: rest.Endpoint, input: GetIngestionJobRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  let label_ingestion_job_id = match input.ingestion_job_id {
+    Some(v) => v
+    None => return Err("input member IngestionJobId is required")
+  }
+  if label_ingestion_job_id == "" {
+    return Err("input member IngestionJobId must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/ingestionJob/${rest.escape(label_ingestion_job_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_get_ingestion_job(resp: http.Response) -> GetIngestionJobResponse ! Str {
+  var out = GetIngestionJobResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "IngestionJobDetail" => out.ingestion_job_detail = from_json_ingestion_job_detail(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of GetIngestionJob.
+pub enum GetIngestionJobErr {
+  AccessDeniedException(e: AccessDeniedException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: GetIngestionJobErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_get_ingestion_job_error(resp: http.Response) -> GetIngestionJobErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return GetIngestionJobErr.AccessDeniedException(x)
+      Err(msg) => return GetIngestionJobErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return GetIngestionJobErr.DisabledOperationException(x)
+      Err(msg) => return GetIngestionJobErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return GetIngestionJobErr.InternalException(x)
+      Err(msg) => return GetIngestionJobErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return GetIngestionJobErr.ResourceNotFoundException(x)
+      Err(msg) => return GetIngestionJobErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return GetIngestionJobErr.ThrottlingException(x)
+      Err(msg) => return GetIngestionJobErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return GetIngestionJobErr.ValidationException(x)
+      Err(msg) => return GetIngestionJobErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  GetIngestionJobErr.Api(restjson.api_error(resp, body))
+}
+
+/// Returns information about an ingestion job, including its configuration,
+/// status, and processing state.
+pub fn (c: Client) get_ingestion_job(input: GetIngestionJobRequest) -> GetIngestionJobResponse ! GetIngestionJobErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_get_ingestion_job(c.params, input)) ?? e => return Err(GetIngestionJobErr.InvalidInput(e))
+  var req = serialize_get_ingestion_job(ep, input, "") ?? e => return Err(GetIngestionJobErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(GetIngestionJobErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_get_ingestion_job_error(resp))
+  }
+  deserialize_get_ingestion_job(resp) ?? e => Err(GetIngestionJobErr.Deserialize(e))
+}
+
+pub fn endpoint_params_get_ingestion_stream(base: EndpointParameters, input: GetIngestionStreamRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of GetIngestionStream.
+pub fn serialize_get_ingestion_stream(ep: rest.Endpoint, input: GetIngestionStreamRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  let label_ingestion_stream_id = match input.ingestion_stream_id {
+    Some(v) => v
+    None => return Err("input member IngestionStreamId is required")
+  }
+  if label_ingestion_stream_id == "" {
+    return Err("input member IngestionStreamId must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/ingestionStream/${rest.escape(label_ingestion_stream_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_get_ingestion_stream(resp: http.Response) -> GetIngestionStreamResponse ! Str {
+  var out = GetIngestionStreamResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "IngestionStreamDetail" => out.ingestion_stream_detail = from_json_ingestion_stream_detail(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of GetIngestionStream.
+pub enum GetIngestionStreamErr {
+  AccessDeniedException(e: AccessDeniedException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: GetIngestionStreamErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_get_ingestion_stream_error(resp: http.Response) -> GetIngestionStreamErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return GetIngestionStreamErr.AccessDeniedException(x)
+      Err(msg) => return GetIngestionStreamErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return GetIngestionStreamErr.DisabledOperationException(x)
+      Err(msg) => return GetIngestionStreamErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return GetIngestionStreamErr.InternalException(x)
+      Err(msg) => return GetIngestionStreamErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return GetIngestionStreamErr.ResourceNotFoundException(x)
+      Err(msg) => return GetIngestionStreamErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return GetIngestionStreamErr.ThrottlingException(x)
+      Err(msg) => return GetIngestionStreamErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return GetIngestionStreamErr.ValidationException(x)
+      Err(msg) => return GetIngestionStreamErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  GetIngestionStreamErr.Api(restjson.api_error(resp, body))
+}
+
+/// Returns information about an ingestion stream, including its
+/// configuration, status, and processing state.
+pub fn (c: Client) get_ingestion_stream(input: GetIngestionStreamRequest) -> GetIngestionStreamResponse ! GetIngestionStreamErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_get_ingestion_stream(c.params, input)) ?? e => return Err(GetIngestionStreamErr.InvalidInput(e))
+  var req = serialize_get_ingestion_stream(ep, input, "") ?? e => return Err(GetIngestionStreamErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(GetIngestionStreamErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_get_ingestion_stream_error(resp))
+  }
+  deserialize_get_ingestion_stream(resp) ?? e => Err(GetIngestionStreamErr.Deserialize(e))
+}
+
 pub fn endpoint_params_get_migration(base: EndpointParameters, input: GetMigrationRequest) -> EndpointParameters {
   let _ = input
   base
@@ -8096,6 +9730,274 @@ pub fn (c: Client) list_domains_for_package(input: ListDomainsForPackageRequest)
   deserialize_list_domains_for_package(resp) ?? e => Err(ListDomainsForPackageErr.Deserialize(e))
 }
 
+pub fn endpoint_params_list_ingestion_jobs(base: EndpointParameters, input: ListIngestionJobsRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListIngestionJobs.
+pub fn serialize_list_ingestion_jobs(ep: rest.Endpoint, input: ListIngestionJobsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  if let Some(v) = input.max_results {
+    qs.push(("maxResults", "${v}"))
+  }
+  if let Some(v) = input.next_token {
+    qs.push(("nextToken", v))
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/ingestionJobs"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_ingestion_jobs(resp: http.Response) -> ListIngestionJobsResponse ! Str {
+  var out = ListIngestionJobsResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "IngestionJobSummaries" => out.ingestion_job_summaries = from_json_ingestion_job_summaries(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListIngestionJobs.
+pub enum ListIngestionJobsErr {
+  AccessDeniedException(e: AccessDeniedException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListIngestionJobsErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_ingestion_jobs_error(resp: http.Response) -> ListIngestionJobsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return ListIngestionJobsErr.AccessDeniedException(x)
+      Err(msg) => return ListIngestionJobsErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return ListIngestionJobsErr.DisabledOperationException(x)
+      Err(msg) => return ListIngestionJobsErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return ListIngestionJobsErr.InternalException(x)
+      Err(msg) => return ListIngestionJobsErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return ListIngestionJobsErr.ResourceNotFoundException(x)
+      Err(msg) => return ListIngestionJobsErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return ListIngestionJobsErr.ThrottlingException(x)
+      Err(msg) => return ListIngestionJobsErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return ListIngestionJobsErr.ValidationException(x)
+      Err(msg) => return ListIngestionJobsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListIngestionJobsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Returns a list of ingestion jobs in a domain.
+pub fn (c: Client) list_ingestion_jobs(input: ListIngestionJobsRequest) -> ListIngestionJobsResponse ! ListIngestionJobsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_ingestion_jobs(c.params, input)) ?? e => return Err(ListIngestionJobsErr.InvalidInput(e))
+  var req = serialize_list_ingestion_jobs(ep, input, "") ?? e => return Err(ListIngestionJobsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListIngestionJobsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_ingestion_jobs_error(resp))
+  }
+  deserialize_list_ingestion_jobs(resp) ?? e => Err(ListIngestionJobsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_ingestion_streams(base: EndpointParameters, input: ListIngestionStreamsRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListIngestionStreams.
+pub fn serialize_list_ingestion_streams(ep: rest.Endpoint, input: ListIngestionStreamsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_domain_name = match input.domain_name {
+    Some(v) => v
+    None => return Err("input member DomainName is required")
+  }
+  if label_domain_name == "" {
+    return Err("input member DomainName must not be empty")
+  }
+  if let Some(v) = input.max_results {
+    qs.push(("maxResults", "${v}"))
+  }
+  if let Some(v) = input.next_token {
+    qs.push(("nextToken", v))
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/ingestionStreams"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_ingestion_streams(resp: http.Response) -> ListIngestionStreamsResponse ! Str {
+  var out = ListIngestionStreamsResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "IngestionStreamSummaries" => out.ingestion_stream_summaries = from_json_ingestion_stream_summaries(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListIngestionStreams.
+pub enum ListIngestionStreamsErr {
+  AccessDeniedException(e: AccessDeniedException)
+  DisabledOperationException(e: DisabledOperationException)
+  InternalException(e: InternalException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListIngestionStreamsErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
+    InternalException(x) => "InternalException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_ingestion_streams_error(resp: http.Response) -> ListIngestionStreamsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return ListIngestionStreamsErr.AccessDeniedException(x)
+      Err(msg) => return ListIngestionStreamsErr.Deserialize(msg)
+    }
+    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
+      Ok(x) => return ListIngestionStreamsErr.DisabledOperationException(x)
+      Err(msg) => return ListIngestionStreamsErr.Deserialize(msg)
+    }
+    "InternalException" => match read_error_internal_exception(resp, body) {
+      Ok(x) => return ListIngestionStreamsErr.InternalException(x)
+      Err(msg) => return ListIngestionStreamsErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return ListIngestionStreamsErr.ResourceNotFoundException(x)
+      Err(msg) => return ListIngestionStreamsErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return ListIngestionStreamsErr.ThrottlingException(x)
+      Err(msg) => return ListIngestionStreamsErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return ListIngestionStreamsErr.ValidationException(x)
+      Err(msg) => return ListIngestionStreamsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListIngestionStreamsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Returns a list of ingestion streams in a domain.
+pub fn (c: Client) list_ingestion_streams(input: ListIngestionStreamsRequest) -> ListIngestionStreamsResponse ! ListIngestionStreamsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_ingestion_streams(c.params, input)) ?? e => return Err(ListIngestionStreamsErr.InvalidInput(e))
+  var req = serialize_list_ingestion_streams(ep, input, "") ?? e => return Err(ListIngestionStreamsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListIngestionStreamsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_ingestion_streams_error(resp))
+  }
+  deserialize_list_ingestion_streams(resp) ?? e => Err(ListIngestionStreamsErr.Deserialize(e))
+}
+
 pub fn endpoint_params_list_insights(base: EndpointParameters, input: ListInsightsRequest) -> EndpointParameters {
   let _ = input
   base
@@ -9084,1899 +10986,4 @@ pub fn deserialize_list_vpc_endpoint_access_error(resp: http.Response) -> ListVp
     _ => {}
   }
   ListVpcEndpointAccessErr.Api(restjson.api_error(resp, body))
-}
-
-/// Retrieves information about each Amazon Web Services principal that is
-/// allowed to access a given Amazon OpenSearch Service domain through the
-/// use of an interface VPC endpoint.
-pub fn (c: Client) list_vpc_endpoint_access(input: ListVpcEndpointAccessRequest) -> ListVpcEndpointAccessResponse ! ListVpcEndpointAccessErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_list_vpc_endpoint_access(c.params, input)) ?? e => return Err(ListVpcEndpointAccessErr.InvalidInput(e))
-  var req = serialize_list_vpc_endpoint_access(ep, input, "") ?? e => return Err(ListVpcEndpointAccessErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListVpcEndpointAccessErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_list_vpc_endpoint_access_error(resp))
-  }
-  deserialize_list_vpc_endpoint_access(resp) ?? e => Err(ListVpcEndpointAccessErr.Deserialize(e))
-}
-
-pub fn endpoint_params_list_vpc_endpoints(base: EndpointParameters, input: ListVpcEndpointsRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of ListVpcEndpoints.
-pub fn serialize_list_vpc_endpoints(ep: rest.Endpoint, input: ListVpcEndpointsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  if let Some(v) = input.next_token {
-    qs.push(("nextToken", v))
-  }
-  var body = b""
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "GET",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/vpcEndpoints"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_list_vpc_endpoints(resp: http.Response) -> ListVpcEndpointsResponse ! Str {
-  var out = ListVpcEndpointsResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "VpcEndpointSummaryList" => out.vpc_endpoint_summary_list = from_json_vpc_endpoint_summary_list(fv)?
-      "NextToken" => out.next_token = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of ListVpcEndpoints.
-pub enum ListVpcEndpointsErr {
-  BaseException(e: BaseException)
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: ListVpcEndpointsErr) display() -> Str {
-  match e {
-    BaseException(x) => "BaseException: ${x:?}"
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_list_vpc_endpoints_error(resp: http.Response) -> ListVpcEndpointsErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "BaseException" => match read_error_base_exception(resp, body) {
-      Ok(x) => return ListVpcEndpointsErr.BaseException(x)
-      Err(msg) => return ListVpcEndpointsErr.Deserialize(msg)
-    }
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return ListVpcEndpointsErr.DisabledOperationException(x)
-      Err(msg) => return ListVpcEndpointsErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return ListVpcEndpointsErr.InternalException(x)
-      Err(msg) => return ListVpcEndpointsErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  ListVpcEndpointsErr.Api(restjson.api_error(resp, body))
-}
-
-/// Retrieves all Amazon OpenSearch Service-managed VPC endpoints in the
-/// current Amazon Web Services account and Region.
-pub fn (c: Client) list_vpc_endpoints(input: ListVpcEndpointsRequest) -> ListVpcEndpointsResponse ! ListVpcEndpointsErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_list_vpc_endpoints(c.params, input)) ?? e => return Err(ListVpcEndpointsErr.InvalidInput(e))
-  var req = serialize_list_vpc_endpoints(ep, input, "") ?? e => return Err(ListVpcEndpointsErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListVpcEndpointsErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_list_vpc_endpoints_error(resp))
-  }
-  deserialize_list_vpc_endpoints(resp) ?? e => Err(ListVpcEndpointsErr.Deserialize(e))
-}
-
-pub fn endpoint_params_list_vpc_endpoints_for_domain(base: EndpointParameters, input: ListVpcEndpointsForDomainRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of ListVpcEndpointsForDomain.
-pub fn serialize_list_vpc_endpoints_for_domain(ep: rest.Endpoint, input: ListVpcEndpointsForDomainRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_domain_name = match input.domain_name {
-    Some(v) => v
-    None => return Err("input member DomainName is required")
-  }
-  if label_domain_name == "" {
-    return Err("input member DomainName must not be empty")
-  }
-  if let Some(v) = input.next_token {
-    qs.push(("nextToken", v))
-  }
-  var body = b""
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "GET",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/vpcEndpoints"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_list_vpc_endpoints_for_domain(resp: http.Response) -> ListVpcEndpointsForDomainResponse ! Str {
-  var out = ListVpcEndpointsForDomainResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "VpcEndpointSummaryList" => out.vpc_endpoint_summary_list = from_json_vpc_endpoint_summary_list(fv)?
-      "NextToken" => out.next_token = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of ListVpcEndpointsForDomain.
-pub enum ListVpcEndpointsForDomainErr {
-  BaseException(e: BaseException)
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: ListVpcEndpointsForDomainErr) display() -> Str {
-  match e {
-    BaseException(x) => "BaseException: ${x:?}"
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_list_vpc_endpoints_for_domain_error(resp: http.Response) -> ListVpcEndpointsForDomainErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "BaseException" => match read_error_base_exception(resp, body) {
-      Ok(x) => return ListVpcEndpointsForDomainErr.BaseException(x)
-      Err(msg) => return ListVpcEndpointsForDomainErr.Deserialize(msg)
-    }
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return ListVpcEndpointsForDomainErr.DisabledOperationException(x)
-      Err(msg) => return ListVpcEndpointsForDomainErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return ListVpcEndpointsForDomainErr.InternalException(x)
-      Err(msg) => return ListVpcEndpointsForDomainErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return ListVpcEndpointsForDomainErr.ResourceNotFoundException(x)
-      Err(msg) => return ListVpcEndpointsForDomainErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  ListVpcEndpointsForDomainErr.Api(restjson.api_error(resp, body))
-}
-
-/// Retrieves all Amazon OpenSearch Service-managed VPC endpoints associated
-/// with a particular domain.
-pub fn (c: Client) list_vpc_endpoints_for_domain(input: ListVpcEndpointsForDomainRequest) -> ListVpcEndpointsForDomainResponse ! ListVpcEndpointsForDomainErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_list_vpc_endpoints_for_domain(c.params, input)) ?? e => return Err(ListVpcEndpointsForDomainErr.InvalidInput(e))
-  var req = serialize_list_vpc_endpoints_for_domain(ep, input, "") ?? e => return Err(ListVpcEndpointsForDomainErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListVpcEndpointsForDomainErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_list_vpc_endpoints_for_domain_error(resp))
-  }
-  deserialize_list_vpc_endpoints_for_domain(resp) ?? e => Err(ListVpcEndpointsForDomainErr.Deserialize(e))
-}
-
-pub fn endpoint_params_purchase_reserved_instance_offering(base: EndpointParameters, input: PurchaseReservedInstanceOfferingRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of PurchaseReservedInstanceOffering.
-pub fn serialize_purchase_reserved_instance_offering(ep: rest.Endpoint, input: PurchaseReservedInstanceOfferingRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.reserved_instance_offering_id {
-    fs.push(("ReservedInstanceOfferingId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.reservation_name {
-    fs.push(("ReservationName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.instance_count {
-    fs.push(("InstanceCount", json.Value.Int(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/purchaseReservedInstanceOffering"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_purchase_reserved_instance_offering(resp: http.Response) -> PurchaseReservedInstanceOfferingResponse ! Str {
-  var out = PurchaseReservedInstanceOfferingResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "ReservedInstanceId" => out.reserved_instance_id = jsonv.read_str(fv)?
-      "ReservationName" => out.reservation_name = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of PurchaseReservedInstanceOffering.
-pub enum PurchaseReservedInstanceOfferingErr {
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  LimitExceededException(e: LimitExceededException)
-  ResourceAlreadyExistsException(e: ResourceAlreadyExistsException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: PurchaseReservedInstanceOfferingErr) display() -> Str {
-  match e {
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    LimitExceededException(x) => "LimitExceededException: ${x:?}"
-    ResourceAlreadyExistsException(x) => "ResourceAlreadyExistsException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_purchase_reserved_instance_offering_error(resp: http.Response) -> PurchaseReservedInstanceOfferingErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return PurchaseReservedInstanceOfferingErr.DisabledOperationException(x)
-      Err(msg) => return PurchaseReservedInstanceOfferingErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return PurchaseReservedInstanceOfferingErr.InternalException(x)
-      Err(msg) => return PurchaseReservedInstanceOfferingErr.Deserialize(msg)
-    }
-    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
-      Ok(x) => return PurchaseReservedInstanceOfferingErr.LimitExceededException(x)
-      Err(msg) => return PurchaseReservedInstanceOfferingErr.Deserialize(msg)
-    }
-    "ResourceAlreadyExistsException" => match read_error_resource_already_exists_exception(resp, body) {
-      Ok(x) => return PurchaseReservedInstanceOfferingErr.ResourceAlreadyExistsException(x)
-      Err(msg) => return PurchaseReservedInstanceOfferingErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return PurchaseReservedInstanceOfferingErr.ResourceNotFoundException(x)
-      Err(msg) => return PurchaseReservedInstanceOfferingErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return PurchaseReservedInstanceOfferingErr.ValidationException(x)
-      Err(msg) => return PurchaseReservedInstanceOfferingErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  PurchaseReservedInstanceOfferingErr.Api(restjson.api_error(resp, body))
-}
-
-/// Allows you to purchase Amazon OpenSearch Service Reserved Instances.
-pub fn (c: Client) purchase_reserved_instance_offering(input: PurchaseReservedInstanceOfferingRequest) -> PurchaseReservedInstanceOfferingResponse ! PurchaseReservedInstanceOfferingErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_purchase_reserved_instance_offering(c.params, input)) ?? e => return Err(PurchaseReservedInstanceOfferingErr.InvalidInput(e))
-  var req = serialize_purchase_reserved_instance_offering(ep, input, "") ?? e => return Err(PurchaseReservedInstanceOfferingErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PurchaseReservedInstanceOfferingErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_purchase_reserved_instance_offering_error(resp))
-  }
-  deserialize_purchase_reserved_instance_offering(resp) ?? e => Err(PurchaseReservedInstanceOfferingErr.Deserialize(e))
-}
-
-pub fn endpoint_params_put_default_application_setting(base: EndpointParameters, input: PutDefaultApplicationSettingRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of PutDefaultApplicationSetting.
-pub fn serialize_put_default_application_setting(ep: rest.Endpoint, input: PutDefaultApplicationSettingRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.application_arn {
-    fs.push(("applicationArn", json.Value.Str(x)))
-  }
-  if let Some(x) = input.set_as_default {
-    fs.push(("setAsDefault", json.Value.Bool(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "PUT",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/defaultApplicationSetting"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_put_default_application_setting(resp: http.Response) -> PutDefaultApplicationSettingResponse ! Str {
-  var out = PutDefaultApplicationSettingResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "applicationArn" => out.application_arn = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of PutDefaultApplicationSetting.
-pub enum PutDefaultApplicationSettingErr {
-  AccessDeniedException(e: AccessDeniedException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: PutDefaultApplicationSettingErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_put_default_application_setting_error(resp: http.Response) -> PutDefaultApplicationSettingErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return PutDefaultApplicationSettingErr.AccessDeniedException(x)
-      Err(msg) => return PutDefaultApplicationSettingErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return PutDefaultApplicationSettingErr.InternalException(x)
-      Err(msg) => return PutDefaultApplicationSettingErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return PutDefaultApplicationSettingErr.ResourceNotFoundException(x)
-      Err(msg) => return PutDefaultApplicationSettingErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return PutDefaultApplicationSettingErr.ValidationException(x)
-      Err(msg) => return PutDefaultApplicationSettingErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  PutDefaultApplicationSettingErr.Api(restjson.api_error(resp, body))
-}
-
-/// Sets the default application to the application with the specified ARN.
-/// To remove the default application, use the GetDefaultApplicationSetting
-/// operation to get the current default and then call the
-/// PutDefaultApplicationSetting with the current applications ARN and the
-/// setAsDefault parameter set to false .
-pub fn (c: Client) put_default_application_setting(input: PutDefaultApplicationSettingRequest) -> PutDefaultApplicationSettingResponse ! PutDefaultApplicationSettingErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_put_default_application_setting(c.params, input)) ?? e => return Err(PutDefaultApplicationSettingErr.InvalidInput(e))
-  var req = serialize_put_default_application_setting(ep, input, "") ?? e => return Err(PutDefaultApplicationSettingErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutDefaultApplicationSettingErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_put_default_application_setting_error(resp))
-  }
-  deserialize_put_default_application_setting(resp) ?? e => Err(PutDefaultApplicationSettingErr.Deserialize(e))
-}
-
-pub fn endpoint_params_register_capability(base: EndpointParameters, input: RegisterCapabilityRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of RegisterCapability.
-pub fn serialize_register_capability(ep: rest.Endpoint, input: RegisterCapabilityRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_application_id = match input.application_id {
-    Some(v) => v
-    None => return Err("input member applicationId is required")
-  }
-  if label_application_id == "" {
-    return Err("input member applicationId must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.capability_name {
-    fs.push(("capabilityName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.capability_config {
-    fs.push(("capabilityConfig", json_of_capability_base_request_config(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/application/${rest.escape(label_application_id, false)}/capability/register"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_register_capability(resp: http.Response) -> RegisterCapabilityResponse ! Str {
-  var out = RegisterCapabilityResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "capabilityName" => out.capability_name = jsonv.read_str(fv)?
-      "applicationId" => out.application_id = jsonv.read_str(fv)?
-      "status" => out.status = CapabilityStatus.from(jsonv.read_str(fv)?)
-      "capabilityConfig" => out.capability_config = from_json_capability_base_response_config(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of RegisterCapability.
-pub enum RegisterCapabilityErr {
-  AccessDeniedException(e: AccessDeniedException)
-  ConflictException(e: ConflictException)
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ServiceQuotaExceededException(e: ServiceQuotaExceededException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: RegisterCapabilityErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    ConflictException(x) => "ConflictException: ${x:?}"
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ServiceQuotaExceededException(x) => "ServiceQuotaExceededException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_register_capability_error(resp: http.Response) -> RegisterCapabilityErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return RegisterCapabilityErr.AccessDeniedException(x)
-      Err(msg) => return RegisterCapabilityErr.Deserialize(msg)
-    }
-    "ConflictException" => match read_error_conflict_exception(resp, body) {
-      Ok(x) => return RegisterCapabilityErr.ConflictException(x)
-      Err(msg) => return RegisterCapabilityErr.Deserialize(msg)
-    }
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return RegisterCapabilityErr.DisabledOperationException(x)
-      Err(msg) => return RegisterCapabilityErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return RegisterCapabilityErr.InternalException(x)
-      Err(msg) => return RegisterCapabilityErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return RegisterCapabilityErr.ResourceNotFoundException(x)
-      Err(msg) => return RegisterCapabilityErr.Deserialize(msg)
-    }
-    "ServiceQuotaExceededException" => match read_error_service_quota_exceeded_exception(resp, body) {
-      Ok(x) => return RegisterCapabilityErr.ServiceQuotaExceededException(x)
-      Err(msg) => return RegisterCapabilityErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return RegisterCapabilityErr.ValidationException(x)
-      Err(msg) => return RegisterCapabilityErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  RegisterCapabilityErr.Api(restjson.api_error(resp, body))
-}
-
-/// Registers a capability for an OpenSearch UI application. Use this
-/// operation to enable specific capabilities, such as AI features, for a
-/// given application. The capability configuration defines the type and
-/// settings of the capability to register. For more information about the
-/// AI features, see Agentic AI for OpenSearch UI .
-pub fn (c: Client) register_capability(input: RegisterCapabilityRequest) -> RegisterCapabilityResponse ! RegisterCapabilityErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_register_capability(c.params, input)) ?? e => return Err(RegisterCapabilityErr.InvalidInput(e))
-  var req = serialize_register_capability(ep, input, "") ?? e => return Err(RegisterCapabilityErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RegisterCapabilityErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_register_capability_error(resp))
-  }
-  deserialize_register_capability(resp) ?? e => Err(RegisterCapabilityErr.Deserialize(e))
-}
-
-pub fn endpoint_params_reject_inbound_connection(base: EndpointParameters, input: RejectInboundConnectionRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of RejectInboundConnection.
-pub fn serialize_reject_inbound_connection(ep: rest.Endpoint, input: RejectInboundConnectionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_connection_id = match input.connection_id {
-    Some(v) => v
-    None => return Err("input member ConnectionId is required")
-  }
-  if label_connection_id == "" {
-    return Err("input member ConnectionId must not be empty")
-  }
-  var body = b""
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "PUT",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/cc/inboundConnection/${rest.escape(label_connection_id, false)}/reject"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_reject_inbound_connection(resp: http.Response) -> RejectInboundConnectionResponse ! Str {
-  var out = RejectInboundConnectionResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "Connection" => out.connection = from_json_inbound_connection(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of RejectInboundConnection.
-pub enum RejectInboundConnectionErr {
-  DisabledOperationException(e: DisabledOperationException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: RejectInboundConnectionErr) display() -> Str {
-  match e {
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_reject_inbound_connection_error(resp: http.Response) -> RejectInboundConnectionErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return RejectInboundConnectionErr.DisabledOperationException(x)
-      Err(msg) => return RejectInboundConnectionErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return RejectInboundConnectionErr.ResourceNotFoundException(x)
-      Err(msg) => return RejectInboundConnectionErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  RejectInboundConnectionErr.Api(restjson.api_error(resp, body))
-}
-
-/// Allows the remote Amazon OpenSearch Service domain owner to reject an
-/// inbound cross-cluster connection request.
-pub fn (c: Client) reject_inbound_connection(input: RejectInboundConnectionRequest) -> RejectInboundConnectionResponse ! RejectInboundConnectionErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_reject_inbound_connection(c.params, input)) ?? e => return Err(RejectInboundConnectionErr.InvalidInput(e))
-  var req = serialize_reject_inbound_connection(ep, input, "") ?? e => return Err(RejectInboundConnectionErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RejectInboundConnectionErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_reject_inbound_connection_error(resp))
-  }
-  deserialize_reject_inbound_connection(resp) ?? e => Err(RejectInboundConnectionErr.Deserialize(e))
-}
-
-pub fn endpoint_params_remove_replication_peer(base: EndpointParameters, input: RemoveReplicationPeerRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of RemoveReplicationPeer.
-pub fn serialize_remove_replication_peer(ep: rest.Endpoint, input: RemoveReplicationPeerRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_domain_name = match input.domain_name {
-    Some(v) => v
-    None => return Err("input member DomainName is required")
-  }
-  if label_domain_name == "" {
-    return Err("input member DomainName must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.peer_domain_arn {
-    fs.push(("PeerDomainArn", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/replication/removePeer"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_remove_replication_peer(resp: http.Response) -> RemoveReplicationPeerResponse ! Str {
-  var out = RemoveReplicationPeerResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "DomainArn" => out.domain_arn = jsonv.read_str(fv)?
-      "Status" => out.status = ReplicationStatus.from(jsonv.read_str(fv)?)
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of RemoveReplicationPeer.
-pub enum RemoveReplicationPeerErr {
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: RemoveReplicationPeerErr) display() -> Str {
-  match e {
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_remove_replication_peer_error(resp: http.Response) -> RemoveReplicationPeerErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return RemoveReplicationPeerErr.DisabledOperationException(x)
-      Err(msg) => return RemoveReplicationPeerErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return RemoveReplicationPeerErr.InternalException(x)
-      Err(msg) => return RemoveReplicationPeerErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return RemoveReplicationPeerErr.ResourceNotFoundException(x)
-      Err(msg) => return RemoveReplicationPeerErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return RemoveReplicationPeerErr.ValidationException(x)
-      Err(msg) => return RemoveReplicationPeerErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  RemoveReplicationPeerErr.Api(restjson.api_error(resp, body))
-}
-
-/// Stops replicating a domain to its peer. Replication ends for both
-/// domains, and each domain keeps the data it holds at that point. Neither
-/// domain is deleted.
-pub fn (c: Client) remove_replication_peer(input: RemoveReplicationPeerRequest) -> RemoveReplicationPeerResponse ! RemoveReplicationPeerErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_remove_replication_peer(c.params, input)) ?? e => return Err(RemoveReplicationPeerErr.InvalidInput(e))
-  var req = serialize_remove_replication_peer(ep, input, "") ?? e => return Err(RemoveReplicationPeerErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RemoveReplicationPeerErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_remove_replication_peer_error(resp))
-  }
-  deserialize_remove_replication_peer(resp) ?? e => Err(RemoveReplicationPeerErr.Deserialize(e))
-}
-
-pub fn endpoint_params_remove_tags(base: EndpointParameters, input: RemoveTagsRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of RemoveTags.
-pub fn serialize_remove_tags(ep: rest.Endpoint, input: RemoveTagsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.arn {
-    fs.push(("ARN", json.Value.Str(x)))
-  }
-  if let Some(x) = input.tag_keys {
-    fs.push(("TagKeys", json_of_string_list(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/tags-removal"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_remove_tags(resp: http.Response) -> () ! Str {
-  let _ = resp
-  Ok(())
-}
-
-/// The errors of RemoveTags.
-pub enum RemoveTagsErr {
-  BaseException(e: BaseException)
-  InternalException(e: InternalException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: RemoveTagsErr) display() -> Str {
-  match e {
-    BaseException(x) => "BaseException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_remove_tags_error(resp: http.Response) -> RemoveTagsErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "BaseException" => match read_error_base_exception(resp, body) {
-      Ok(x) => return RemoveTagsErr.BaseException(x)
-      Err(msg) => return RemoveTagsErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return RemoveTagsErr.InternalException(x)
-      Err(msg) => return RemoveTagsErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return RemoveTagsErr.ValidationException(x)
-      Err(msg) => return RemoveTagsErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  RemoveTagsErr.Api(restjson.api_error(resp, body))
-}
-
-/// Removes the specified set of tags from an Amazon OpenSearch Service
-/// domain, data source, or application. For more information, see Tagging
-/// Amazon OpenSearch Service resources .
-pub fn (c: Client) remove_tags(input: RemoveTagsRequest) -> () ! RemoveTagsErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_remove_tags(c.params, input)) ?? e => return Err(RemoveTagsErr.InvalidInput(e))
-  var req = serialize_remove_tags(ep, input, "") ?? e => return Err(RemoveTagsErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RemoveTagsErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_remove_tags_error(resp))
-  }
-  deserialize_remove_tags(resp) ?? e => Err(RemoveTagsErr.Deserialize(e))
-}
-
-pub fn endpoint_params_revoke_vpc_endpoint_access(base: EndpointParameters, input: RevokeVpcEndpointAccessRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of RevokeVpcEndpointAccess.
-pub fn serialize_revoke_vpc_endpoint_access(ep: rest.Endpoint, input: RevokeVpcEndpointAccessRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_domain_name = match input.domain_name {
-    Some(v) => v
-    None => return Err("input member DomainName is required")
-  }
-  if label_domain_name == "" {
-    return Err("input member DomainName must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.account {
-    fs.push(("Account", json.Value.Str(x)))
-  }
-  if let Some(x) = input.service {
-    fs.push(("Service", json.Value.Str(x.value())))
-  }
-  if let Some(x) = input.service_options {
-    fs.push(("ServiceOptions", json_of_service_options(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/revokeVpcEndpointAccess"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_revoke_vpc_endpoint_access(resp: http.Response) -> RevokeVpcEndpointAccessResponse ! Str {
-  var out = RevokeVpcEndpointAccessResponse{}
-  Ok(out)
-}
-
-/// The errors of RevokeVpcEndpointAccess.
-pub enum RevokeVpcEndpointAccessErr {
-  BaseException(e: BaseException)
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: RevokeVpcEndpointAccessErr) display() -> Str {
-  match e {
-    BaseException(x) => "BaseException: ${x:?}"
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_revoke_vpc_endpoint_access_error(resp: http.Response) -> RevokeVpcEndpointAccessErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "BaseException" => match read_error_base_exception(resp, body) {
-      Ok(x) => return RevokeVpcEndpointAccessErr.BaseException(x)
-      Err(msg) => return RevokeVpcEndpointAccessErr.Deserialize(msg)
-    }
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return RevokeVpcEndpointAccessErr.DisabledOperationException(x)
-      Err(msg) => return RevokeVpcEndpointAccessErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return RevokeVpcEndpointAccessErr.InternalException(x)
-      Err(msg) => return RevokeVpcEndpointAccessErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return RevokeVpcEndpointAccessErr.ResourceNotFoundException(x)
-      Err(msg) => return RevokeVpcEndpointAccessErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return RevokeVpcEndpointAccessErr.ValidationException(x)
-      Err(msg) => return RevokeVpcEndpointAccessErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  RevokeVpcEndpointAccessErr.Api(restjson.api_error(resp, body))
-}
-
-/// Revokes access to an Amazon OpenSearch Service domain that was provided
-/// through an interface VPC endpoint.
-pub fn (c: Client) revoke_vpc_endpoint_access(input: RevokeVpcEndpointAccessRequest) -> RevokeVpcEndpointAccessResponse ! RevokeVpcEndpointAccessErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_revoke_vpc_endpoint_access(c.params, input)) ?? e => return Err(RevokeVpcEndpointAccessErr.InvalidInput(e))
-  var req = serialize_revoke_vpc_endpoint_access(ep, input, "") ?? e => return Err(RevokeVpcEndpointAccessErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RevokeVpcEndpointAccessErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_revoke_vpc_endpoint_access_error(resp))
-  }
-  deserialize_revoke_vpc_endpoint_access(resp) ?? e => Err(RevokeVpcEndpointAccessErr.Deserialize(e))
-}
-
-pub fn endpoint_params_rollback_service_software_update(base: EndpointParameters, input: RollbackServiceSoftwareUpdateRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of RollbackServiceSoftwareUpdate.
-pub fn serialize_rollback_service_software_update(ep: rest.Endpoint, input: RollbackServiceSoftwareUpdateRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.domain_name {
-    fs.push(("DomainName", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/serviceSoftwareUpdate/rollback"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_rollback_service_software_update(resp: http.Response) -> RollbackServiceSoftwareUpdateResponse ! Str {
-  var out = RollbackServiceSoftwareUpdateResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "RollbackServiceSoftwareOptions" => out.rollback_service_software_options = from_json_rollback_service_software_options(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of RollbackServiceSoftwareUpdate.
-pub enum RollbackServiceSoftwareUpdateErr {
-  BaseException(e: BaseException)
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: RollbackServiceSoftwareUpdateErr) display() -> Str {
-  match e {
-    BaseException(x) => "BaseException: ${x:?}"
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_rollback_service_software_update_error(resp: http.Response) -> RollbackServiceSoftwareUpdateErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "BaseException" => match read_error_base_exception(resp, body) {
-      Ok(x) => return RollbackServiceSoftwareUpdateErr.BaseException(x)
-      Err(msg) => return RollbackServiceSoftwareUpdateErr.Deserialize(msg)
-    }
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return RollbackServiceSoftwareUpdateErr.DisabledOperationException(x)
-      Err(msg) => return RollbackServiceSoftwareUpdateErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return RollbackServiceSoftwareUpdateErr.InternalException(x)
-      Err(msg) => return RollbackServiceSoftwareUpdateErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return RollbackServiceSoftwareUpdateErr.ResourceNotFoundException(x)
-      Err(msg) => return RollbackServiceSoftwareUpdateErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return RollbackServiceSoftwareUpdateErr.ValidationException(x)
-      Err(msg) => return RollbackServiceSoftwareUpdateErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  RollbackServiceSoftwareUpdateErr.Api(restjson.api_error(resp, body))
-}
-
-/// Rolls back a service software update for a domain to the previous
-/// version. For more information, see Service software updates in Amazon
-/// OpenSearch Service .
-pub fn (c: Client) rollback_service_software_update(input: RollbackServiceSoftwareUpdateRequest) -> RollbackServiceSoftwareUpdateResponse ! RollbackServiceSoftwareUpdateErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_rollback_service_software_update(c.params, input)) ?? e => return Err(RollbackServiceSoftwareUpdateErr.InvalidInput(e))
-  var req = serialize_rollback_service_software_update(ep, input, "") ?? e => return Err(RollbackServiceSoftwareUpdateErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RollbackServiceSoftwareUpdateErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_rollback_service_software_update_error(resp))
-  }
-  deserialize_rollback_service_software_update(resp) ?? e => Err(RollbackServiceSoftwareUpdateErr.Deserialize(e))
-}
-
-pub fn endpoint_params_start_domain_maintenance(base: EndpointParameters, input: StartDomainMaintenanceRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StartDomainMaintenance.
-pub fn serialize_start_domain_maintenance(ep: rest.Endpoint, input: StartDomainMaintenanceRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_domain_name = match input.domain_name {
-    Some(v) => v
-    None => return Err("input member DomainName is required")
-  }
-  if label_domain_name == "" {
-    return Err("input member DomainName must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.action {
-    fs.push(("Action", json.Value.Str(x.value())))
-  }
-  if let Some(x) = input.node_id {
-    fs.push(("NodeId", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/domainMaintenance"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_start_domain_maintenance(resp: http.Response) -> StartDomainMaintenanceResponse ! Str {
-  var out = StartDomainMaintenanceResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "MaintenanceId" => out.maintenance_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StartDomainMaintenance.
-pub enum StartDomainMaintenanceErr {
-  BaseException(e: BaseException)
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StartDomainMaintenanceErr) display() -> Str {
-  match e {
-    BaseException(x) => "BaseException: ${x:?}"
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_domain_maintenance_error(resp: http.Response) -> StartDomainMaintenanceErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "BaseException" => match read_error_base_exception(resp, body) {
-      Ok(x) => return StartDomainMaintenanceErr.BaseException(x)
-      Err(msg) => return StartDomainMaintenanceErr.Deserialize(msg)
-    }
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return StartDomainMaintenanceErr.DisabledOperationException(x)
-      Err(msg) => return StartDomainMaintenanceErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return StartDomainMaintenanceErr.InternalException(x)
-      Err(msg) => return StartDomainMaintenanceErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartDomainMaintenanceErr.ResourceNotFoundException(x)
-      Err(msg) => return StartDomainMaintenanceErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return StartDomainMaintenanceErr.ValidationException(x)
-      Err(msg) => return StartDomainMaintenanceErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartDomainMaintenanceErr.Api(restjson.api_error(resp, body))
-}
-
-/// Starts the node maintenance process on the data node. These processes
-/// can include a node reboot, an Opensearch or Elasticsearch process
-/// restart, or a Dashboard or Kibana restart.
-pub fn (c: Client) start_domain_maintenance(input: StartDomainMaintenanceRequest) -> StartDomainMaintenanceResponse ! StartDomainMaintenanceErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_domain_maintenance(c.params, input)) ?? e => return Err(StartDomainMaintenanceErr.InvalidInput(e))
-  var req = serialize_start_domain_maintenance(ep, input, "") ?? e => return Err(StartDomainMaintenanceErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartDomainMaintenanceErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_domain_maintenance_error(resp))
-  }
-  deserialize_start_domain_maintenance(resp) ?? e => Err(StartDomainMaintenanceErr.Deserialize(e))
-}
-
-pub fn endpoint_params_start_migration(base: EndpointParameters, input: StartMigrationRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StartMigration.
-pub fn serialize_start_migration(ep: rest.Endpoint, input: StartMigrationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.application_id {
-    fs.push(("applicationId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.migration_options {
-    fs.push(("migrationOptions", json_of_migration_options(x)))
-  }
-  if let Some(x) = input.client_token {
-    fs.push(("clientToken", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/app-migrations"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_start_migration(resp: http.Response) -> StartMigrationResponse ! Str {
-  var out = StartMigrationResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "migrationId" => out.migration_id = jsonv.read_str(fv)?
-      "status" => out.status = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StartMigration.
-pub enum StartMigrationErr {
-  AccessDeniedException(e: AccessDeniedException)
-  ConflictException(e: ConflictException)
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StartMigrationErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    ConflictException(x) => "ConflictException: ${x:?}"
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_migration_error(resp: http.Response) -> StartMigrationErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return StartMigrationErr.AccessDeniedException(x)
-      Err(msg) => return StartMigrationErr.Deserialize(msg)
-    }
-    "ConflictException" => match read_error_conflict_exception(resp, body) {
-      Ok(x) => return StartMigrationErr.ConflictException(x)
-      Err(msg) => return StartMigrationErr.Deserialize(msg)
-    }
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return StartMigrationErr.DisabledOperationException(x)
-      Err(msg) => return StartMigrationErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return StartMigrationErr.InternalException(x)
-      Err(msg) => return StartMigrationErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartMigrationErr.ResourceNotFoundException(x)
-      Err(msg) => return StartMigrationErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return StartMigrationErr.ValidationException(x)
-      Err(msg) => return StartMigrationErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartMigrationErr.Api(restjson.api_error(resp, body))
-}
-
-/// Initiates a migration job to migrate saved objects from a data source to
-/// an Amazon OpenSearch Service application workspace. Saved objects
-/// include dashboards, visualizations, index patterns, and searches. You
-/// can specify export filters to control the scope of the migration and a
-/// conflict resolution strategy for handling existing objects in the target
-/// workspace.
-pub fn (c: Client) start_migration(input: StartMigrationRequest) -> StartMigrationResponse ! StartMigrationErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_migration(c.params, input)) ?? e => return Err(StartMigrationErr.InvalidInput(e))
-  var req = serialize_start_migration(ep, input, "") ?? e => return Err(StartMigrationErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartMigrationErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_migration_error(resp))
-  }
-  deserialize_start_migration(resp) ?? e => Err(StartMigrationErr.Deserialize(e))
-}
-
-pub fn endpoint_params_start_service_software_update(base: EndpointParameters, input: StartServiceSoftwareUpdateRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StartServiceSoftwareUpdate.
-pub fn serialize_start_service_software_update(ep: rest.Endpoint, input: StartServiceSoftwareUpdateRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.domain_name {
-    fs.push(("DomainName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.schedule_at {
-    fs.push(("ScheduleAt", json.Value.Str(x.value())))
-  }
-  if let Some(x) = input.desired_start_time {
-    fs.push(("DesiredStartTime", json.Value.Int(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/serviceSoftwareUpdate/start"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_start_service_software_update(resp: http.Response) -> StartServiceSoftwareUpdateResponse ! Str {
-  var out = StartServiceSoftwareUpdateResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "ServiceSoftwareOptions" => out.service_software_options = from_json_service_software_options(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StartServiceSoftwareUpdate.
-pub enum StartServiceSoftwareUpdateErr {
-  BaseException(e: BaseException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StartServiceSoftwareUpdateErr) display() -> Str {
-  match e {
-    BaseException(x) => "BaseException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_service_software_update_error(resp: http.Response) -> StartServiceSoftwareUpdateErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "BaseException" => match read_error_base_exception(resp, body) {
-      Ok(x) => return StartServiceSoftwareUpdateErr.BaseException(x)
-      Err(msg) => return StartServiceSoftwareUpdateErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return StartServiceSoftwareUpdateErr.InternalException(x)
-      Err(msg) => return StartServiceSoftwareUpdateErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartServiceSoftwareUpdateErr.ResourceNotFoundException(x)
-      Err(msg) => return StartServiceSoftwareUpdateErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return StartServiceSoftwareUpdateErr.ValidationException(x)
-      Err(msg) => return StartServiceSoftwareUpdateErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartServiceSoftwareUpdateErr.Api(restjson.api_error(resp, body))
-}
-
-/// Schedules a service software update for an Amazon OpenSearch Service
-/// domain. For more information, see Service software updates in Amazon
-/// OpenSearch Service .
-pub fn (c: Client) start_service_software_update(input: StartServiceSoftwareUpdateRequest) -> StartServiceSoftwareUpdateResponse ! StartServiceSoftwareUpdateErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_service_software_update(c.params, input)) ?? e => return Err(StartServiceSoftwareUpdateErr.InvalidInput(e))
-  var req = serialize_start_service_software_update(ep, input, "") ?? e => return Err(StartServiceSoftwareUpdateErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartServiceSoftwareUpdateErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_service_software_update_error(resp))
-  }
-  deserialize_start_service_software_update(resp) ?? e => Err(StartServiceSoftwareUpdateErr.Deserialize(e))
-}
-
-pub fn endpoint_params_switchover_replication(base: EndpointParameters, input: SwitchoverReplicationRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of SwitchoverReplication.
-pub fn serialize_switchover_replication(ep: rest.Endpoint, input: SwitchoverReplicationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_domain_name = match input.domain_name {
-    Some(v) => v
-    None => return Err("input member DomainName is required")
-  }
-  if label_domain_name == "" {
-    return Err("input member DomainName must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.peer_domain_arn {
-    fs.push(("PeerDomainArn", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/domain/${rest.escape(label_domain_name, false)}/replication/switchover"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_switchover_replication(resp: http.Response) -> SwitchoverReplicationResponse ! Str {
-  var out = SwitchoverReplicationResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "DomainArn" => out.domain_arn = jsonv.read_str(fv)?
-      "Status" => out.status = ReplicationStatus.from(jsonv.read_str(fv)?)
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of SwitchoverReplication.
-pub enum SwitchoverReplicationErr {
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: SwitchoverReplicationErr) display() -> Str {
-  match e {
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_switchover_replication_error(resp: http.Response) -> SwitchoverReplicationErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return SwitchoverReplicationErr.DisabledOperationException(x)
-      Err(msg) => return SwitchoverReplicationErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return SwitchoverReplicationErr.InternalException(x)
-      Err(msg) => return SwitchoverReplicationErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return SwitchoverReplicationErr.ResourceNotFoundException(x)
-      Err(msg) => return SwitchoverReplicationErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return SwitchoverReplicationErr.ValidationException(x)
-      Err(msg) => return SwitchoverReplicationErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  SwitchoverReplicationErr.Api(restjson.api_error(resp, body))
-}
-
-/// Promotes a secondary domain to primary, coordinating with the current
-/// primary so that no writes are lost. Use this operation for planned role
-/// changes, such as testing your recovery procedure or moving write traffic
-/// to another Region. Call this operation in the Region of the domain you
-/// want to promote. If the current primary is unreachable, use the
-/// FailoverReplication operation instead.
-pub fn (c: Client) switchover_replication(input: SwitchoverReplicationRequest) -> SwitchoverReplicationResponse ! SwitchoverReplicationErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_switchover_replication(c.params, input)) ?? e => return Err(SwitchoverReplicationErr.InvalidInput(e))
-  var req = serialize_switchover_replication(ep, input, "") ?? e => return Err(SwitchoverReplicationErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(SwitchoverReplicationErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_switchover_replication_error(resp))
-  }
-  deserialize_switchover_replication(resp) ?? e => Err(SwitchoverReplicationErr.Deserialize(e))
-}
-
-pub fn endpoint_params_update_application(base: EndpointParameters, input: UpdateApplicationRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of UpdateApplication.
-pub fn serialize_update_application(ep: rest.Endpoint, input: UpdateApplicationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_id = match input.id {
-    Some(v) => v
-    None => return Err("input member id is required")
-  }
-  if label_id == "" {
-    return Err("input member id must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.data_sources {
-    fs.push(("dataSources", json_of_data_sources(x)))
-  }
-  if let Some(x) = input.app_configs {
-    fs.push(("appConfigs", json_of_app_configs(x)))
-  }
-  if let Some(x) = input.iam_identity_center_options {
-    fs.push(("iamIdentityCenterOptions", json_of_iam_identity_center_options_input(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "PUT",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/2021-01-01/opensearch/application/${rest.escape(label_id, false)}"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_update_application(resp: http.Response) -> UpdateApplicationResponse ! Str {
-  var out = UpdateApplicationResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "id" => out.id = jsonv.read_str(fv)?
-      "name" => out.name = jsonv.read_str(fv)?
-      "arn" => out.arn = jsonv.read_str(fv)?
-      "dataSources" => out.data_sources = from_json_data_sources(fv)?
-      "iamIdentityCenterOptions" => out.iam_identity_center_options = from_json_iam_identity_center_options(fv)?
-      "appConfigs" => out.app_configs = from_json_app_configs(fv)?
-      "createdAt" => out.created_at = jsonv.read_time(fv, "epoch-seconds")?
-      "lastUpdatedAt" => out.last_updated_at = jsonv.read_time(fv, "epoch-seconds")?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of UpdateApplication.
-pub enum UpdateApplicationErr {
-  AccessDeniedException(e: AccessDeniedException)
-  BaseException(e: BaseException)
-  ConflictException(e: ConflictException)
-  DisabledOperationException(e: DisabledOperationException)
-  InternalException(e: InternalException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: UpdateApplicationErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    BaseException(x) => "BaseException: ${x:?}"
-    ConflictException(x) => "ConflictException: ${x:?}"
-    DisabledOperationException(x) => "DisabledOperationException: ${x:?}"
-    InternalException(x) => "InternalException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_update_application_error(resp: http.Response) -> UpdateApplicationErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return UpdateApplicationErr.AccessDeniedException(x)
-      Err(msg) => return UpdateApplicationErr.Deserialize(msg)
-    }
-    "BaseException" => match read_error_base_exception(resp, body) {
-      Ok(x) => return UpdateApplicationErr.BaseException(x)
-      Err(msg) => return UpdateApplicationErr.Deserialize(msg)
-    }
-    "ConflictException" => match read_error_conflict_exception(resp, body) {
-      Ok(x) => return UpdateApplicationErr.ConflictException(x)
-      Err(msg) => return UpdateApplicationErr.Deserialize(msg)
-    }
-    "DisabledOperationException" => match read_error_disabled_operation_exception(resp, body) {
-      Ok(x) => return UpdateApplicationErr.DisabledOperationException(x)
-      Err(msg) => return UpdateApplicationErr.Deserialize(msg)
-    }
-    "InternalException" => match read_error_internal_exception(resp, body) {
-      Ok(x) => return UpdateApplicationErr.InternalException(x)
-      Err(msg) => return UpdateApplicationErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return UpdateApplicationErr.ResourceNotFoundException(x)
-      Err(msg) => return UpdateApplicationErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return UpdateApplicationErr.ValidationException(x)
-      Err(msg) => return UpdateApplicationErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  UpdateApplicationErr.Api(restjson.api_error(resp, body))
-}
-
-/// Updates the configuration and settings of an existing OpenSearch
-/// application.
-pub fn (c: Client) update_application(input: UpdateApplicationRequest) -> UpdateApplicationResponse ! UpdateApplicationErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_update_application(c.params, input)) ?? e => return Err(UpdateApplicationErr.InvalidInput(e))
-  var req = serialize_update_application(ep, input, "") ?? e => return Err(UpdateApplicationErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(UpdateApplicationErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_update_application_error(resp))
-  }
-  deserialize_update_application(resp) ?? e => Err(UpdateApplicationErr.Deserialize(e))
 }

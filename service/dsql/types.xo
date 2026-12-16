@@ -5,6 +5,23 @@ pub struct AccessDeniedException {
   pub message: Str? = None
 }
 
+/// Specifies where a new cluster's data comes from. To create a cluster
+/// from a source cluster's data at a point in time, specify pointInTime .
+/// If you don't specify a source, the cluster is created empty.
+pub enum ClusterSource {
+  PointInTime(value: PointInTimeSource)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// Contains information about the source that you created a cluster from,
+/// including the source cluster's ARN.
+pub enum ClusterSourceDetails {
+  PointInTime(value: PointInTimeSourceDetails)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
 /// The current status of a cluster.
 pub enum ClusterStatus: Str {
   Creating = "CREATING"
@@ -17,6 +34,48 @@ pub enum ClusterStatus: Str {
   Failed = "FAILED"
   PendingSetup = "PENDING_SETUP"
   PendingDelete = "PENDING_DELETE"
+  Unknown(value: Str)
+}
+
+/// Contains the reason that a cluster is in its current status. GetCluster
+/// returns it when the status is FAILED , for example when a cluster that
+/// you create from a source can't be restored.
+pub struct ClusterStatusReason {
+  /// The reason code. For what each code means, see Troubleshooting
+  /// point-in-time restore failures in the Aurora DSQL User Guide .
+  pub error: ClusterStatusReasonCode? = None
+}
+
+/// The reason that a cluster is in its current status. New codes might be
+/// added. The following codes are available: SOURCE_CMK_INACCESSIBLE Aurora
+/// DSQL can't access the AWS Key Management Service (AWS KMS) key that
+/// encrypts the source cluster. CLUSTER_CMK_INACCESSIBLE Aurora DSQL can't
+/// access the AWS KMS key that you specified for the new cluster.
+/// REMOTE_CLUSTER_SOURCE_CMK_INACCESSIBLE In a multi-Region cluster, Aurora
+/// DSQL can't access the AWS KMS key that encrypts a peer cluster's source
+/// cluster. REMOTE_CLUSTER_CMK_INACCESSIBLE In a multi-Region cluster,
+/// Aurora DSQL can't access the AWS KMS key that encrypts a peer cluster.
+/// SOURCE_TIME_OUT_OF_RANGE The point in time is outside the source
+/// cluster's recovery window. REMOTE_CLUSTER_SOURCE_TIME_OUT_OF_RANGE In a
+/// multi-Region cluster, the point in time is outside the recovery window
+/// of a peer cluster's source cluster. REMOTE_SOURCE_CLUSTER_ID_MISMATCH In
+/// a multi-Region cluster, the peer clusters were created from source
+/// clusters that aren't peers of each other. REMOTE_SOURCE_TIME_MISMATCH In
+/// a multi-Region cluster, the peer clusters were created from different
+/// points in time. REMOTE_SOURCE_PRESENCE_MISMATCH In a multi-Region
+/// cluster, some peer clusters were created from a source and others
+/// weren't. INTERNAL_ERROR An internal error occurred.
+pub enum ClusterStatusReasonCode: Str {
+  SourceCmkInaccessible = "SOURCE_CMK_INACCESSIBLE"
+  ClusterCmkInaccessible = "CLUSTER_CMK_INACCESSIBLE"
+  RemoteClusterSourceCmkInaccessible = "REMOTE_CLUSTER_SOURCE_CMK_INACCESSIBLE"
+  RemoteClusterCmkInaccessible = "REMOTE_CLUSTER_CMK_INACCESSIBLE"
+  SourceTimeOutOfRange = "SOURCE_TIME_OUT_OF_RANGE"
+  RemoteClusterSourceTimeOutOfRange = "REMOTE_CLUSTER_SOURCE_TIME_OUT_OF_RANGE"
+  RemoteSourceClusterIdMismatch = "REMOTE_SOURCE_CLUSTER_ID_MISMATCH"
+  RemoteSourceTimeMismatch = "REMOTE_SOURCE_TIME_MISMATCH"
+  RemoteSourcePresenceMismatch = "REMOTE_SOURCE_PRESENCE_MISMATCH"
+  InternalError = "INTERNAL_ERROR"
   Unknown(value: Str)
 }
 
@@ -61,10 +120,27 @@ pub struct CreateClusterInput {
   /// An optional resource-based policy document in JSON format that defines
   /// access permissions for the cluster.
   pub policy: Str? = None
+  /// The number of days that you can recover the cluster to an earlier point
+  /// in time. To opt the cluster out of point-in-time recovery, specify 0. If
+  /// you don't specify recoveryPeriodInDays and you create a new cluster, it
+  /// defaults to 0. If you create a cluster from a source and don't specify
+  /// it, the new cluster copies the source cluster's recovery period.
+  pub recovery_period_in_days: Int? = None
+  /// The data to create the cluster from. To create a cluster from a source
+  /// cluster's data at a point in time, specify pointInTime . If you omit
+  /// this parameter, the cluster is created empty. Creating a cluster from a
+  /// source doesn't change the source cluster. The new cluster is CREATING
+  /// until its data is restored. While it is, GetCluster returns its progress
+  /// in creationProgressPercent . To create a multi-Region cluster from a
+  /// multi-Region source, call CreateCluster in each Region with that
+  /// Region's source cluster and the same point in time, then peer the new
+  /// clusters. If the Regions don't agree on the source, the clusters fail
+  /// when they peer, and GetCluster returns the reason in statusReason .
+  pub source: ClusterSource? = None
   /// The metric groups to enable for advanced monitoring on the cluster.
-  /// Advanced monitoring collects detailed, query-level database metrics to
-  /// help you analyze and resolve performance issues. If you omit this
-  /// parameter, no metric groups are enabled.
+  /// Advanced monitoring collects detailed database metrics and logs to help
+  /// you analyze and resolve performance issues. If you omit this parameter,
+  /// no metric groups are enabled.
   pub metric_groups: List[MetricGroupRequest]? = None
   /// An optional field that controls whether to bypass the lockout prevention
   /// check. When set to true, this parameter allows you to apply a policy
@@ -80,7 +156,7 @@ pub struct CreateClusterOutput {
   pub arn: Str? = None
   /// The status of the created cluster.
   pub status: ClusterStatus? = None
-  /// The time of when created the cluster.
+  /// The time when Aurora DSQL created the cluster.
   pub creation_time: Time? = None
   /// The multi-Region cluster configuration details that were set during
   /// cluster creation
@@ -93,6 +169,11 @@ pub struct CreateClusterOutput {
   pub deletion_protection_enabled: Bool? = None
   /// The connection endpoint for the created cluster.
   pub endpoint: Str? = None
+  /// The point-in-time recovery settings of the created cluster.
+  pub recovery_details: RecoveryDetails? = None
+  /// The source cluster that you created the cluster from. Absent if you
+  /// created an empty cluster.
+  pub source: ClusterSourceDetails? = None
   /// The metric groups that you enabled for advanced monitoring on the
   /// created cluster.
   pub metric_groups: List[MetricGroupResponse]? = None
@@ -131,7 +212,7 @@ pub struct CreateStreamOutput {
   pub arn: Str? = None
   /// The status of the created stream.
   pub status: StreamStatus? = None
-  /// The time when created the stream.
+  /// The time when Aurora DSQL created the stream.
   pub creation_time: Time? = None
   /// The ordering mode of the created stream.
   pub ordering: StreamOrdering? = None
@@ -235,6 +316,11 @@ pub enum EncryptionType: Str {
 pub struct GetClusterInput {
   /// The ID of the cluster to retrieve.
   pub identifier: Str? = None
+  /// Specifies whether to return a deleted cluster that you can still
+  /// recover. If true , a deleted cluster is returned with the status DELETED
+  /// until its recoverableUntil time. If you omit this parameter or specify
+  /// false , a deleted cluster isn't found.
+  pub include_deleted: Bool? = None
 }
 
 /// The output of a cluster.
@@ -249,6 +335,10 @@ pub struct GetClusterOutput {
   pub creation_time: Time? = None
   /// Whether deletion protection is enabled in this cluster.
   pub deletion_protection_enabled: Bool? = None
+  /// The last point in time that Aurora DSQL keeps data for the cluster. It's
+  /// close to the time when you deleted the cluster. Present only when the
+  /// status is DELETING or DELETED .
+  pub deletion_time: Time? = None
   /// Returns the current multi-Region cluster configuration, including
   /// witness region and linked cluster information.
   pub multi_region_properties: MultiRegionProperties? = None
@@ -257,6 +347,18 @@ pub struct GetClusterOutput {
   pub encryption_details: EncryptionDetails? = None
   /// The connection endpoint for the cluster.
   pub endpoint: Str? = None
+  /// The point-in-time recovery settings and recovery window of the cluster.
+  pub recovery_details: RecoveryDetails? = None
+  /// The source cluster that you created the cluster from. Absent if you
+  /// created an empty cluster.
+  pub source: ClusterSourceDetails? = None
+  /// The percentage of the cluster's data restored so far when you create the
+  /// cluster from a source. Present only while a cluster that you create from
+  /// a source is CREATING .
+  pub creation_progress_percent: Int? = None
+  /// The reason that the cluster is in its current status. Present only when
+  /// the status is FAILED .
+  pub status_reason: ClusterStatusReason? = None
   /// The metric groups that you enabled for advanced monitoring on the
   /// cluster. If you haven't enabled any metric groups, the list is empty.
   pub metric_groups: List[MetricGroupResponse]? = None
@@ -347,6 +449,11 @@ pub struct ListClustersInput {
   /// include the returned nextToken in following ListClusters operations,
   /// which returns results in the next page.
   pub next_token: Str? = None
+  /// Specifies whether to include deleted clusters that you can still
+  /// recover. If true , the list includes deleted clusters whose
+  /// recoverableUntil time hasn't passed. If you omit this parameter or
+  /// specify false , deleted clusters aren't listed.
+  pub include_deleted: Bool? = None
 }
 
 pub struct ListClustersOutput {
@@ -391,7 +498,7 @@ pub struct ListTagsForResourceOutput {
 }
 
 /// The name of an advanced monitoring metric group. Advanced monitoring
-/// collects detailed, query-level database metrics to help you analyze and
+/// collects detailed database metrics and logs to help you analyze and
 /// resolve performance issues. You choose which metric groups to collect
 /// for each cluster. The following metric groups are available:
 /// STATEMENT_STATISTICS Shows which SQL statements run most often or take
@@ -417,13 +524,46 @@ pub struct MetricGroupResponse {
 /// Defines the structure for multi-Region cluster configurations,
 /// containing the witness region and linked cluster settings.
 pub struct MultiRegionProperties {
-  /// The Region that serves as the witness region for a multi-Region cluster.
-  /// The witness Region helps maintain cluster consistency and quorum.
+  /// The Amazon Web Services Region that serves as the witness region for a
+  /// multi-Region cluster. The witness Region helps maintain cluster
+  /// consistency and quorum.
   pub witness_region: Str? = None
   /// The set of peered clusters that form the multi-Region cluster
   /// configuration. Each peered cluster represents a database instance in a
-  /// different Region.
+  /// different Amazon Web Services Region.
   pub clusters: List[Str]? = None
+}
+
+/// Specifies the source cluster and the point in its history to create a
+/// new cluster from. The point in time must be within the source cluster's
+/// recovery window. Creating a cluster from a source doesn't change the
+/// source cluster.
+pub struct PointInTimeSource {
+  /// The source cluster's ID or ARN. You can specify the source cluster as
+  /// either of the following: The source cluster ID. The source cluster ARN.
+  /// The source cluster must be in the same partition, Amazon Web Services
+  /// Region, and account as the new cluster. You can specify a deleted
+  /// cluster until its recoverableUntil time.
+  pub source_cluster_identifier: Str? = None
+  /// The point in the source cluster's history to create the cluster from.
+  pub target_value: PointInTimeTarget? = None
+}
+
+/// Contains information about the source cluster that you created a cluster
+/// from.
+pub struct PointInTimeSourceDetails {
+  /// The ARN of the source cluster.
+  pub source_cluster_arn: Str? = None
+}
+
+/// Specifies a point in a source cluster's history, either as a timestamp
+/// to millisecond precision or as a Timespec to nanosecond precision.
+/// Specify exactly one.
+pub enum PointInTimeTarget {
+  Timestamp(value: Time)
+  Timespec(value: Timespec)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
 }
 
 pub struct PutClusterPolicyInput {
@@ -445,6 +585,27 @@ pub struct PutClusterPolicyInput {
 pub struct PutClusterPolicyOutput {
   /// The version of the policy after it has been updated or created.
   pub policy_version: Str? = None
+}
+
+/// Contains a cluster's point-in-time recovery settings and recovery
+/// window. You can recover a cluster to any point from
+/// earliestRecoverableTime to the current time. For a DELETING or DELETED
+/// cluster, that range ends at deletionTime . After you delete a cluster,
+/// you can recover it until recoverableUntil .
+pub struct RecoveryDetails {
+  /// The earliest point in time that you can recover the cluster to. Absent
+  /// when recoveryPeriodInDays is 0, and absent until the cluster first
+  /// becomes ACTIVE .
+  pub earliest_recoverable_time: Time? = None
+  /// The number of days that you can recover the cluster to an earlier point
+  /// in time. A value of 0 means that the cluster is opted out of
+  /// point-in-time recovery.
+  pub recovery_period_in_days: Int? = None
+  /// The time until which you can restore a deleted cluster: its deletion
+  /// time plus its recovery period. After this time, Aurora DSQL permanently
+  /// deletes the cluster. Present only when the status is DELETING or DELETED
+  /// and the cluster can still be recovered.
+  pub recoverable_until: Time? = None
 }
 
 /// The resource could not be found.
@@ -567,6 +728,18 @@ pub struct ThrottlingException {
   pub retry_after_seconds: Int? = None
 }
 
+/// Specifies a point in time to nanosecond precision, as a number of whole
+/// seconds since the Unix epoch (1970-01-01T00:00:00Z) plus a number of
+/// nanoseconds within that second. Use it when you need finer precision
+/// than a timestamp.
+pub struct Timespec {
+  /// The number of whole seconds since the Unix epoch (1970-01-01T00:00:00Z).
+  /// The maximum value is 9999-12-31T23:59:59Z.
+  pub seconds: Int? = None
+  /// The number of nanoseconds after seconds . The default is 0.
+  pub nanoseconds: Int? = None
+}
+
 pub struct UntagResourceInput {
   /// The ARN of the resource from which to remove tags.
   pub resource_arn: Str? = None
@@ -595,6 +768,10 @@ pub struct UpdateClusterInput {
   /// The new multi-Region cluster configuration settings to be applied during
   /// an update operation.
   pub multi_region_properties: MultiRegionProperties? = None
+  /// The number of days that you can recover the cluster to an earlier point
+  /// in time. To opt the cluster out of point-in-time recovery, specify 0. If
+  /// you omit this parameter, the recovery period doesn't change.
+  pub recovery_period_in_days: Int? = None
   /// The complete set of metric groups to enable for advanced monitoring on
   /// the cluster. This list replaces the current set, so any metric group
   /// that you don't include is disabled. To disable all metric groups,

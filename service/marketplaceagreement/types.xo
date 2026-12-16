@@ -99,6 +99,8 @@ pub enum AcceptedTerm {
   FixedUpfrontPricingTerm(value: FixedUpfrontPricingTerm)
   VariablePaymentTerm(value: VariablePaymentTerm)
   NetPaymentTerm(value: NetPaymentTerm)
+  DiscountPricingTerm(value: DiscountPricingTerm)
+  CommitmentTerm(value: CommitmentTerm)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -341,6 +343,7 @@ pub enum AgreementEntitlementStatusReasonCode: Str {
   AgreementInactive = "AGREEMENT_INACTIVE"
   AgreementActive = "AGREEMENT_ACTIVE"
   ProductRestricted = "PRODUCT_RESTRICTED"
+  DeprovisioningInProgress = "DEPROVISIONING_IN_PROGRESS"
   Unknown(value: Str)
 }
 
@@ -405,6 +408,8 @@ pub enum AgreementRequestTerm {
   FixedUpfrontPricingTerm(value: FixedUpfrontPricingTerm)
   VariablePaymentTerm(value: VariablePaymentTerm)
   NetPaymentTerm(value: NetPaymentTerm)
+  DiscountPricingTerm(value: DiscountPricingTerm)
+  CommitmentTerm(value: CommitmentTerm)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -759,6 +764,9 @@ pub struct BuyerAgreementApprovalPlan {
   /// The approval levels of the plan, in the order they are evaluated.
   /// Approvers at a level can act only after the previous level is approved.
   pub levels: List[BuyerAgreementApprovalPlanLevel]? = None
+  /// The approval policy that requires this approval plan, and the approval
+  /// rules in it that matched the agreement request.
+  pub policy_source: BuyerAgreementApprovalPolicySource? = None
 }
 
 /// A group of approvers and the number of approvals the group requires.
@@ -787,6 +795,28 @@ pub struct BuyerAgreementApprovalPlanLevel {
   pub name: Str? = None
   /// The group of approvers at this level.
   pub groups: List[BuyerAgreementApprovalPlanGroup]? = None
+}
+
+/// An approval rule in an approval policy.
+pub struct BuyerAgreementApprovalPolicyRule {
+  /// The name of the approval rule, as defined in the approval policy.
+  pub name: Str? = None
+}
+
+/// The approval policy, and the approval rules in it that matched the
+/// agreement request, that require an approval plan. One approval plan can
+/// come from several matched rules. Rules that use the same approval chain
+/// share one approval plan.
+pub struct BuyerAgreementApprovalPolicySource {
+  /// The identifier of the approval policy, a ProcurementPolicy entity in the
+  /// AWS Marketplace Catalog API.
+  pub approval_policy_id: Str? = None
+  /// The revision of the approval policy that was evaluated for the agreement
+  /// request.
+  pub approval_policy_revision: Int? = None
+  /// The approval rules in the approval policy that matched the agreement
+  /// request and require this approval plan.
+  pub matched_rules: List[BuyerAgreementApprovalPolicyRule]? = None
 }
 
 /// The rejection decision for an agreement approval.
@@ -950,6 +980,23 @@ pub struct ChargeSummary {
   pub invoicing_entity: InvoicingEntity? = None
 }
 
+/// Defines the total pre-tax amount that the acceptor commits to spend over
+/// the duration of the agreement. Charges under the other accepted terms
+/// count toward the commitment. If those charges' total is less than the
+/// commitment by the end of the agreement, the acceptor is billed for the
+/// difference.
+pub struct CommitmentTerm {
+  /// Type of the term.
+  pub type_value: Str? = None
+  /// The unique identifier for the term.
+  pub id: Str? = None
+  /// The total amount committed for the duration of the agreement, before
+  /// tax, in the currency given by currencyCode .
+  pub total_amount: Str? = None
+  /// The currency of the committed pre-tax amount.
+  pub currency_code: Str? = None
+}
+
 /// Defines a prepaid payment model that allows buyers to configure the
 /// entitlements they want to purchase and the duration.
 pub struct ConfigurableUpfrontPricingTerm {
@@ -1103,7 +1150,7 @@ pub struct DescribeAgreementOutput {
   /// (FDAs).
   pub acceptance_time: Time? = None
   /// The type of agreement. Values are PurchaseAgreement or
-  /// VendorInsightsAgreement .
+  /// PrincipalPurchaseAgreement .
   pub agreement_type: Str? = None
   /// The estimated cost of the agreement.
   pub estimated_charges: EstimatedCharges? = None
@@ -1148,6 +1195,59 @@ pub struct Dimension {
   /// whereas the Configuration section will define the actual dimensions,
   /// prices, and units the buyer has chosen to accept.
   pub dimension_value: Int? = None
+}
+
+/// The discount for one dimension.
+pub struct DimensionDiscount {
+  /// The key of the dimension that the discount applies to.
+  pub dimension_key: Str? = None
+  /// The discount percentage, from 0 to 100 with up to two decimal places
+  /// (for example, 30.00 ).
+  pub discount_percentage: Str? = None
+}
+
+/// The scope of a discount rule.
+pub struct DiscountAppliesTo {
+  /// The products that the discount rule applies to.
+  pub products: List[DiscountProduct]? = None
+}
+
+/// The discounts of a PrincipalPurchaseAgreement . Each discount rule
+/// applies percentage discounts to dimensions of one or more products. The
+/// discount applies to the price of the offer that the buyer buys each
+/// product through (the base offer). If no rule covers a dimension, its
+/// price isn't discounted.
+pub struct DiscountPricingTerm {
+  /// Type of the term.
+  pub type_value: Str? = None
+  /// The unique identifier for the term.
+  pub id: Str? = None
+  /// The discount rules of the term. If more than one rule covers the same
+  /// product and dimension pair, the largest discount percentage among them
+  /// applies.
+  pub discounts: List[DiscountRule]? = None
+}
+
+/// A product that a discount rule applies to.
+pub struct DiscountProduct {
+  /// The unique identifier of the product.
+  pub id: Str? = None
+}
+
+/// A discount rule that applies per-dimension discounts to a set of
+/// products.
+pub struct DiscountRule {
+  /// The products that the discount rule applies to.
+  pub applies_to: DiscountAppliesTo? = None
+  /// The discount percentage for each dimension that the rule covers.
+  pub dimension_discounts: List[DimensionDiscount]? = None
+  /// Whether price protection applies to the rule. Price protection covers
+  /// whole products rather than only the discounted dimensions. When Enabled
+  /// , the base-offer price at acceptance becomes the maximum price for every
+  /// dimension that the base offer prices at acceptance, including dimensions
+  /// that no rule discounts. A later price increase doesn't apply to those
+  /// dimensions, and a later price decrease does.
+  pub price_protection: PriceProtection? = None
 }
 
 /// Includes the list of references to legal resources proposed by the
@@ -1267,22 +1367,18 @@ pub struct Entitlement {
 pub struct EstimatedCharges {
   /// Defines the currency code for the charge.
   pub currency_code: Str? = None
-  /// The total known amount customer has to pay across the lifecycle of the
-  /// agreement. This is the total contract value if accepted terms contain
-  /// ConfigurableUpfrontPricingTerm or FixedUpfrontPricingTerm . In the case
-  /// of pure contract pricing, this will be the total value of the contract.
-  /// In the case of contracts with consumption pricing, this will only
-  /// include the committed value and not include any overages that occur. If
-  /// the accepted terms contain PaymentScheduleTerm , it will be the total
-  /// payment schedule amount. This occurs when flexible payment schedule is
-  /// used, and is the sum of all invoice charges in the payment schedule. In
-  /// case a customer has amended an agreement, by purchasing more units of
-  /// any dimension, this will include both the original cost as well as the
-  /// added cost incurred due to addition of new units. This is 0 if the
-  /// accepted terms contain UsageBasedPricingTerm without
-  /// ConfigurableUpfrontPricingTerm or RecurringPaymentTerm . This occurs for
-  /// usage-based pricing (such as SaaS metered or AMI/container hourly or
-  /// monthly), because the exact usage is not known upfront.
+  /// The total known pre-tax amount the customer has to pay across the
+  /// lifecycle of the agreement. This is the sum of the upfront and scheduled
+  /// charges across the agreement's revisions, such as those under
+  /// ConfigurableUpfrontPricingTerm , FixedUpfrontPricingTerm , and
+  /// PaymentScheduleTerm . If the accepted terms contain VariablePaymentTerm
+  /// , this sum also includes that term's maxTotalChargeAmount , which is the
+  /// maximum possible charge via payment requests, not an actual scheduled or
+  /// upfront charge. If the accepted terms contain CommitmentTerm , the
+  /// agreement value is the greater of that sum and the commitment's
+  /// totalAmount . The agreement value doesn't include charges under
+  /// UsageBasedPricingTerm or RecurringPaymentTerm , because their value
+  /// isn't specified upfront.
   pub agreement_value: Str? = None
 }
 
@@ -1477,6 +1573,8 @@ pub struct GetAgreementPaymentRequestOutput {
   pub name: Str? = None
   /// The detailed description of the payment request, if provided.
   pub description: Str? = None
+  /// The description included on the invoice for the payment request.
+  pub invoice_description: Str? = None
   /// The unique identifier of the charge created after the payment request is
   /// approved. This field is only present for approved payment requests and
   /// follows the pattern ch-[a-zA-Z0-9]+ .
@@ -1485,6 +1583,8 @@ pub struct GetAgreementPaymentRequestOutput {
   pub charge_amount: Str? = None
   /// The currency code for the charge amount.
   pub currency_code: Str? = None
+  /// The unique identifier of the invoice generated for the payment request.
+  pub invoice_id: Str? = None
   /// The date and time when the payment request was created.
   pub created_at: Time? = None
   /// The date and time when the payment request was last updated.
@@ -1954,6 +2054,7 @@ pub enum OfferVisibilityScope: Str {
 pub enum PaymentRequestApprovalStrategy: Str {
   AutoApproveOnExpiration = "AUTO_APPROVE_ON_EXPIRATION"
   WaitForApproval = "WAIT_FOR_APPROVAL"
+  AutoApproveOnCreation = "AUTO_APPROVE_ON_CREATION"
   Unknown(value: Str)
 }
 
@@ -1987,6 +2088,8 @@ pub struct PaymentRequestSummary {
   pub charge_amount: Str? = None
   /// The currency code for the charge amount.
   pub currency_code: Str? = None
+  /// The unique identifier of the invoice generated for the payment request.
+  pub invoice_id: Str? = None
   /// The date and time when the payment request was created.
   pub created_at: Time? = None
   /// The date and time when the payment request was last updated.
@@ -2066,6 +2169,12 @@ pub enum PriceIncrease {
   Unknown(tag: Str)
 }
 
+pub enum PriceProtection: Str {
+  Enabled = "Enabled"
+  Disabled = "Disabled"
+  Unknown(value: Str)
+}
+
 /// Monetary amounts associated with an invoice line item group.
 pub struct PricingCurrencyAmount {
   /// The monetary amount before tax.
@@ -2110,14 +2219,19 @@ pub struct ProcurementToolApproverOutcome {
 
 /// A summary of the proposal received from the proposer.
 pub struct ProposalSummary {
-  /// The list of resources involved in the agreement.
+  /// The list of resources involved in the agreement. The list is empty for a
+  /// PrincipalPurchaseAgreement , which covers no resources.
   pub resources: List[Resource]? = None
-  /// The unique identifier of the offer in AWS Marketplace.
+  /// The unique identifier of the offer in AWS Marketplace. This field is
+  /// present only for a PurchaseAgreement .
   pub offer_id: Str? = None
   /// A unique identifier for the offer set containing this offer. All
   /// agreements created from offers in this set include this identifier as
-  /// context.
+  /// context. This field is present only for a PurchaseAgreement .
   pub offer_set_id: Str? = None
+  /// The unique identifier of the principal offer that the agreement comes
+  /// from. This field is present only for a PrincipalPurchaseAgreement .
+  pub principal_offer_id: Str? = None
 }
 
 /// Details of the party proposing the agreement terms,. This is commonly
@@ -2397,10 +2511,13 @@ pub struct SearchAgreementsInput {
   pub catalog: Str? = None
   /// The filter name and value pair used to return a specific list of
   /// results. The following filters are supported: ResourceIdentifier – The
-  /// unique identifier of the resource. ResourceType – Type of the
-  /// resource, which is the product ( AmiProduct , ContainerProduct ,
-  /// SaaSProduct , ProfessionalServicesProduct , or MachineLearningProduct ).
-  /// PartyType – The party type of the caller. Use Proposer or Acceptor .
+  /// unique identifier of the resource. This filter is supported for a
+  /// PurchaseAgreement , not for a PrincipalPurchaseAgreement . ResourceType
+  /// – Type of the resource, which is the product ( AmiProduct ,
+  /// ContainerProduct , SaaSProduct , ProfessionalServicesProduct , or
+  /// MachineLearningProduct ). This filter is supported for a
+  /// PurchaseAgreement , not for a PrincipalPurchaseAgreement . PartyType –
+  /// The party type of the caller. Use Proposer or Acceptor .
   /// AcceptorAccountId – The AWS account ID of the party accepting the
   /// agreement terms. OfferId – The unique identifier of the offer in which
   /// the terms are registered in the agreement token. Status – The current
@@ -2415,34 +2532,41 @@ pub struct SearchAgreementsInput {
   /// filter agreements with a date before the lastUpdateTime of an agreement.
   /// AfterLastUpdateTime – A date used to filter agreements with a date
   /// after the lastUpdateTime of an agreement. AgreementType – The type of
-  /// agreement. Supported value includes PurchaseAgreement . OfferSetId – A
-  /// unique identifier for the offer set containing this offer. All
-  /// agreements created from offers in this set include this identifier as
-  /// context. EndTimeBehaviorType – What happens to the agreement when it
-  /// reaches its end date. Values include RENEW , REPLACE , and EXPIRE .
-  /// EndTimeBehaviorReasonCode – The reason why the agreement doesn't renew
-  /// at its end date. Values include PROPOSER_RENEW_OPTED_OUT ,
-  /// ACCEPTOR_RENEW_OPTED_OUT , NO_RENEWAL_TERM , and RENEWAL_LIMIT_EXHAUSTED
-  /// . InitialAgreementId – The unique identifier of the very first
-  /// agreement in a chain of related agreements. Use this filter to return
-  /// every agreement in the same chain. LicenseArn – The Amazon Resource
-  /// Name (ARN) of the AWS License Manager license associated with an
-  /// entitlement granted by the agreement. IncludesContactOfType – The type
-  /// of contact information on file for the agreement. Supported value
-  /// includes ACCEPTOR . A proposer can use any combination of the preceding
-  /// filters along with AgreementType , which is required. The following
-  /// filter combinations are supported when the PartyType is Acceptor :
-  /// AgreementType AgreementType + Status AgreementType + EndTime
-  /// AgreementType + Status + EndTime AgreementType + ResourceIdentifier
-  /// AgreementType + ResourceIdentifier + EndTime AgreementType +
-  /// ResourceIdentifier + Status AgreementType + ResourceIdentifier + Status
-  /// + EndTime AgreementType + ResourceType AgreementType + ResourceType +
-  /// EndTime AgreementType + OfferId AgreementType + OfferId + EndTime
-  /// AgreementType + OfferId + Status AgreementType + OfferId + Status +
-  /// EndTime AgreementType + OfferSetId AgreementType + OfferSetId + EndTime
-  /// AgreementType + OfferSetId + Status AgreementType + OfferSetId + Status
-  /// + EndTime To filter by EndTime , you can use BeforeEndTime ,
-  /// AfterEndTime , or both.
+  /// agreement. Supported values include PurchaseAgreement and
+  /// PrincipalPurchaseAgreement . OfferSetId – A unique identifier for the
+  /// offer set containing this offer. All agreements created from offers in
+  /// this set include this identifier as context. EndTimeBehaviorType –
+  /// What happens to the agreement when it reaches its end date. Values
+  /// include RENEW , REPLACE , and EXPIRE . EndTimeBehaviorReasonCode – The
+  /// reason why the agreement doesn't renew at its end date. Values include
+  /// PROPOSER_RENEW_OPTED_OUT , ACCEPTOR_RENEW_OPTED_OUT , NO_RENEWAL_TERM ,
+  /// and RENEWAL_LIMIT_EXHAUSTED . InitialAgreementId – The unique
+  /// identifier of the very first agreement in a chain of related agreements.
+  /// Use this filter to return every agreement in the same chain. LicenseArn
+  /// – The Amazon Resource Name (ARN) of the AWS License Manager license
+  /// associated with an entitlement granted by the agreement.
+  /// IncludesContactOfType – The type of contact information on file for
+  /// the agreement. Supported value includes ACCEPTOR . The PartyType filter
+  /// is required. If you omit AgreementType , the search returns
+  /// PurchaseAgreement agreements. When the PartyType is Proposer , you can
+  /// use any combination of the preceding filters that the requested
+  /// agreement type supports. The following filter combinations are supported
+  /// when the PartyType is Acceptor and the AgreementType is
+  /// PurchaseAgreement : AgreementType AgreementType + Status AgreementType +
+  /// EndTime AgreementType + Status + EndTime AgreementType +
+  /// ResourceIdentifier AgreementType + ResourceIdentifier + EndTime
+  /// AgreementType + ResourceIdentifier + Status AgreementType +
+  /// ResourceIdentifier + Status + EndTime AgreementType + ResourceType
+  /// AgreementType + ResourceType + EndTime AgreementType + OfferId
+  /// AgreementType + OfferId + EndTime AgreementType + OfferId + Status
+  /// AgreementType + OfferId + Status + EndTime AgreementType + OfferSetId
+  /// AgreementType + OfferSetId + EndTime AgreementType + OfferSetId + Status
+  /// AgreementType + OfferSetId + Status + EndTime The following filter
+  /// combinations are supported when the PartyType is Acceptor and the
+  /// AgreementType is PrincipalPurchaseAgreement : AgreementType
+  /// AgreementType + Status AgreementType + EndTime AgreementType + Status +
+  /// EndTime To filter by EndTime , you can use BeforeEndTime , AfterEndTime
+  /// , or both.
   pub filters: List[Filter]? = None
   /// An object that contains the SortBy and SortOrder attributes. For
   /// SearchAgreements , SortBy supports EndTime for both party types, and
@@ -2527,6 +2651,9 @@ pub struct SendAgreementPaymentRequestInput {
   /// An optional detailed description of the payment request (1-2000
   /// characters).
   pub description: Str? = None
+  /// An optional description to include on the invoice generated for the
+  /// payment request.
+  pub invoice_description: Str? = None
 }
 
 pub struct SendAgreementPaymentRequestOutput {
@@ -2541,6 +2668,8 @@ pub struct SendAgreementPaymentRequestOutput {
   pub name: Str? = None
   /// The detailed description of the payment request, if provided.
   pub description: Str? = None
+  /// The description included on the invoice for the payment request.
+  pub invoice_description: Str? = None
   /// The amount being charged to the buyer.
   pub charge_amount: Str? = None
   /// The currency code for the charge amount (e.g., USD ).
@@ -2853,6 +2982,11 @@ pub struct VariablePaymentTerm {
   /// Additional parameters specified by the acceptor while accepting the
   /// term.
   pub configuration: VariablePaymentTermConfiguration? = None
+  /// The payment request approval strategies that the proposer allows
+  /// acceptors to select when accepting the term. Supported values are
+  /// AUTO_APPROVE_ON_EXPIRATION , WAIT_FOR_APPROVAL , and
+  /// AUTO_APPROVE_ON_CREATION .
+  pub payment_request_approval_strategies: List[PaymentRequestApprovalStrategy]? = None
 }
 
 /// Additional parameters specified by the acceptor while accepting the

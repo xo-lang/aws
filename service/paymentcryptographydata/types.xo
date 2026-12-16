@@ -464,6 +464,11 @@ pub struct EncryptDataOutput {
   pub key_check_value: Str? = None
   /// The encrypted ciphertext.
   pub cipher_text: Str? = None
+  /// This is the random value used to derive the data session key. Amazon Web
+  /// Services Payment Cryptography returns it only when EncryptionAttributes
+  /// is ZkaEncrypt . If you provided a RandomValue in the request, this is
+  /// the same value.
+  pub random_value: Str? = None
 }
 
 /// Parameters that are required to perform encryption and decryption
@@ -473,6 +478,8 @@ pub enum EncryptionDecryptionAttributes {
   Asymmetric(value: AsymmetricEncryptionAttributes)
   Dukpt(value: DukptEncryptionAttributes)
   Emv(value: EmvEncryptionAttributes)
+  ZkaEncrypt(value: ZkaEncryptAttributes)
+  ZkaDecrypt(value: ZkaDecryptAttributes)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -634,7 +641,17 @@ pub struct GenerateMacInput {
   /// The attributes and data values to use for MAC generation within Amazon
   /// Web Services Payment Cryptography.
   pub generation_attributes: MacAttributes? = None
-  /// The length of a MAC under generation.
+  /// The length of a MAC under generation. The unit and valid values depend
+  /// on the MAC algorithm: ISO9797_ALGORITHM1 , ISO9797_ALGORITHM3 , and CMAC
+  /// with a TDES key: 8 or 16 hexadecimal characters. CMAC with an AES key:
+  /// 8, 16, or 32 hexadecimal characters. AS2805_4_1 : 8 hexadecimal
+  /// characters. DukptCmac , DukptIso9797Algorithm1 , and
+  /// DukptIso9797Algorithm3 : TDES working key: 8 or 16 hexadecimal
+  /// characters. AES working key: 8, 16, or 32 hexadecimal characters. EmvMac
+  /// : 4 or 8 bytes. ZkaGenerate : 8 or 16 hexadecimal characters. HMAC: this
+  /// value is currently ignored. The MAC is always the full output of the
+  /// hash algorithm: 56, 64, 96, or 128 hexadecimal characters for SHA-224,
+  /// SHA-256, SHA-384, or SHA-512.
   pub mac_length: Int? = None
 }
 
@@ -650,6 +667,11 @@ pub struct GenerateMacOutput {
   /// The MAC cryptogram generated within Amazon Web Services Payment
   /// Cryptography.
   pub mac: Str? = None
+  /// This is the random value used to derive the MAC session key. Amazon Web
+  /// Services Payment Cryptography returns it only when GenerationAttributes
+  /// is ZkaGenerate . If you provided a RandomValue in the request, this is
+  /// the same value.
+  pub random_value: Str? = None
 }
 
 pub struct GeneratePinDataInput {
@@ -811,6 +833,14 @@ pub enum IncomingKeyMaterial {
   Unknown(tag: Str)
 }
 
+/// Parameter information to use an incoming PEK derived from a DK (ZKA)
+/// key.
+pub struct IncomingZkaPekDerivationAttributes {
+  /// The random value that you receive from the sending party to derive the
+  /// incoming PIN block session key.
+  pub random_value: Str? = None
+}
+
 /// The request processing has failed because of an unknown error,
 /// exception, or failure.
 pub struct InternalServerException {
@@ -834,6 +864,14 @@ pub struct KekValidationResponse {
   /// The random key send value received from the initiating node to generate
   /// a KEK validation response.
   pub random_key_send: Str? = None
+}
+
+pub enum KeyCheckValueAlgorithm: Str {
+  Cmac = "CMAC"
+  AnsiX924 = "ANSI_X9_24"
+  Hmac = "HMAC"
+  Sha1 = "SHA_1"
+  Unknown(value: Str)
 }
 
 pub enum KeyDerivationFunction: Str {
@@ -899,6 +937,25 @@ pub struct MacAlgorithmEmv {
   pub session_key_derivation_value: SessionKeyDerivationValue? = None
 }
 
+/// Parameters required for DK (ZKA) MAC generation.
+pub struct MacAlgorithmZkaGenerate {
+  /// The encryption algorithm for MAC generation.
+  pub algorithm: ZkaMacAlgorithm? = None
+  /// The random value to derive the MAC session key. If no value is provided,
+  /// Amazon Web Services Payment Cryptography generates one and returns it in
+  /// the response.
+  pub random_value: Str? = None
+}
+
+/// Parameters required for DK (ZKA) MAC verification.
+pub struct MacAlgorithmZkaVerify {
+  /// The encryption algorithm for MAC verification.
+  pub algorithm: ZkaMacAlgorithm? = None
+  /// The random value that you receive from the generating party to derive
+  /// the MAC session key.
+  pub random_value: Str? = None
+}
+
 /// Parameters that are required for DUKPT, HMAC, or EMV MAC generation or
 /// verification.
 pub enum MacAttributes {
@@ -907,6 +964,8 @@ pub enum MacAttributes {
   DukptIso9797Algorithm1(value: MacAlgorithmDukpt)
   DukptIso9797Algorithm3(value: MacAlgorithmDukpt)
   DukptCmac(value: MacAlgorithmDukpt)
+  ZkaGenerate(value: MacAlgorithmZkaGenerate)
+  ZkaVerify(value: MacAlgorithmZkaVerify)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
 }
@@ -946,6 +1005,15 @@ pub enum OutgoingKeyMaterial {
 pub struct OutgoingTr31KeyBlock {
   /// The keyARN of the KEK used to wrap the transaction key.
   pub wrapping_key_identifier: Str? = None
+}
+
+/// Parameter information to use an outgoing PEK derived from a DK (ZKA)
+/// key. Amazon Web Services Payment Cryptography generates the random value
+/// for the derivation and returns it in the response.
+pub struct OutgoingZkaPekDerivationAttributes {
+  /// Amazon Web Services Payment Cryptography generates this value. You can't
+  /// specify it.
+  pub random_value: Str? = None
 }
 
 pub enum PaddingType: Str {
@@ -1232,7 +1300,7 @@ pub struct TranslateKeyMaterialInput {
   pub outgoing_key_material: OutgoingKeyMaterial? = None
   /// The key check value (KCV) algorithm used for calculating the KCV of the
   /// derived key.
-  pub key_check_value_algorithm: Str? = None
+  pub key_check_value_algorithm: KeyCheckValueAlgorithm? = None
 }
 
 pub struct TranslateKeyMaterialOutput {
@@ -1242,13 +1310,13 @@ pub struct TranslateKeyMaterialOutput {
 
 pub struct TranslatePinDataInput {
   /// The keyARN of the encryption key under which incoming PIN block data is
-  /// encrypted. This key type can be PEK or BDK. For dynamic keys, it is the
-  /// keyARN of KEK of the TR-31 wrapped PEK. For ECDH, it is the keyARN of
-  /// the asymmetric ECC key.
+  /// encrypted. This key type can be PEK, BDK, or DK (ZKA) key. For dynamic
+  /// keys, it is the keyARN of KEK of the TR-31 wrapped PEK. For ECDH, it is
+  /// the keyARN of the asymmetric ECC key.
   pub incoming_key_identifier: Str? = None
   /// The keyARN of the encryption key for encrypting outgoing PIN block data.
-  /// This key type can be PEK or BDK. For ECDH, it is the keyARN of the
-  /// asymmetric ECC key.
+  /// This key type can be PEK, BDK, or DK (ZKA) key. For ECDH, it is the
+  /// keyARN of the asymmetric ECC key.
   pub outgoing_key_identifier: Str? = None
   /// The format of the incoming PIN block data for translation within Amazon
   /// Web Services Payment Cryptography.
@@ -1274,6 +1342,14 @@ pub struct TranslatePinDataInput {
   /// The attributes and values to use for incoming AS2805 encryption key for
   /// PIN block translation.
   pub incoming_as2805_attributes: As2805PekDerivationAttributes? = None
+  /// The attributes and values to use for incoming DK (ZKA) key for PIN block
+  /// translation. These attributes are required when the incoming key is a DK
+  /// (ZKA) key, and you can't use them with any other incoming key.
+  pub incoming_zka_attributes: IncomingZkaPekDerivationAttributes? = None
+  /// The attributes and values to use for outgoing DK (ZKA) key after PIN
+  /// block translation. These attributes are optional, and you can use them
+  /// only when the outgoing key is a DK (ZKA) key.
+  pub outgoing_zka_attributes: OutgoingZkaPekDerivationAttributes? = None
 }
 
 pub struct TranslatePinDataOutput {
@@ -1287,6 +1363,10 @@ pub struct TranslatePinDataOutput {
   /// that a key has changed. Amazon Web Services Payment Cryptography
   /// computes the KCV according to the CMAC specification.
   pub key_check_value: Str? = None
+  /// This is the random value used to derive the outgoing PIN block session
+  /// key. Amazon Web Services Payment Cryptography returns it only when the
+  /// outgoing key is a DK (ZKA) key.
+  pub random_value: Str? = None
 }
 
 /// Parameters that are required for translation between ISO9564 PIN block
@@ -1341,8 +1421,16 @@ pub struct ValidationExceptionField {
 /// This request failed verification.
 pub struct VerificationFailedException {
   /// The reason for the exception.
-  pub reason: Str? = None
+  pub reason: VerificationFailedReason? = None
   pub message: Str? = None
+}
+
+pub enum VerificationFailedReason: Str {
+  InvalidMac = "INVALID_MAC"
+  InvalidPin = "INVALID_PIN"
+  InvalidValidationData = "INVALID_VALIDATION_DATA"
+  InvalidAuthRequestCryptogram = "INVALID_AUTH_REQUEST_CRYPTOGRAM"
+  Unknown(value: Str)
 }
 
 pub struct VerifyAuthRequestCryptogramInput {
@@ -1426,7 +1514,18 @@ pub struct VerifyMacInput {
   /// The attributes and data values to use for MAC verification within Amazon
   /// Web Services Payment Cryptography.
   pub verification_attributes: MacAttributes? = None
-  /// The length of the MAC.
+  /// The length of the MAC. The unit and valid values depend on the MAC
+  /// algorithm: ISO9797_ALGORITHM1 , ISO9797_ALGORITHM3 , and CMAC with a
+  /// TDES key: 8 or 16 hexadecimal characters. CMAC with an AES key: 8, 16,
+  /// or 32 hexadecimal characters. AS2805_4_1 : 8 hexadecimal characters.
+  /// DukptCmac , DukptIso9797Algorithm1 , and DukptIso9797Algorithm3 : TDES
+  /// working key: 8 or 16 hexadecimal characters. AES working key: 8, 16, or
+  /// 32 hexadecimal characters. EmvMac : 4 or 8 bytes. ZkaVerify : 8 or 16
+  /// hexadecimal characters. HMAC: this value is currently ignored. Mac must
+  /// be the full output of the hash algorithm: 56, 64, 96, or 128 hexadecimal
+  /// characters for SHA-224, SHA-256, SHA-384, or SHA-512. For
+  /// ISO9797_ALGORITHM1 , ISO9797_ALGORITHM3 , CMAC , and ZkaVerify , the
+  /// number of hexadecimal characters in Mac must equal this value.
   pub mac_length: Int? = None
 }
 
@@ -1464,7 +1563,15 @@ pub struct VerifyPinDataInput {
   /// length. The ISO_Format_3 PIN block format is the same as ISO_Format_0
   /// except that the fill digits are random values from 10 to 15.
   pub pin_block_format: PinBlockFormatForPinData? = None
-  /// The length of PIN being verified.
+  /// The length of PIN being verified. This value can be from 4 to 12 digits.
+  /// If you do not specify this parameter, the entire PIN length that is
+  /// protected by the offset value is validated. If you want to validate only
+  /// a part of the PIN, use the PinDataLength parameter. For example, if
+  /// PinDataLength is set to 4 but the actual PIN is 6 digits, only the
+  /// rightmost 4 digits are validated and 2 digits are not checked. You might
+  /// do this intentionally if the cardholder PIN is 6 digits but the incoming
+  /// PIN is only 4 digits, such as when the incoming network or merchant only
+  /// supports a 4-digit PIN.
   pub pin_data_length: Int? = None
   /// The attributes and values for the DUKPT encrypted PIN block data.
   pub dukpt_attributes: DukptAttributes? = None
@@ -1563,7 +1670,7 @@ pub struct WrappedKey {
   /// highest order bytes of the encrypted result. For AES keys, the KCV is
   /// computed using a CMAC algorithm where the input data is 16 bytes of zero
   /// and retaining the 3 highest order bytes of the encrypted result.
-  pub key_check_value_algorithm: Str? = None
+  pub key_check_value_algorithm: KeyCheckValueAlgorithm? = None
 }
 
 /// Parameter information of a WrappedKeyBlock for encryption key exchange.
@@ -1572,6 +1679,13 @@ pub enum WrappedKeyMaterial {
   DiffieHellmanSymmetricKey(value: EcdhDerivationAttributes)
   /// A member this client does not know (a newer service's).
   Unknown(tag: Str)
+}
+
+pub enum WrappedKeyMaterialFormat: Str {
+  KeyCryptogram = "KEY_CRYPTOGRAM"
+  Tr31KeyBlock = "TR31_KEY_BLOCK"
+  Tr34KeyBlock = "TR34_KEY_BLOCK"
+  Unknown(value: Str)
 }
 
 /// The parameter information of the outgoing wrapped key block.
@@ -1585,5 +1699,43 @@ pub struct WrappedWorkingKey {
   /// Cryptography User Guide .
   pub key_check_value: Str? = None
   /// The key block format of the wrapped key.
-  pub wrapped_key_material_format: Str? = None
+  pub wrapped_key_material_format: WrappedKeyMaterialFormat? = None
+}
+
+/// Parameters that are required to decrypt ciphertext using a DK (ZKA) key.
+pub struct ZkaDecryptAttributes {
+  /// The block cipher method to use for decryption.
+  pub mode: ZkaEncryptionMode? = None
+  /// The random value that you receive from the encrypting party to derive
+  /// the data session key.
+  pub random_value: Str? = None
+  /// An input used to provide the initial state. This value must be 16
+  /// hexadecimal characters. If no value is provided, Amazon Web Services
+  /// Payment Cryptography defaults it to zero.
+  pub initialization_vector: Str? = None
+}
+
+/// Parameters that are required to encrypt plaintext data using a DK (ZKA)
+/// key.
+pub struct ZkaEncryptAttributes {
+  /// The block cipher method to use for encryption.
+  pub mode: ZkaEncryptionMode? = None
+  /// The random value to derive the data session key. If no value is
+  /// provided, Amazon Web Services Payment Cryptography generates one and
+  /// returns it in the response.
+  pub random_value: Str? = None
+  /// An input used to provide the initial state. This value must be 16
+  /// hexadecimal characters. If no value is provided, Amazon Web Services
+  /// Payment Cryptography defaults it to zero.
+  pub initialization_vector: Str? = None
+}
+
+pub enum ZkaEncryptionMode: Str {
+  Cbc = "CBC"
+  Unknown(value: Str)
+}
+
+pub enum ZkaMacAlgorithm: Str {
+  Iso9797Algorithm3 = "ISO9797_ALGORITHM3"
+  Unknown(value: Str)
 }

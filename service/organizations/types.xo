@@ -12,6 +12,14 @@ pub struct AcceptHandshakeRequest {
   /// handshake ID string requires "h-" followed by from 8 to 32 lowercase
   /// letters or digits.
   pub handshake_id: Str? = None
+  /// The one-time passcode that we sent to the primary email address of the
+  /// invited account. Required only when the handshake's Resources includes a
+  /// VERIFICATION_METHOD entry with the value ONE_TIME_PASSCODE . If you
+  /// requested a new passcode, specify the most recent one. If you specify
+  /// this parameter for a handshake that doesn't require a passcode, the
+  /// operation fails with ConstraintViolationException and the reason
+  /// ONE_TIME_PASSCODE_NOT_APPLICABLE .
+  pub one_time_passcode: Str? = None
 }
 
 pub struct AcceptHandshakeResponse {
@@ -302,17 +310,20 @@ pub struct ConflictException {
 /// supported payment method is associated with the account. Amazon Web
 /// Services does not support cards issued by financial institutions in
 /// Russia or Belarus. For more information, see Managing your Amazon Web
-/// Services payments . MASTER_ACCOUNT_ADDRESS_DOES_NOT_MATCH_MARKETPLACE:
-/// To create an account in this organization, you first must migrate the
-/// organization's management account to the marketplace that corresponds to
-/// the management account's address. All accounts in an organization must
-/// be associated with the same marketplace.
-/// MASTER_ACCOUNT_MISSING_BUSINESS_LICENSE: Applies only to the Amazon Web
-/// Services Regions in China. To create an organization, the master must
-/// have a valid business license. For more information, contact customer
-/// support. MASTER_ACCOUNT_MISSING_CONTACT_INFO: To complete this
-/// operation, you must first provide a valid contact address and phone
-/// number for the management account. Then try the operation again.
+/// Services payments . INVALID_RESOURCE_STATE: The resource isn't in a
+/// valid state for this request. For example, you can't request a one-time
+/// passcode for a handshake that isn't in the OPEN state.
+/// MASTER_ACCOUNT_ADDRESS_DOES_NOT_MATCH_MARKETPLACE: To create an account
+/// in this organization, you first must migrate the organization's
+/// management account to the marketplace that corresponds to the management
+/// account's address. All accounts in an organization must be associated
+/// with the same marketplace. MASTER_ACCOUNT_MISSING_BUSINESS_LICENSE:
+/// Applies only to the Amazon Web Services Regions in China. To create an
+/// organization, the master must have a valid business license. For more
+/// information, contact customer support.
+/// MASTER_ACCOUNT_MISSING_CONTACT_INFO: To complete this operation, you
+/// must first provide a valid contact address and phone number for the
+/// management account. Then try the operation again.
 /// MASTER_ACCOUNT_NOT_GOVCLOUD_ENABLED: To complete this operation, the
 /// management account must have an associated account in the Amazon Web
 /// Services GovCloud (US-West) Region. For more information, see
@@ -336,18 +347,31 @@ pub struct ConflictException {
 /// MIN_POLICY_TYPE_ATTACHMENT_LIMIT_EXCEEDED: You attempted to detach a
 /// policy from an entity that would cause the entity to have fewer than the
 /// minimum number of policies of a certain type required.
-/// ORGANIZATION_NOT_IN_ALL_FEATURES_MODE: You attempted to perform an
-/// operation that requires the organization to be configured to support all
-/// features. An organization that supports only consolidated billing
-/// features can't perform this operation. OU_DEPTH_LIMIT_EXCEEDED: You
-/// attempted to create an OU tree that is too many levels deep.
-/// OU_NUMBER_LIMIT_EXCEEDED: You attempted to exceed the number of OUs that
-/// you can have in an organization. POLICY_CONTENT_LIMIT_EXCEEDED: You
-/// attempted to create a policy that is larger than the maximum size.
-/// POLICY_NUMBER_LIMIT_EXCEEDED: You attempted to exceed the number of
-/// policies that you can have in an organization.
-/// POLICY_TYPE_ENABLED_FOR_THIS_SERVICE: You attempted to disable service
-/// access before you disabled the policy type (for example,
+/// ONE_TIME_PASSCODE_ATTEMPTS_EXCEEDED: Too many incorrect one-time
+/// passcode attempts. Request a new passcode with ResendOneTimePasscode ,
+/// and then try again. ONE_TIME_PASSCODE_EXPIRED: The one-time passcode
+/// expired. A passcode is valid for 15 minutes. Request a new passcode with
+/// ResendOneTimePasscode , and then try again. ONE_TIME_PASSCODE_INVALID:
+/// The one-time passcode doesn't match. Check the passcode in the most
+/// recent email, and then try again. ONE_TIME_PASSCODE_NOT_APPLICABLE:
+/// One-time passcodes don't apply to this resource.
+/// ONE_TIME_PASSCODE_REQUIRED: This operation requires a one-time passcode.
+/// In the OneTimePasscode parameter, specify the passcode that we sent to
+/// the primary email address of the account.
+/// ONE_TIME_PASSCODE_RESEND_LIMIT_EXCEEDED: You requested the maximum
+/// number of new one-time passcodes for this resource. For next steps, see
+/// the Organizations User Guide . ORGANIZATION_NOT_IN_ALL_FEATURES_MODE:
+/// You attempted to perform an operation that requires the organization to
+/// be configured to support all features. An organization that supports
+/// only consolidated billing features can't perform this operation.
+/// OU_DEPTH_LIMIT_EXCEEDED: You attempted to create an OU tree that is too
+/// many levels deep. OU_NUMBER_LIMIT_EXCEEDED: You attempted to exceed the
+/// number of OUs that you can have in an organization.
+/// POLICY_CONTENT_LIMIT_EXCEEDED: You attempted to create a policy that is
+/// larger than the maximum size. POLICY_NUMBER_LIMIT_EXCEEDED: You
+/// attempted to exceed the number of policies that you can have in an
+/// organization. POLICY_TYPE_ENABLED_FOR_THIS_SERVICE: You attempted to
+/// disable service access before you disabled the policy type (for example,
 /// SECURITYHUB_POLICY). To complete this operation, you must first disable
 /// the policy type. RESPONSIBILITY_TRANSFER_MAX_INBOUND_QUOTA_VIOLATION:
 /// You have exceeded your inbound transfers limit.
@@ -434,6 +458,13 @@ pub enum ConstraintViolationExceptionReason: Str {
   UnmetBillingPrerequisite = "UNMET_BILLING_PREREQUISITE"
   AccountNotActiveForTransferResponsibility = "ACCOUNT_NOT_ACTIVE_FOR_TRANSFER_RESPONSIBILITY"
   TransferResponsibilityUpdateNotAllowed = "TRANSFER_RESPONSIBILITY_UPDATE_NOT_ALLOWED"
+  OneTimePasscodeNotApplicable = "ONE_TIME_PASSCODE_NOT_APPLICABLE"
+  OneTimePasscodeResendLimitExceeded = "ONE_TIME_PASSCODE_RESEND_LIMIT_EXCEEDED"
+  InvalidResourceState = "INVALID_RESOURCE_STATE"
+  OneTimePasscodeRequired = "ONE_TIME_PASSCODE_REQUIRED"
+  OneTimePasscodeInvalid = "ONE_TIME_PASSCODE_INVALID"
+  OneTimePasscodeExpired = "ONE_TIME_PASSCODE_EXPIRED"
+  OneTimePasscodeAttemptsExceeded = "ONE_TIME_PASSCODE_ATTEMPTS_EXCEEDED"
   Unknown(value: Str)
 }
 
@@ -1304,7 +1335,10 @@ pub struct HandshakeResource {
   /// account. ORGANIZATION : ID for an organization. EMAIL : Email address
   /// for the recipient. OWNER_EMAIL : Email address for the sender.
   /// OWNER_NAME : Name of the sender. NOTES : Additional text included by the
-  /// sender for the recipient.
+  /// sender for the recipient. VERIFICATION_METHOD : Verification required to
+  /// accept the handshake. The value ONE_TIME_PASSCODE means the recipient
+  /// must specify a one-time passcode in the OneTimePasscode parameter of
+  /// AcceptHandshake .
   pub type_value: HandshakeResourceType? = None
   /// An array of HandshakeResource objects. When needed, contains additional
   /// details for a handshake. For example, the email address for the sender.
@@ -1326,6 +1360,7 @@ pub enum HandshakeResourceType: Str {
   ManagementAccount = "MANAGEMENT_ACCOUNT"
   ManagementEmail = "MANAGEMENT_EMAIL"
   ManagementName = "MANAGEMENT_NAME"
+  VerificationMethod = "VERIFICATION_METHOD"
   Unknown(value: Str)
 }
 
@@ -2212,6 +2247,14 @@ pub struct MoveAccountRequest {
   pub destination_parent_id: Str? = None
 }
 
+/// You just requested a one-time passcode. You can request a new one after
+/// the time shown in NextPasscodeAvailableAt .
+pub struct OneTimePasscodeResendCooldownException {
+  pub message: Str? = None
+  /// The date and time when you can request the next one-time passcode.
+  pub next_passcode_available_at: Time? = None
+}
+
 /// Contains details about an organization. An organization is a collection
 /// of accounts that are centrally managed together using consolidated
 /// billing, organized hierarchically with organizational units (OUs), and
@@ -2501,6 +2544,20 @@ pub struct RemoveAccountFromOrganizationRequest {
   /// ID for the member account that you want to remove from the organization.
   /// The regex pattern for an account ID string requires exactly 12 digits.
   pub account_id: Str? = None
+}
+
+pub struct ResendOneTimePasscodeRequest {
+  /// The ID of the resource that you want a new one-time passcode for, such
+  /// as a handshake that requires one. The regex pattern for handshake ID
+  /// string requires "h-" followed by from 8 to 32 lowercase letters or
+  /// digits.
+  pub resource_id: Str? = None
+}
+
+pub struct ResendOneTimePasscodeResponse {
+  /// The number of new passcodes that you can still request for this
+  /// resource.
+  pub passcodes_remaining: Int? = None
 }
 
 /// A structure that contains details about a resource policy.

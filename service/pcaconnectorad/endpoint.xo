@@ -4,8 +4,6 @@ use github.com/xo-lang/aws/endpoints
 
 /// The endpoint rule parameters: what `resolve_endpoint` decides on.
 pub struct EndpointParameters {
-  /// The AWS region used to dispatch the request.
-  pub region: Str? = None
   /// When true, use the dual-stack endpoint. If the configured endpoint
   /// does not support dual-stack, dispatching the request MAY return an
   /// error.
@@ -16,6 +14,8 @@ pub struct EndpointParameters {
   pub use_fips: Bool = false
   /// Override the endpoint used to send this request
   pub endpoint: Str? = None
+  /// The AWS region used to dispatch the request.
+  pub region: Str? = None
 }
 
 /// Resolves the endpoint for `params` from the service's endpoint rules.
@@ -37,6 +37,16 @@ pub fn resolve_endpoint(params: EndpointParameters) -> endpoints.Endpoint ! endp
   }
   if let Some(region) = params.region {
     if let Some(partition_result) = endpoints.partition(region) {
+      if partition_result.name == "aws-us-gov" && params.use_fips && !params.use_dual_stack {
+        return Ok(endpoints.Endpoint{
+          url: "https://pca-connector-ad.${region}.${partition_result.dns_suffix}",
+        })
+      }
+      if partition_result.name == "aws-us-gov" && params.use_fips && params.use_dual_stack {
+        return Ok(endpoints.Endpoint{
+          url: "https://pca-connector-ad.${region}.${partition_result.dual_stack_dns_suffix}",
+        })
+      }
       if params.use_fips && params.use_dual_stack {
         if partition_result.supports_fips && partition_result.supports_dual_stack {
           return Ok(endpoints.Endpoint{
@@ -48,7 +58,7 @@ pub fn resolve_endpoint(params: EndpointParameters) -> endpoints.Endpoint ! endp
           msg: "FIPS and DualStack are enabled, but this partition does not support one or both",
         })
       }
-      if params.use_fips {
+      if params.use_fips && !params.use_dual_stack {
         if partition_result.supports_fips {
           return Ok(endpoints.Endpoint{
             url: "https://pca-connector-ad-fips.${region}.${partition_result.dns_suffix}",
@@ -58,7 +68,7 @@ pub fn resolve_endpoint(params: EndpointParameters) -> endpoints.Endpoint ! endp
           msg: "FIPS is enabled but this partition does not support FIPS",
         })
       }
-      if params.use_dual_stack {
+      if !params.use_fips && params.use_dual_stack {
         if partition_result.supports_dual_stack {
           return Ok(endpoints.Endpoint{
             url: "https://pca-connector-ad.${region}.${partition_result.dual_stack_dns_suffix}",

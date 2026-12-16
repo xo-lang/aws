@@ -8,6 +8,531 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn deserialize_start_pipeline_execution(resp: http.Response) -> StartPipelineExecutionResponse ! Str {
+  var out = StartPipelineExecutionResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "pipelineExecutionId" => out.pipeline_execution_id = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of StartPipelineExecution.
+pub enum StartPipelineExecutionErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConflictingOperationException(e: ConflictingOperationException)
+  InternalFailureException(e: InternalFailureException)
+  InvalidRequestException(e: InvalidRequestException)
+  LimitExceededException(e: LimitExceededException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: StartPipelineExecutionErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
+    InternalFailureException(x) => "InternalFailureException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_start_pipeline_execution_error(resp: http.Response) -> StartPipelineExecutionErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return StartPipelineExecutionErr.AccessDeniedException(x)
+      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
+    }
+    "ConflictingOperationException" => match read_error_conflicting_operation_exception(resp, body) {
+      Ok(x) => return StartPipelineExecutionErr.ConflictingOperationException(x)
+      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
+    }
+    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
+      Ok(x) => return StartPipelineExecutionErr.InternalFailureException(x)
+      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return StartPipelineExecutionErr.InvalidRequestException(x)
+      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return StartPipelineExecutionErr.LimitExceededException(x)
+      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return StartPipelineExecutionErr.ResourceNotFoundException(x)
+      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return StartPipelineExecutionErr.ThrottlingException(x)
+      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  StartPipelineExecutionErr.Api(restjson.api_error(resp, body))
+}
+
+/// Starts execution of a pipeline in the specified workspace. Each compute
+/// node runs according to the DAG dependency order defined in the pipeline.
+/// Nodes without dependencies start immediately, while dependent nodes wait
+/// for all upstream nodes to complete successfully. You can provide runtime
+/// environment variable overrides that take the highest priority in the
+/// environment variable hierarchy, without modifying the pipeline
+/// definition.
+pub fn (c: Client) start_pipeline_execution(input: StartPipelineExecutionRequest) -> StartPipelineExecutionResponse ! StartPipelineExecutionErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_start_pipeline_execution(c.params, input)) ?? e => return Err(StartPipelineExecutionErr.InvalidInput(e))
+  var req = serialize_start_pipeline_execution(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartPipelineExecutionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartPipelineExecutionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_start_pipeline_execution_error(resp))
+  }
+  deserialize_start_pipeline_execution(resp) ?? e => Err(StartPipelineExecutionErr.Deserialize(e))
+}
+
+pub fn endpoint_params_start_query(base: EndpointParameters, input: StartQueryRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of StartQuery.
+pub fn serialize_start_query(ep: rest.Endpoint, input: StartQueryRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_workspace_name = match input.workspace_name {
+    Some(v) => v
+    None => return Err("input member workspaceName is required")
+  }
+  if label_workspace_name == "" {
+    return Err("input member workspaceName must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.client_token {
+    fs.push(("clientToken", json.Value.Str(x)))
+  } else if idempotency_token != "" {
+    fs.push(("clientToken", json.Value.Str(idempotency_token)))
+  }
+  if let Some(x) = input.query_statement {
+    fs.push(("queryStatement", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: "data.${ep.host}",
+    port: ep.port,
+    path: rest.join_path(ep.path, "/workspaces/${rest.escape(label_workspace_name, false)}/queries"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_start_query(resp: http.Response) -> StartQueryResponse ! Str {
+  var out = StartQueryResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "queryId" => out.query_id = jsonv.read_str(fv)?
+      "status" => out.status = QueryStatus.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of StartQuery.
+pub enum StartQueryErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConflictingOperationException(e: ConflictingOperationException)
+  InternalFailureException(e: InternalFailureException)
+  InvalidRequestException(e: InvalidRequestException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: StartQueryErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
+    InternalFailureException(x) => "InternalFailureException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_start_query_error(resp: http.Response) -> StartQueryErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return StartQueryErr.AccessDeniedException(x)
+      Err(msg) => return StartQueryErr.Deserialize(msg)
+    }
+    "ConflictingOperationException" => match read_error_conflicting_operation_exception(resp, body) {
+      Ok(x) => return StartQueryErr.ConflictingOperationException(x)
+      Err(msg) => return StartQueryErr.Deserialize(msg)
+    }
+    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
+      Ok(x) => return StartQueryErr.InternalFailureException(x)
+      Err(msg) => return StartQueryErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return StartQueryErr.InvalidRequestException(x)
+      Err(msg) => return StartQueryErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return StartQueryErr.ResourceNotFoundException(x)
+      Err(msg) => return StartQueryErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return StartQueryErr.ThrottlingException(x)
+      Err(msg) => return StartQueryErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  StartQueryErr.Api(restjson.api_error(resp, body))
+}
+
+/// Starts an asynchronous SQL query against workspace telemetry,
+/// annotations, data segment, and dataset data.
+pub fn (c: Client) start_query(input: StartQueryRequest) -> StartQueryResponse ! StartQueryErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_start_query(c.params, input)) ?? e => return Err(StartQueryErr.InvalidInput(e))
+  var req = serialize_start_query(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartQueryErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartQueryErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_start_query_error(resp))
+  }
+  deserialize_start_query(resp) ?? e => Err(StartQueryErr.Deserialize(e))
+}
+
+pub fn endpoint_params_start_search(base: EndpointParameters, input: StartSearchRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of StartSearch.
+pub fn serialize_start_search(ep: rest.Endpoint, input: StartSearchRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_workspace_name = match input.workspace_name {
+    Some(v) => v
+    None => return Err("input member workspaceName is required")
+  }
+  if label_workspace_name == "" {
+    return Err("input member workspaceName must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.query_statement {
+    fs.push(("queryStatement", json.Value.Str(x)))
+  }
+  if let Some(x) = input.client_token {
+    fs.push(("clientToken", json.Value.Str(x)))
+  } else if idempotency_token != "" {
+    fs.push(("clientToken", json.Value.Str(idempotency_token)))
+  }
+  if let Some(x) = input.search_type {
+    fs.push(("searchType", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.search_filters {
+    fs.push(("searchFilters", json_of_search_filters(x)))
+  }
+  if let Some(x) = input.group_id {
+    fs.push(("groupId", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: "data.${ep.host}",
+    port: ep.port,
+    path: rest.join_path(ep.path, "/workspaces/${rest.escape(label_workspace_name, false)}/searches"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_start_search(resp: http.Response) -> StartSearchResponse ! Str {
+  var out = StartSearchResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "searchId" => out.search_id = jsonv.read_str(fv)?
+      "workspaceName" => out.workspace_name = jsonv.read_str(fv)?
+      "status" => out.status = SearchStatus.from(jsonv.read_str(fv)?)
+      "groupId" => out.group_id = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of StartSearch.
+pub enum StartSearchErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConflictingOperationException(e: ConflictingOperationException)
+  InternalFailureException(e: InternalFailureException)
+  InvalidRequestException(e: InvalidRequestException)
+  LimitExceededException(e: LimitExceededException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: StartSearchErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
+    InternalFailureException(x) => "InternalFailureException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_start_search_error(resp: http.Response) -> StartSearchErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return StartSearchErr.AccessDeniedException(x)
+      Err(msg) => return StartSearchErr.Deserialize(msg)
+    }
+    "ConflictingOperationException" => match read_error_conflicting_operation_exception(resp, body) {
+      Ok(x) => return StartSearchErr.ConflictingOperationException(x)
+      Err(msg) => return StartSearchErr.Deserialize(msg)
+    }
+    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
+      Ok(x) => return StartSearchErr.InternalFailureException(x)
+      Err(msg) => return StartSearchErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return StartSearchErr.InvalidRequestException(x)
+      Err(msg) => return StartSearchErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return StartSearchErr.LimitExceededException(x)
+      Err(msg) => return StartSearchErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return StartSearchErr.ResourceNotFoundException(x)
+      Err(msg) => return StartSearchErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return StartSearchErr.ThrottlingException(x)
+      Err(msg) => return StartSearchErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  StartSearchErr.Api(restjson.api_error(resp, body))
+}
+
+/// Starts an asynchronous search over the data in a workspace. The search
+/// runs in the background; the response returns immediately with a searchId
+/// and an initial status of QUEUED . Use DescribeSearch to poll for
+/// completion and GetSearchResults to retrieve the results once the search
+/// reaches SUCCEEDED . The request is idempotent on clientToken : repeating
+/// a call with the same token returns the original search instead of
+/// starting a new one.
+pub fn (c: Client) start_search(input: StartSearchRequest) -> StartSearchResponse ! StartSearchErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_start_search(c.params, input)) ?? e => return Err(StartSearchErr.InvalidInput(e))
+  var req = serialize_start_search(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartSearchErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartSearchErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_start_search_error(resp))
+  }
+  deserialize_start_search(resp) ?? e => Err(StartSearchErr.Deserialize(e))
+}
+
+pub fn endpoint_params_tag_resource(base: EndpointParameters, input: TagResourceRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of TagResource.
+pub fn serialize_tag_resource(ep: rest.Endpoint, input: TagResourceRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  if let Some(v) = input.resource_arn {
+    qs.push(("resourceArn", v))
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.tags {
+    fs.push(("tags", json_of_tag_map(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: "api.${ep.host}",
+    port: ep.port,
+    path: rest.join_path(ep.path, "/tags"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_tag_resource(resp: http.Response) -> TagResourceResponse ! Str {
+  var out = TagResourceResponse{}
+  Ok(out)
+}
+
+/// The errors of TagResource.
+pub enum TagResourceErr {
+  ConflictingOperationException(e: ConflictingOperationException)
+  InternalFailureException(e: InternalFailureException)
+  InvalidRequestException(e: InvalidRequestException)
+  LimitExceededException(e: LimitExceededException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  TooManyTagsException(e: TooManyTagsException)
+  UnauthorizedException(e: UnauthorizedException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: TagResourceErr) display() -> Str {
+  match e {
+    ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
+    InternalFailureException(x) => "InternalFailureException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    TooManyTagsException(x) => "TooManyTagsException: ${x:?}"
+    UnauthorizedException(x) => "UnauthorizedException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_tag_resource_error(resp: http.Response) -> TagResourceErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ConflictingOperationException" => match read_error_conflicting_operation_exception(resp, body) {
+      Ok(x) => return TagResourceErr.ConflictingOperationException(x)
+      Err(msg) => return TagResourceErr.Deserialize(msg)
+    }
+    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
+      Ok(x) => return TagResourceErr.InternalFailureException(x)
+      Err(msg) => return TagResourceErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return TagResourceErr.InvalidRequestException(x)
+      Err(msg) => return TagResourceErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return TagResourceErr.LimitExceededException(x)
+      Err(msg) => return TagResourceErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return TagResourceErr.ResourceNotFoundException(x)
+      Err(msg) => return TagResourceErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return TagResourceErr.ThrottlingException(x)
+      Err(msg) => return TagResourceErr.Deserialize(msg)
+    }
+    "TooManyTagsException" => match read_error_too_many_tags_exception(resp, body) {
+      Ok(x) => return TagResourceErr.TooManyTagsException(x)
+      Err(msg) => return TagResourceErr.Deserialize(msg)
+    }
+    "UnauthorizedException" => match read_error_unauthorized_exception(resp, body) {
+      Ok(x) => return TagResourceErr.UnauthorizedException(x)
+      Err(msg) => return TagResourceErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  TagResourceErr.Api(restjson.api_error(resp, body))
+}
+
 /// Adds tags to an IoT SiteWise resource. If a tag already exists for the
 /// resource, this operation updates the tag's value.
 pub fn (c: Client) tag_resource(input: TagResourceRequest) -> TagResourceResponse ! TagResourceErr uses (net.dial, clock, rand) {
@@ -1676,6 +2201,9 @@ pub fn serialize_update_pipeline(ep: rest.Endpoint, input: UpdatePipelineRequest
   if let Some(x) = input.environment_variables {
     fs.push(("environmentVariables", json_of_environment_variables_map(x)))
   }
+  if let Some(x) = input.artifacts_persistence_configuration {
+    fs.push(("artifactsPersistenceConfiguration", json_of_artifacts_persistence_configuration(x)))
+  }
   if let Some(x) = input.computations {
     fs.push(("computations", json_of_compute_node_list(x)))
   }
@@ -2156,6 +2684,7 @@ pub enum UpdateTaskErr {
   ConflictingOperationException(e: ConflictingOperationException)
   InternalFailureException(e: InternalFailureException)
   InvalidRequestException(e: InvalidRequestException)
+  LimitExceededException(e: LimitExceededException)
   ResourceNotFoundException(e: ResourceNotFoundException)
   ThrottlingException(e: ThrottlingException)
   /// A service error the model does not list for this operation.
@@ -2174,6 +2703,7 @@ pub fn (e: UpdateTaskErr) display() -> Str {
     ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
     InternalFailureException(x) => "InternalFailureException: ${x:?}"
     InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
     ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
     ThrottlingException(x) => "ThrottlingException: ${x:?}"
     Api(x) => x.display()
@@ -2200,6 +2730,10 @@ pub fn deserialize_update_task_error(resp: http.Response) -> UpdateTaskErr {
     }
     "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
       Ok(x) => return UpdateTaskErr.InvalidRequestException(x)
+      Err(msg) => return UpdateTaskErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return UpdateTaskErr.LimitExceededException(x)
       Err(msg) => return UpdateTaskErr.Deserialize(msg)
     }
     "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {

@@ -8,6 +8,353 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn endpoint_params_describe_application(base: EndpointParameters, input: DescribeApplicationRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DescribeApplication.
+pub fn serialize_describe_application(ep: rest.Endpoint, input: DescribeApplicationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_workspace_name = match input.workspace_name {
+    Some(v) => v
+    None => return Err("input member workspaceName is required")
+  }
+  if label_workspace_name == "" {
+    return Err("input member workspaceName must not be empty")
+  }
+  let label_id = match input.id {
+    Some(v) => v
+    None => return Err("input member id is required")
+  }
+  if label_id == "" {
+    return Err("input member id must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: "api.${ep.host}",
+    port: ep.port,
+    path: rest.join_path(ep.path, "/workspaces/${rest.escape(label_workspace_name, false)}/applications/${rest.escape(label_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_describe_application(resp: http.Response) -> DescribeApplicationResponse ! Str {
+  var out = DescribeApplicationResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "arn" => out.arn = jsonv.read_str(fv)?
+      "createdAt" => out.created_at = jsonv.read_time(fv, "epoch-seconds")?
+      "dnsSubdomain" => out.dns_subdomain = jsonv.read_str(fv)?
+      "description" => out.description = jsonv.read_str(fv)?
+      "id" => out.id = jsonv.read_str(fv)?
+      "idcApplicationArn" => out.idc_application_arn = jsonv.read_str(fv)?
+      "name" => out.name = jsonv.read_str(fv)?
+      "status" => out.status = ApplicationStatus.from(jsonv.read_str(fv)?)
+      "updatedAt" => out.updated_at = jsonv.read_time(fv, "epoch-seconds")?
+      "workspaceName" => out.workspace_name = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of DescribeApplication.
+pub enum DescribeApplicationErr {
+  AccessDeniedException(e: AccessDeniedException)
+  InternalFailureException(e: InternalFailureException)
+  InvalidRequestException(e: InvalidRequestException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: DescribeApplicationErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    InternalFailureException(x) => "InternalFailureException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_describe_application_error(resp: http.Response) -> DescribeApplicationErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return DescribeApplicationErr.AccessDeniedException(x)
+      Err(msg) => return DescribeApplicationErr.Deserialize(msg)
+    }
+    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
+      Ok(x) => return DescribeApplicationErr.InternalFailureException(x)
+      Err(msg) => return DescribeApplicationErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return DescribeApplicationErr.InvalidRequestException(x)
+      Err(msg) => return DescribeApplicationErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return DescribeApplicationErr.ResourceNotFoundException(x)
+      Err(msg) => return DescribeApplicationErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return DescribeApplicationErr.ThrottlingException(x)
+      Err(msg) => return DescribeApplicationErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  DescribeApplicationErr.Api(restjson.api_error(resp, body))
+}
+
+/// Retrieves Application details based on the ID
+pub fn (c: Client) describe_application(input: DescribeApplicationRequest) -> DescribeApplicationResponse ! DescribeApplicationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_describe_application(c.params, input)) ?? e => return Err(DescribeApplicationErr.InvalidInput(e))
+  var req = serialize_describe_application(ep, input, "") ?? e => return Err(DescribeApplicationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DescribeApplicationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_describe_application_error(resp))
+  }
+  deserialize_describe_application(resp) ?? e => Err(DescribeApplicationErr.Deserialize(e))
+}
+
+pub fn endpoint_params_describe_asset(base: EndpointParameters, input: DescribeAssetRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DescribeAsset.
+pub fn serialize_describe_asset(ep: rest.Endpoint, input: DescribeAssetRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_asset_id = match input.asset_id {
+    Some(v) => v
+    None => return Err("input member assetId is required")
+  }
+  if label_asset_id == "" {
+    return Err("input member assetId must not be empty")
+  }
+  if let Some(v) = input.exclude_properties {
+    qs.push(("excludeProperties", "${v}"))
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: "api.${ep.host}",
+    port: ep.port,
+    path: rest.join_path(ep.path, "/assets/${rest.escape(label_asset_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_describe_asset(resp: http.Response) -> DescribeAssetResponse ! Str {
+  var out = DescribeAssetResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "assetId" => out.asset_id = jsonv.read_str(fv)?
+      "assetExternalId" => out.asset_external_id = jsonv.read_str(fv)?
+      "assetArn" => out.asset_arn = jsonv.read_str(fv)?
+      "assetName" => out.asset_name = jsonv.read_str(fv)?
+      "assetModelId" => out.asset_model_id = jsonv.read_str(fv)?
+      "assetProperties" => out.asset_properties = from_json_asset_properties(fv)?
+      "assetHierarchies" => out.asset_hierarchies = from_json_asset_hierarchies(fv)?
+      "assetCompositeModels" => out.asset_composite_models = from_json_asset_composite_models(fv)?
+      "assetCreationDate" => out.asset_creation_date = jsonv.read_time(fv, "epoch-seconds")?
+      "assetLastUpdateDate" => out.asset_last_update_date = jsonv.read_time(fv, "epoch-seconds")?
+      "assetStatus" => out.asset_status = from_json_asset_status(fv)?
+      "assetDescription" => out.asset_description = jsonv.read_str(fv)?
+      "assetCompositeModelSummaries" => out.asset_composite_model_summaries = from_json_asset_composite_model_summaries(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of DescribeAsset.
+pub enum DescribeAssetErr {
+  InternalFailureException(e: InternalFailureException)
+  InvalidRequestException(e: InvalidRequestException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: DescribeAssetErr) display() -> Str {
+  match e {
+    InternalFailureException(x) => "InternalFailureException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_describe_asset_error(resp: http.Response) -> DescribeAssetErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
+      Ok(x) => return DescribeAssetErr.InternalFailureException(x)
+      Err(msg) => return DescribeAssetErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return DescribeAssetErr.InvalidRequestException(x)
+      Err(msg) => return DescribeAssetErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return DescribeAssetErr.ResourceNotFoundException(x)
+      Err(msg) => return DescribeAssetErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return DescribeAssetErr.ThrottlingException(x)
+      Err(msg) => return DescribeAssetErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  DescribeAssetErr.Api(restjson.api_error(resp, body))
+}
+
+/// Retrieves information about an asset.
+pub fn (c: Client) describe_asset(input: DescribeAssetRequest) -> DescribeAssetResponse ! DescribeAssetErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_describe_asset(c.params, input)) ?? e => return Err(DescribeAssetErr.InvalidInput(e))
+  var req = serialize_describe_asset(ep, input, "") ?? e => return Err(DescribeAssetErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DescribeAssetErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_describe_asset_error(resp))
+  }
+  deserialize_describe_asset(resp) ?? e => Err(DescribeAssetErr.Deserialize(e))
+}
+
+pub fn endpoint_params_describe_asset_composite_model(base: EndpointParameters, input: DescribeAssetCompositeModelRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DescribeAssetCompositeModel.
+pub fn serialize_describe_asset_composite_model(ep: rest.Endpoint, input: DescribeAssetCompositeModelRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_asset_id = match input.asset_id {
+    Some(v) => v
+    None => return Err("input member assetId is required")
+  }
+  if label_asset_id == "" {
+    return Err("input member assetId must not be empty")
+  }
+  let label_asset_composite_model_id = match input.asset_composite_model_id {
+    Some(v) => v
+    None => return Err("input member assetCompositeModelId is required")
+  }
+  if label_asset_composite_model_id == "" {
+    return Err("input member assetCompositeModelId must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: "api.${ep.host}",
+    port: ep.port,
+    path: rest.join_path(ep.path, "/assets/${rest.escape(label_asset_id, false)}/composite-models/${rest.escape(label_asset_composite_model_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_describe_asset_composite_model(resp: http.Response) -> DescribeAssetCompositeModelResponse ! Str {
+  var out = DescribeAssetCompositeModelResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "assetId" => out.asset_id = jsonv.read_str(fv)?
+      "assetCompositeModelId" => out.asset_composite_model_id = jsonv.read_str(fv)?
+      "assetCompositeModelExternalId" => out.asset_composite_model_external_id = jsonv.read_str(fv)?
+      "assetCompositeModelPath" => out.asset_composite_model_path = from_json_asset_composite_model_path(fv)?
+      "assetCompositeModelName" => out.asset_composite_model_name = jsonv.read_str(fv)?
+      "assetCompositeModelDescription" => out.asset_composite_model_description = jsonv.read_str(fv)?
+      "assetCompositeModelType" => out.asset_composite_model_type = jsonv.read_str(fv)?
+      "assetCompositeModelProperties" => out.asset_composite_model_properties = from_json_asset_properties(fv)?
+      "assetCompositeModelSummaries" => out.asset_composite_model_summaries = from_json_asset_composite_model_summaries(fv)?
+      "actionDefinitions" => out.action_definitions = from_json_action_definitions(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of DescribeAssetCompositeModel.
+pub enum DescribeAssetCompositeModelErr {
+  InternalFailureException(e: InternalFailureException)
+  InvalidRequestException(e: InvalidRequestException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
 pub fn (e: DescribeAssetCompositeModelErr) display() -> Str {
   match e {
     InternalFailureException(x) => "InternalFailureException: ${x:?}"
@@ -2201,6 +2548,7 @@ pub fn deserialize_describe_pipeline(resp: http.Response) -> DescribePipelineRes
       "pipelineArn" => out.pipeline_arn = jsonv.read_str(fv)?
       "version" => out.version = jsonv.read_str(fv)?
       "environmentVariables" => out.environment_variables = from_json_environment_variables_map(fv)?
+      "artifactsPersistenceConfiguration" => out.artifacts_persistence_configuration = from_json_artifacts_persistence_configuration(fv)?
       "computations" => out.computations = from_json_compute_node_list(fv)?
       "status" => out.status = from_json_resource_status(fv)?
       "createdAt" => out.created_at = jsonv.read_time(fv, "epoch-seconds")?
@@ -2355,6 +2703,9 @@ pub fn deserialize_describe_pipeline_execution(resp: http.Response) -> DescribeP
       "requestEnvironmentVariables" => out.request_environment_variables = from_json_execution_environment_variables(fv)?
       "requestMountOverrides" => out.request_mount_overrides = from_json_mount_overrides(fv)?
       "executionPriority" => out.execution_priority = jsonv.read_int(fv)?
+      "artifactsPersistenceConfiguration" => out.artifacts_persistence_configuration = from_json_artifacts_persistence_configuration(fv)?
+      "artifactsPersistenceStatus" => out.artifacts_persistence_status = ArtifactsPersistenceStatus.from(jsonv.read_str(fv)?)
+      "artifactsPersistenceExpiresAt" => out.artifacts_persistence_expires_at = jsonv.read_time(fv, "epoch-seconds")?
       "computeNodeExecutionDetails" => out.compute_node_execution_details = from_json_compute_node_execution_details_list(fv)?
       "nextToken" => out.next_token = jsonv.read_str(fv)?
       _ => {}
@@ -2425,7 +2776,8 @@ pub fn deserialize_describe_pipeline_execution_error(resp: http.Response) -> Des
 /// Retrieves detailed information about a specific pipeline execution,
 /// including the overall execution status and the status of each individual
 /// compute node. Use this operation to monitor execution progress and
-/// inspect per-node results, environment variables, and error details.
+/// inspect per-node results, environment variables, error details, and the
+/// lifecycle of retained execution artifacts.
 pub fn (c: Client) describe_pipeline_execution(input: DescribePipelineExecutionRequest) -> DescribePipelineExecutionResponse ! DescribePipelineExecutionErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_describe_pipeline_execution(c.params, input)) ?? e => return Err(DescribePipelineExecutionErr.InvalidInput(e))
   var req = serialize_describe_pipeline_execution(ep, input, "") ?? e => return Err(DescribePipelineExecutionErr.InvalidInput(e))
@@ -10166,6 +10518,180 @@ pub fn (c: Client) put_storage_configuration(input: PutStorageConfigurationReque
   deserialize_put_storage_configuration(resp) ?? e => Err(PutStorageConfigurationErr.Deserialize(e))
 }
 
+pub fn endpoint_params_redrive_pipeline_execution(base: EndpointParameters, input: RedrivePipelineExecutionRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of RedrivePipelineExecution.
+pub fn serialize_redrive_pipeline_execution(ep: rest.Endpoint, input: RedrivePipelineExecutionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_workspace_name = match input.workspace_name {
+    Some(v) => v
+    None => return Err("input member workspaceName is required")
+  }
+  if label_workspace_name == "" {
+    return Err("input member workspaceName must not be empty")
+  }
+  let label_pipeline_name = match input.pipeline_name {
+    Some(v) => v
+    None => return Err("input member pipelineName is required")
+  }
+  if label_pipeline_name == "" {
+    return Err("input member pipelineName must not be empty")
+  }
+  let label_pipeline_execution_id = match input.pipeline_execution_id {
+    Some(v) => v
+    None => return Err("input member pipelineExecutionId is required")
+  }
+  if label_pipeline_execution_id == "" {
+    return Err("input member pipelineExecutionId must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.compute_node_names {
+    fs.push(("computeNodeNames", json_of_redrive_compute_node_name_list(x)))
+  }
+  if let Some(x) = input.client_token {
+    fs.push(("clientToken", json.Value.Str(x)))
+  } else if idempotency_token != "" {
+    fs.push(("clientToken", json.Value.Str(idempotency_token)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: "data.${ep.host}",
+    port: ep.port,
+    path: rest.join_path(ep.path, "/workspaces/${rest.escape(label_workspace_name, false)}/pipelines/${rest.escape(label_pipeline_name, false)}/executions/${rest.escape(label_pipeline_execution_id, false)}/redrive"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_redrive_pipeline_execution(resp: http.Response) -> RedrivePipelineExecutionResponse ! Str {
+  var out = RedrivePipelineExecutionResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "pipelineExecutionId" => out.pipeline_execution_id = jsonv.read_str(fv)?
+      "computeNodeNames" => out.compute_node_names = from_json_redrive_compute_node_name_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of RedrivePipelineExecution.
+pub enum RedrivePipelineExecutionErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ConflictingOperationException(e: ConflictingOperationException)
+  InternalFailureException(e: InternalFailureException)
+  InvalidRequestException(e: InvalidRequestException)
+  LimitExceededException(e: LimitExceededException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: RedrivePipelineExecutionErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
+    InternalFailureException(x) => "InternalFailureException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_redrive_pipeline_execution_error(resp: http.Response) -> RedrivePipelineExecutionErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return RedrivePipelineExecutionErr.AccessDeniedException(x)
+      Err(msg) => return RedrivePipelineExecutionErr.Deserialize(msg)
+    }
+    "ConflictingOperationException" => match read_error_conflicting_operation_exception(resp, body) {
+      Ok(x) => return RedrivePipelineExecutionErr.ConflictingOperationException(x)
+      Err(msg) => return RedrivePipelineExecutionErr.Deserialize(msg)
+    }
+    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
+      Ok(x) => return RedrivePipelineExecutionErr.InternalFailureException(x)
+      Err(msg) => return RedrivePipelineExecutionErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return RedrivePipelineExecutionErr.InvalidRequestException(x)
+      Err(msg) => return RedrivePipelineExecutionErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return RedrivePipelineExecutionErr.LimitExceededException(x)
+      Err(msg) => return RedrivePipelineExecutionErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return RedrivePipelineExecutionErr.ResourceNotFoundException(x)
+      Err(msg) => return RedrivePipelineExecutionErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return RedrivePipelineExecutionErr.ThrottlingException(x)
+      Err(msg) => return RedrivePipelineExecutionErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  RedrivePipelineExecutionErr.Api(restjson.api_error(resp, body))
+}
+
+/// Re-runs the failed compute nodes of a pipeline execution in place, on
+/// the same pipeline execution. Compute nodes that succeeded are not
+/// re-run, and compute nodes that were blocked by a failure run after their
+/// parents succeed. The execution keeps its inputs. When computeNodeNames
+/// is omitted, every compute node that is FAILED at the time of the call is
+/// re-run. When computeNodeNames is provided, only the named compute nodes
+/// are re-run. In both cases the pipeline execution can be FAILED or
+/// RUNNING. A FAILED pipeline execution can be re-driven only while its
+/// retained artifacts have not expired or been deleted. Calling it on an
+/// execution in any state other than FAILED or RUNNING returns a conflict
+/// error. Calling it on a FAILED execution whose retained artifacts have
+/// expired, are being deleted or have been deleted returns a conflict
+/// error. Calling it when no compute node is FAILED, or when a named
+/// compute node is not FAILED (for example, because it is already being
+/// re-run), returns a conflict error. This operation is asynchronous; use
+/// DescribePipelineExecution to see the execution status.
+pub fn (c: Client) redrive_pipeline_execution(input: RedrivePipelineExecutionRequest) -> RedrivePipelineExecutionResponse ! RedrivePipelineExecutionErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_redrive_pipeline_execution(c.params, input)) ?? e => return Err(RedrivePipelineExecutionErr.InvalidInput(e))
+  var req = serialize_redrive_pipeline_execution(ep, input, rest.uuid(c.rand)) ?? e => return Err(RedrivePipelineExecutionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RedrivePipelineExecutionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_redrive_pipeline_execution_error(resp))
+  }
+  deserialize_redrive_pipeline_execution(resp) ?? e => Err(RedrivePipelineExecutionErr.Deserialize(e))
+}
+
 pub fn endpoint_params_start_pipeline_execution(base: EndpointParameters, input: StartPipelineExecutionRequest) -> EndpointParameters {
   let _ = input
   base
@@ -10201,6 +10727,9 @@ pub fn serialize_start_pipeline_execution(ep: rest.Endpoint, input: StartPipelin
   if let Some(x) = input.execution_priority {
     fs.push(("executionPriority", json.Value.Int(x)))
   }
+  if let Some(x) = input.execution_artifacts_persistence_configuration_overrides {
+    fs.push(("executionArtifactsPersistenceConfigurationOverrides", json_of_artifacts_persistence_configuration(x)))
+  }
   if let Some(x) = input.client_token {
     fs.push(("clientToken", json.Value.Str(x)))
   } else if idempotency_token != "" {
@@ -10221,529 +10750,4 @@ pub fn serialize_start_pipeline_execution(ep: rest.Endpoint, input: StartPipelin
     headers: headers,
     body: body,
   })
-}
-
-pub fn deserialize_start_pipeline_execution(resp: http.Response) -> StartPipelineExecutionResponse ! Str {
-  var out = StartPipelineExecutionResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "pipelineExecutionId" => out.pipeline_execution_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StartPipelineExecution.
-pub enum StartPipelineExecutionErr {
-  AccessDeniedException(e: AccessDeniedException)
-  ConflictingOperationException(e: ConflictingOperationException)
-  InternalFailureException(e: InternalFailureException)
-  InvalidRequestException(e: InvalidRequestException)
-  LimitExceededException(e: LimitExceededException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ThrottlingException(e: ThrottlingException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StartPipelineExecutionErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
-    InternalFailureException(x) => "InternalFailureException: ${x:?}"
-    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
-    LimitExceededException(x) => "LimitExceededException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ThrottlingException(x) => "ThrottlingException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_pipeline_execution_error(resp: http.Response) -> StartPipelineExecutionErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return StartPipelineExecutionErr.AccessDeniedException(x)
-      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
-    }
-    "ConflictingOperationException" => match read_error_conflicting_operation_exception(resp, body) {
-      Ok(x) => return StartPipelineExecutionErr.ConflictingOperationException(x)
-      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
-    }
-    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
-      Ok(x) => return StartPipelineExecutionErr.InternalFailureException(x)
-      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
-    }
-    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
-      Ok(x) => return StartPipelineExecutionErr.InvalidRequestException(x)
-      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
-    }
-    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
-      Ok(x) => return StartPipelineExecutionErr.LimitExceededException(x)
-      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartPipelineExecutionErr.ResourceNotFoundException(x)
-      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
-    }
-    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
-      Ok(x) => return StartPipelineExecutionErr.ThrottlingException(x)
-      Err(msg) => return StartPipelineExecutionErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartPipelineExecutionErr.Api(restjson.api_error(resp, body))
-}
-
-/// Starts execution of a pipeline in the specified workspace. Each compute
-/// node runs according to the DAG dependency order defined in the pipeline.
-/// Nodes without dependencies start immediately, while dependent nodes wait
-/// for all upstream nodes to complete successfully. You can provide runtime
-/// environment variable overrides that take the highest priority in the
-/// environment variable hierarchy, without modifying the pipeline
-/// definition.
-pub fn (c: Client) start_pipeline_execution(input: StartPipelineExecutionRequest) -> StartPipelineExecutionResponse ! StartPipelineExecutionErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_pipeline_execution(c.params, input)) ?? e => return Err(StartPipelineExecutionErr.InvalidInput(e))
-  var req = serialize_start_pipeline_execution(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartPipelineExecutionErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartPipelineExecutionErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_pipeline_execution_error(resp))
-  }
-  deserialize_start_pipeline_execution(resp) ?? e => Err(StartPipelineExecutionErr.Deserialize(e))
-}
-
-pub fn endpoint_params_start_query(base: EndpointParameters, input: StartQueryRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StartQuery.
-pub fn serialize_start_query(ep: rest.Endpoint, input: StartQueryRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_workspace_name = match input.workspace_name {
-    Some(v) => v
-    None => return Err("input member workspaceName is required")
-  }
-  if label_workspace_name == "" {
-    return Err("input member workspaceName must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.client_token {
-    fs.push(("clientToken", json.Value.Str(x)))
-  } else if idempotency_token != "" {
-    fs.push(("clientToken", json.Value.Str(idempotency_token)))
-  }
-  if let Some(x) = input.query_statement {
-    fs.push(("queryStatement", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: "data.${ep.host}",
-    port: ep.port,
-    path: rest.join_path(ep.path, "/workspaces/${rest.escape(label_workspace_name, false)}/queries"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_start_query(resp: http.Response) -> StartQueryResponse ! Str {
-  var out = StartQueryResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "queryId" => out.query_id = jsonv.read_str(fv)?
-      "status" => out.status = QueryStatus.from(jsonv.read_str(fv)?)
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StartQuery.
-pub enum StartQueryErr {
-  AccessDeniedException(e: AccessDeniedException)
-  ConflictingOperationException(e: ConflictingOperationException)
-  InternalFailureException(e: InternalFailureException)
-  InvalidRequestException(e: InvalidRequestException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ThrottlingException(e: ThrottlingException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StartQueryErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
-    InternalFailureException(x) => "InternalFailureException: ${x:?}"
-    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ThrottlingException(x) => "ThrottlingException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_query_error(resp: http.Response) -> StartQueryErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return StartQueryErr.AccessDeniedException(x)
-      Err(msg) => return StartQueryErr.Deserialize(msg)
-    }
-    "ConflictingOperationException" => match read_error_conflicting_operation_exception(resp, body) {
-      Ok(x) => return StartQueryErr.ConflictingOperationException(x)
-      Err(msg) => return StartQueryErr.Deserialize(msg)
-    }
-    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
-      Ok(x) => return StartQueryErr.InternalFailureException(x)
-      Err(msg) => return StartQueryErr.Deserialize(msg)
-    }
-    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
-      Ok(x) => return StartQueryErr.InvalidRequestException(x)
-      Err(msg) => return StartQueryErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartQueryErr.ResourceNotFoundException(x)
-      Err(msg) => return StartQueryErr.Deserialize(msg)
-    }
-    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
-      Ok(x) => return StartQueryErr.ThrottlingException(x)
-      Err(msg) => return StartQueryErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartQueryErr.Api(restjson.api_error(resp, body))
-}
-
-/// Starts an asynchronous SQL query against workspace telemetry,
-/// annotations, data segment, and dataset data.
-pub fn (c: Client) start_query(input: StartQueryRequest) -> StartQueryResponse ! StartQueryErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_query(c.params, input)) ?? e => return Err(StartQueryErr.InvalidInput(e))
-  var req = serialize_start_query(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartQueryErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartQueryErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_query_error(resp))
-  }
-  deserialize_start_query(resp) ?? e => Err(StartQueryErr.Deserialize(e))
-}
-
-pub fn endpoint_params_start_search(base: EndpointParameters, input: StartSearchRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StartSearch.
-pub fn serialize_start_search(ep: rest.Endpoint, input: StartSearchRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_workspace_name = match input.workspace_name {
-    Some(v) => v
-    None => return Err("input member workspaceName is required")
-  }
-  if label_workspace_name == "" {
-    return Err("input member workspaceName must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.query_statement {
-    fs.push(("queryStatement", json.Value.Str(x)))
-  }
-  if let Some(x) = input.client_token {
-    fs.push(("clientToken", json.Value.Str(x)))
-  } else if idempotency_token != "" {
-    fs.push(("clientToken", json.Value.Str(idempotency_token)))
-  }
-  if let Some(x) = input.search_type {
-    fs.push(("searchType", json.Value.Str(x.value())))
-  }
-  if let Some(x) = input.search_filters {
-    fs.push(("searchFilters", json_of_search_filters(x)))
-  }
-  if let Some(x) = input.group_id {
-    fs.push(("groupId", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: "data.${ep.host}",
-    port: ep.port,
-    path: rest.join_path(ep.path, "/workspaces/${rest.escape(label_workspace_name, false)}/searches"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_start_search(resp: http.Response) -> StartSearchResponse ! Str {
-  var out = StartSearchResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "searchId" => out.search_id = jsonv.read_str(fv)?
-      "workspaceName" => out.workspace_name = jsonv.read_str(fv)?
-      "status" => out.status = SearchStatus.from(jsonv.read_str(fv)?)
-      "groupId" => out.group_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StartSearch.
-pub enum StartSearchErr {
-  AccessDeniedException(e: AccessDeniedException)
-  ConflictingOperationException(e: ConflictingOperationException)
-  InternalFailureException(e: InternalFailureException)
-  InvalidRequestException(e: InvalidRequestException)
-  LimitExceededException(e: LimitExceededException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ThrottlingException(e: ThrottlingException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StartSearchErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
-    InternalFailureException(x) => "InternalFailureException: ${x:?}"
-    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
-    LimitExceededException(x) => "LimitExceededException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ThrottlingException(x) => "ThrottlingException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_search_error(resp: http.Response) -> StartSearchErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return StartSearchErr.AccessDeniedException(x)
-      Err(msg) => return StartSearchErr.Deserialize(msg)
-    }
-    "ConflictingOperationException" => match read_error_conflicting_operation_exception(resp, body) {
-      Ok(x) => return StartSearchErr.ConflictingOperationException(x)
-      Err(msg) => return StartSearchErr.Deserialize(msg)
-    }
-    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
-      Ok(x) => return StartSearchErr.InternalFailureException(x)
-      Err(msg) => return StartSearchErr.Deserialize(msg)
-    }
-    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
-      Ok(x) => return StartSearchErr.InvalidRequestException(x)
-      Err(msg) => return StartSearchErr.Deserialize(msg)
-    }
-    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
-      Ok(x) => return StartSearchErr.LimitExceededException(x)
-      Err(msg) => return StartSearchErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartSearchErr.ResourceNotFoundException(x)
-      Err(msg) => return StartSearchErr.Deserialize(msg)
-    }
-    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
-      Ok(x) => return StartSearchErr.ThrottlingException(x)
-      Err(msg) => return StartSearchErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartSearchErr.Api(restjson.api_error(resp, body))
-}
-
-/// Starts an asynchronous search over the data in a workspace. The search
-/// runs in the background; the response returns immediately with a searchId
-/// and an initial status of QUEUED . Use DescribeSearch to poll for
-/// completion and GetSearchResults to retrieve the results once the search
-/// reaches SUCCEEDED . The request is idempotent on clientToken : repeating
-/// a call with the same token returns the original search instead of
-/// starting a new one.
-pub fn (c: Client) start_search(input: StartSearchRequest) -> StartSearchResponse ! StartSearchErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_search(c.params, input)) ?? e => return Err(StartSearchErr.InvalidInput(e))
-  var req = serialize_start_search(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartSearchErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartSearchErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_search_error(resp))
-  }
-  deserialize_start_search(resp) ?? e => Err(StartSearchErr.Deserialize(e))
-}
-
-pub fn endpoint_params_tag_resource(base: EndpointParameters, input: TagResourceRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of TagResource.
-pub fn serialize_tag_resource(ep: rest.Endpoint, input: TagResourceRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  if let Some(v) = input.resource_arn {
-    qs.push(("resourceArn", v))
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.tags {
-    fs.push(("tags", json_of_tag_map(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: "api.${ep.host}",
-    port: ep.port,
-    path: rest.join_path(ep.path, "/tags"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_tag_resource(resp: http.Response) -> TagResourceResponse ! Str {
-  var out = TagResourceResponse{}
-  Ok(out)
-}
-
-/// The errors of TagResource.
-pub enum TagResourceErr {
-  ConflictingOperationException(e: ConflictingOperationException)
-  InternalFailureException(e: InternalFailureException)
-  InvalidRequestException(e: InvalidRequestException)
-  LimitExceededException(e: LimitExceededException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ThrottlingException(e: ThrottlingException)
-  TooManyTagsException(e: TooManyTagsException)
-  UnauthorizedException(e: UnauthorizedException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: TagResourceErr) display() -> Str {
-  match e {
-    ConflictingOperationException(x) => "ConflictingOperationException: ${x:?}"
-    InternalFailureException(x) => "InternalFailureException: ${x:?}"
-    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
-    LimitExceededException(x) => "LimitExceededException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ThrottlingException(x) => "ThrottlingException: ${x:?}"
-    TooManyTagsException(x) => "TooManyTagsException: ${x:?}"
-    UnauthorizedException(x) => "UnauthorizedException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_tag_resource_error(resp: http.Response) -> TagResourceErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "ConflictingOperationException" => match read_error_conflicting_operation_exception(resp, body) {
-      Ok(x) => return TagResourceErr.ConflictingOperationException(x)
-      Err(msg) => return TagResourceErr.Deserialize(msg)
-    }
-    "InternalFailureException" => match read_error_internal_failure_exception(resp, body) {
-      Ok(x) => return TagResourceErr.InternalFailureException(x)
-      Err(msg) => return TagResourceErr.Deserialize(msg)
-    }
-    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
-      Ok(x) => return TagResourceErr.InvalidRequestException(x)
-      Err(msg) => return TagResourceErr.Deserialize(msg)
-    }
-    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
-      Ok(x) => return TagResourceErr.LimitExceededException(x)
-      Err(msg) => return TagResourceErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return TagResourceErr.ResourceNotFoundException(x)
-      Err(msg) => return TagResourceErr.Deserialize(msg)
-    }
-    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
-      Ok(x) => return TagResourceErr.ThrottlingException(x)
-      Err(msg) => return TagResourceErr.Deserialize(msg)
-    }
-    "TooManyTagsException" => match read_error_too_many_tags_exception(resp, body) {
-      Ok(x) => return TagResourceErr.TooManyTagsException(x)
-      Err(msg) => return TagResourceErr.Deserialize(msg)
-    }
-    "UnauthorizedException" => match read_error_unauthorized_exception(resp, body) {
-      Ok(x) => return TagResourceErr.UnauthorizedException(x)
-      Err(msg) => return TagResourceErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  TagResourceErr.Api(restjson.api_error(resp, body))
 }

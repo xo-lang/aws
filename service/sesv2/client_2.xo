@@ -8,6 +8,44 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn endpoint_params_delete_contact_list(base: EndpointParameters, input: DeleteContactListRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DeleteContactList.
+pub fn serialize_delete_contact_list(ep: rest.Endpoint, input: DeleteContactListRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_contact_list_name = match input.contact_list_name {
+    Some(v) => v
+    None => return Err("input member ContactListName is required")
+  }
+  if label_contact_list_name == "" {
+    return Err("input member ContactListName must not be empty")
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "DELETE",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/v2/email/contact-lists/${rest.escape(label_contact_list_name, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_delete_contact_list(resp: http.Response) -> DeleteContactListResponse ! Str {
+  var out = DeleteContactListResponse{}
+  Ok(out)
+}
+
 /// The errors of DeleteContactList.
 pub enum DeleteContactListErr {
   BadRequestException(e: BadRequestException)
@@ -9815,6 +9853,9 @@ pub fn serialize_update_configuration_set(ep: rest.Endpoint, input: UpdateConfig
   if let Some(x) = input.message_security_options {
     fs.push(("MessageSecurityOptions", json_of_message_security_options(x)))
   }
+  if let Some(x) = input.tracking_options {
+    fs.push(("TrackingOptions", json_of_tracking_options(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/json"))
   if !body.is_empty() {
@@ -10703,29 +10744,4 @@ pub fn deserialize_update_reputation_entity_customer_managed_status_error(resp: 
     _ => {}
   }
   UpdateReputationEntityCustomerManagedStatusErr.Api(restjson.api_error(resp, body))
-}
-
-/// Update the customer-managed sending status for a reputation entity. This
-/// allows you to enable, disable, or reinstate sending for the entity. The
-/// customer-managed status works in conjunction with the Amazon Web
-/// Services Amazon SES-managed status to determine the overall sending
-/// capability. When you update the customer-managed status, the Amazon Web
-/// Services Amazon SES-managed status remains unchanged. If Amazon Web
-/// Services Amazon SES has disabled the entity, it will not be allowed to
-/// send regardless of the customer-managed status setting. When you
-/// reinstate an entity through the customer-managed status, it can continue
-/// sending only if the Amazon Web Services Amazon SES-managed status also
-/// permits sending, even if there are active reputation findings, until the
-/// findings are resolved or new violations occur.
-pub fn (c: Client) update_reputation_entity_customer_managed_status(input: UpdateReputationEntityCustomerManagedStatusRequest) -> UpdateReputationEntityCustomerManagedStatusResponse ! UpdateReputationEntityCustomerManagedStatusErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_update_reputation_entity_customer_managed_status(c.params, input)) ?? e => return Err(UpdateReputationEntityCustomerManagedStatusErr.InvalidInput(e))
-  var req = serialize_update_reputation_entity_customer_managed_status(ep, input, "") ?? e => return Err(UpdateReputationEntityCustomerManagedStatusErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(UpdateReputationEntityCustomerManagedStatusErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_update_reputation_entity_customer_managed_status_error(resp))
-  }
-  deserialize_update_reputation_entity_customer_managed_status(resp) ?? e => Err(UpdateReputationEntityCustomerManagedStatusErr.Deserialize(e))
 }

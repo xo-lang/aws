@@ -8,6 +8,74 @@ use github.com/xo-lang/aws/protocol/restxml
 use github.com/xo-lang/aws/protocol/xmlv
 use github.com/xo-lang/aws/transport
 
+pub fn deserialize_describe_trust_store_associations_error(resp: http.Response) -> DescribeTrustStoreAssociationsErr {
+  let body = restxml.error_element(resp.body) ?? xmlv.empty()
+  match restxml.error_code(resp) {
+    "TrustStoreNotFound" => match read_error_trust_store_not_found_exception(resp, body) {
+      Ok(x) => return DescribeTrustStoreAssociationsErr.TrustStoreNotFoundException(x)
+      Err(msg) => return DescribeTrustStoreAssociationsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+
+  DescribeTrustStoreAssociationsErr.Api(restxml.api_error(resp))
+}
+
+/// Describes all resources associated with the specified trust store.
+pub fn (c: Client) describe_trust_store_associations(input: DescribeTrustStoreAssociationsInput) -> DescribeTrustStoreAssociationsOutput ! DescribeTrustStoreAssociationsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_describe_trust_store_associations(c.params, input)) ?? e => return Err(DescribeTrustStoreAssociationsErr.InvalidInput(e))
+  var req = serialize_describe_trust_store_associations(ep, input, "") ?? e => return Err(DescribeTrustStoreAssociationsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restxml.classify) ?? e => return Err(DescribeTrustStoreAssociationsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_describe_trust_store_associations_error(resp))
+  }
+  deserialize_describe_trust_store_associations(resp) ?? e => Err(DescribeTrustStoreAssociationsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_describe_trust_store_revocations(base: EndpointParameters, input: DescribeTrustStoreRevocationsInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DescribeTrustStoreRevocations.
+pub fn serialize_describe_trust_store_revocations(ep: rest.Endpoint, input: DescribeTrustStoreRevocationsInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var f = query.form("DescribeTrustStoreRevocations", "2015-12-01")
+  if let Some(x) = input.trust_store_arn {
+    query.add(f, query.key("", "TrustStoreArn"), x)
+  }
+  if let Some(x) = input.revocation_ids {
+    query_put_revocation_ids(f, query.key("", "RevocationIds"), x, false)
+  }
+  if let Some(x) = input.marker {
+    query.add(f, query.key("", "Marker"), x)
+  }
+  if let Some(x) = input.page_size {
+    query.add(f, query.key("", "PageSize"), "${x}")
+  }
+  body = query.encode(f).bytes()
+  headers.push(("Content-Type", "application/x-www-form-urlencoded"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
 pub fn deserialize_describe_trust_store_revocations(resp: http.Response) -> DescribeTrustStoreRevocationsOutput ! Str {
   var out = DescribeTrustStoreRevocationsOutput{}
   let body = query.result_of(resp.body, "DescribeTrustStoreRevocations")?

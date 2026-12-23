@@ -463,6 +463,44 @@ fn from_json_delete_inactive_approval_team_version_response(v: json.Value) -> De
   Ok(out)
 }
 
+fn json_of_deletion_failure_detail(v: DeletionFailureDetail) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.service_name {
+    fs.push(("ServiceName", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_deletion_failure_detail(v: json.Value) -> DeletionFailureDetail ! Str {
+  var out = DeletionFailureDetail{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "ServiceName" => out.service_name = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_deletion_failure_details_list(v: List[DeletionFailureDetail]) -> json.Value {
+  json.Value.List(v.map(fn(x: DeletionFailureDetail) -> json.Value { json_of_deletion_failure_detail(x) }))
+}
+
+fn from_json_deletion_failure_details_list(v: json.Value) -> List[DeletionFailureDetail] ! Str {
+  var out: List[DeletionFailureDetail] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_deletion_failure_detail(fv)?)
+  }
+  Ok(out)
+}
+
 fn json_of_filter(v: Filter) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.field_name {
@@ -578,6 +616,9 @@ fn json_of_get_approval_team_response(v: GetApprovalTeamResponse) -> json.Value 
   if let Some(x) = v.pending_update {
     fs.push(("PendingUpdate", json_of_pending_update(x)))
   }
+  if let Some(x) = v.deletion_failure_details {
+    fs.push(("DeletionFailureDetails", json_of_deletion_failure_details_list(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -603,6 +644,7 @@ fn from_json_get_approval_team_response(v: json.Value) -> GetApprovalTeamRespons
       "Policies" => out.policies = from_json_policies_references(fv)?
       "LastUpdateTime" => out.last_update_time = jsonv.read_time(fv, "date-time")?
       "PendingUpdate" => out.pending_update = from_json_pending_update(fv)?
+      "DeletionFailureDetails" => out.deletion_failure_details = from_json_deletion_failure_details_list(fv)?
       _ => {}
     }
   }
@@ -3489,6 +3531,7 @@ pub fn deserialize_get_approval_team(resp: http.Response) -> GetApprovalTeamResp
       "Policies" => out.policies = from_json_policies_references(fv)?
       "LastUpdateTime" => out.last_update_time = jsonv.read_time(fv, "date-time")?
       "PendingUpdate" => out.pending_update = from_json_pending_update(fv)?
+      "DeletionFailureDetails" => out.deletion_failure_details = from_json_deletion_failure_details_list(fv)?
       _ => {}
     }
   }

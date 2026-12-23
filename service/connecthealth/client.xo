@@ -161,6 +161,17 @@ fn from_json_activate_subscription_output(v: json.Value) -> ActivateSubscription
   Ok(out)
 }
 
+fn json_of_all_base_sections(v: AllBaseSections) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  json.Value.Object(fs)
+}
+
+fn from_json_all_base_sections(v: json.Value) -> AllBaseSections ! Str {
+  var out = AllBaseSections{}
+  let _ = jsonv.fields(v)?
+  Ok(out)
+}
+
 fn json_of_artifact_details(v: ArtifactDetails) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.output_location {
@@ -189,6 +200,28 @@ fn from_json_artifact_details(v: json.Value) -> ArtifactDetails ! Str {
     }
   }
   Ok(out)
+}
+
+fn json_of_base_section_selection(v: BaseSectionSelection) -> json.Value {
+  match v {
+    AllSections(x) => json.Value.Object([("allSections", json_of_all_base_sections(x))])
+    SectionNames(x) => json.Value.Object([("sectionNames", json_of_section_name_list(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_base_section_selection(v: json.Value) -> BaseSectionSelection ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "allSections" => Ok(BaseSectionSelection.AllSections(from_json_all_base_sections(fv)?))
+      "sectionNames" => Ok(BaseSectionSelection.SectionNames(from_json_section_name_list(fv)?))
+      _ => Ok(BaseSectionSelection.Unknown(k))
+    }
+  }
+  Err("BaseSectionSelection: no member set")
 }
 
 fn json_of_checklist(v: Checklist) -> json.Value {
@@ -641,6 +674,9 @@ fn json_of_custom_template(v: CustomTemplate) -> json.Value {
   if let Some(x) = v.template_instructions {
     fs.push(("templateInstructions", json_of_template_instructions(x)))
   }
+  if let Some(x) = v.base_sections_to_include {
+    fs.push(("baseSectionsToInclude", json_of_base_section_selection(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -653,6 +689,7 @@ fn from_json_custom_template(v: json.Value) -> CustomTemplate ! Str {
     match k {
       "templateType" => out.template_type = CustomTemplateBase.from(jsonv.read_str(fv)?)
       "templateInstructions" => out.template_instructions = from_json_template_instructions(fv)?
+      "baseSectionsToInclude" => out.base_sections_to_include = from_json_base_section_selection(fv)?
       _ => {}
     }
   }
@@ -2975,6 +3012,22 @@ fn from_json_s3_sources(v: json.Value) -> List[S3Source] ! Str {
       continue
     }
     out.push(from_json_s3_source(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_section_name_list(v: List[BaseSectionName]) -> json.Value {
+  json.Value.List(v.map(fn(x: BaseSectionName) -> json.Value { json.Value.Str(x.value()) }))
+}
+
+fn from_json_section_name_list(v: json.Value) -> List[BaseSectionName] ! Str {
+  var out: List[BaseSectionName] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(BaseSectionName.from(jsonv.read_str(fv)?))
   }
   Ok(out)
 }

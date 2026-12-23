@@ -125,10 +125,10 @@ pub enum AgentSpaceRelationshipType: Str {
 }
 
 /// Contains the service details for an AgentSpace integration, including
-/// the role that AWS DevOps Agent assumes as this AgentSpace's identity
-/// when it calls linked AgentSpaces.
+/// the role that AWS Ops Agent assumes as this AgentSpace's identity when
+/// it calls linked AgentSpaces.
 pub struct AgentSpaceServiceDetails {
-  /// The Amazon Resource Name (ARN) of the IAM role that AWS DevOps Agent
+  /// The Amazon Resource Name (ARN) of the IAM role that AWS Ops Agent
   /// assumes as this AgentSpace's identity when it calls linked AgentSpaces.
   pub assumable_role_arn: Str? = None
 }
@@ -331,6 +331,9 @@ pub struct AssociateServiceInput {
   pub configuration: ServiceConfiguration? = None
   /// Enabled capabilities for this association.
   pub capabilities: Map[Str, CapabilityConfiguration]? = None
+  /// The notification policy to set on the new association. If you omit it,
+  /// the association receives every notification.
+  pub notification_policy: NotificationPolicy? = None
 }
 
 /// Output containing the newly created association and optional webhook
@@ -361,6 +364,8 @@ pub struct Association {
   pub configuration: ServiceConfiguration? = None
   /// Enabled capabilities for this association.
   pub capabilities: Map[Str, CapabilityConfiguration]? = None
+  /// The notification policy stored on the association, if it has one.
+  pub notification_policy: NotificationPolicy? = None
 }
 
 /// Authentication flow type for operator app.
@@ -393,7 +398,7 @@ pub struct AzureDevOpsConfiguration {
   pub project_name: Str? = None
 }
 
-/// Capability configuration for the AWS DevOps Agent.
+/// Capability configuration for the AWS Ops Agent.
 pub struct CapabilityConfiguration {
   /// Whether the capability is enabled.
   pub enabled: Bool? = None
@@ -403,7 +408,7 @@ pub struct CapabilityConfiguration {
   pub trigger_filter_groups: List[TriggerFilterGroup]? = None
 }
 
-/// AWS DevOps Agent capability types representing the set of automated
+/// AWS Ops Agent capability types representing the set of automated
 /// capabilities that can be enabled per association.
 pub enum CapabilityType: Str {
   ReleaseReadinessReview = "RELEASE_READINESS_REVIEW"
@@ -2036,7 +2041,7 @@ pub struct MonthlyRecurrence {
   pub day_of_month: Int? = None
 }
 
-/// Specifies how AWS DevOps Agent reaches your application using a Release
+/// Specifies how AWS Ops Agent reaches your application using a Release
 /// Management Environment
 pub enum NetworkAccessConfiguration {
   PrivateAccess(value: PrivateNetworkAccess)
@@ -2080,6 +2085,64 @@ pub enum NewRelicServiceAuthorizationConfig {
 pub struct NewRelicServiceDetails {
   /// New Relic MCP server authorization configuration.
   pub authorization_config: NewRelicServiceAuthorizationConfig? = None
+}
+
+pub enum NotificationDeliveryStatus: Str {
+  Enabled = "ENABLED"
+  Disabled = "DISABLED"
+  Unknown(value: Str)
+}
+
+/// Criteria that choose which investigations post to an integration, by
+/// priority, source integration and triage outcome. A field that you omit
+/// doesn't filter.
+pub struct NotificationFilter {
+  /// The investigation priorities that post to the integration. AWS Ops Agent
+  /// doesn't post updates about an investigation whose priority isn't in this
+  /// list.
+  pub priorities: List[NotificationFilterPriority]? = None
+  /// The IDs of the associations, in the same agent space, whose
+  /// investigations post to the integration. An investigation's source is the
+  /// integration that started it. An investigation without a source always
+  /// matches. Valid only on Slack and Microsoft Teams associations.
+  pub source_association_ids: List[Str]? = None
+  /// The triage outcomes whose notices AWS Ops Agent leaves out. LINKED
+  /// leaves out notices that triage linked an incident to another
+  /// investigation, and SKIPPED leaves out notices that triage skipped one. A
+  /// left-out outcome also leaves out the later notice when the incident is
+  /// unlinked, unskipped or canceled.
+  pub excluded_triage_outcomes: List[NotificationFilterTriageOutcome]? = None
+}
+
+pub enum NotificationFilterPriority: Str {
+  Critical = "CRITICAL"
+  High = "HIGH"
+  Medium = "MEDIUM"
+  Low = "LOW"
+  Minimal = "MINIMAL"
+  Unknown(value: Str)
+}
+
+pub enum NotificationFilterTriageOutcome: Str {
+  Linked = "LINKED"
+  Skipped = "SKIPPED"
+  Unknown(value: Str)
+}
+
+/// Controls the notifications that AWS Ops Agent posts to an integration:
+/// whether it posts, and which investigations it posts. An association
+/// without a notification policy receives every notification.
+pub struct NotificationPolicy {
+  /// Whether AWS Ops Agent posts notifications to the integration. DISABLED
+  /// stops investigation updates, mitigation updates, custom agent
+  /// notifications and triage notices. If you omit this field, notifications
+  /// are on.
+  pub delivery: NotificationDeliveryStatus? = None
+  /// Chooses which investigations post to the integration. A post goes to the
+  /// integration only when it matches every field that you set. If you omit
+  /// this field, every investigation posts. The filter doesn't apply to
+  /// custom agent notifications.
+  pub filter: NotificationFilter? = None
 }
 
 /// Details for completing OAuth authorization step.
@@ -2277,8 +2340,7 @@ pub struct PrivateNetworkAccess {
   /// Name of the private connection that supplies the VPC configuration for
   /// this release management environment.
   pub private_connection_name: Str? = None
-  /// Role ARN that AWS DevOps Agent assumes at runtime to connect to your
-  /// VPC.
+  /// Role ARN that AWS Ops Agent assumes at runtime to connect to your VPC.
   pub runtime_role_arn: Str? = None
 }
 
@@ -2424,7 +2486,7 @@ pub struct RegisterServiceOutput {
 /// Contains the configuration details for a service of type AgentSpace that
 /// has been registered.
 pub struct RegisteredAgentSpaceServiceDetails {
-  /// The Amazon Resource Name (ARN) of the IAM role that AWS DevOps Agent
+  /// The Amazon Resource Name (ARN) of the IAM role that AWS Ops Agent
   /// assumes as this AgentSpace's identity when it calls linked AgentSpaces.
   pub assumable_role_arn: Str? = None
 }
@@ -2443,7 +2505,7 @@ pub struct RegisteredAzureIdentityDetails {
   /// The client ID of the service principal or managed identity used for
   /// authentication.
   pub client_id: Str? = None
-  /// The role ARN to be assumed by DevOps Agent for requesting Web Identity
+  /// The role ARN to be assumed by AWS Ops Agent for requesting Web Identity
   /// Token.
   pub web_identity_role_arn: Str? = None
   /// The audiences for the Web Identity Token.
@@ -2596,7 +2658,7 @@ pub struct RegisteredSlackServiceDetails {
 pub struct ReleaseManagementConfiguration {
   /// The name for this release management environment.
   pub name: Str? = None
-  /// Specifies how AWS DevOps Agent reaches your application using a Release
+  /// Specifies how AWS Ops Agent reaches your application using a Release
   /// Management Environment
   pub network_access: NetworkAccessConfiguration? = None
 }
@@ -3079,8 +3141,8 @@ pub struct ServiceQuotaExceededException {
 
 /// Configuration for bidirectional Slack communication.
 pub struct SlackBidirectionalConfiguration {
-  /// IAM role ARN that AWS DevOps Agent assumes to exchange messages with
-  /// your Slack workspace on behalf of this association.
+  /// IAM role ARN that AWS Ops Agent assumes to exchange messages with your
+  /// Slack workspace on behalf of this association.
   pub role_arn: Str? = None
   /// Whether bidirectional communication is enabled for this association.
   /// When you set this value to true, you can mention the agent in a
@@ -3523,6 +3585,11 @@ pub struct UpdateAssociationInput {
   pub configuration: ServiceConfiguration? = None
   /// Enabled capabilities for this association.
   pub capabilities: Map[Str, CapabilityConfiguration]? = None
+  /// The notification policy to set on the association. It replaces the
+  /// stored policy: a policy without delivery turns notifications on, and one
+  /// without filter removes the filter. If you omit this field, the stored
+  /// policy doesn't change.
+  pub notification_policy: NotificationPolicy? = None
 }
 
 /// Output containing the updated association and optional webhook

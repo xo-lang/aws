@@ -97,14 +97,50 @@ pub enum AbWatermarkerIdLength: Str {
   Unknown(value: Str)
 }
 
-/// The vendor-specified custom profile options
+/// Choose this profile when watermark robustness and detectability are your
+/// top priority. Provides direct control over embedding strength (PSNR) and
+/// frequency.
 pub struct AbWatermarkingCustomProfile {
-  /// The frequency with which watermarks will be embedded, in milliseconds.
+  /// The frequency at which watermarks will be embedded When frequencyMode is
+  /// milliseconds, this field represents milliseconds When frequencyMode is
+  /// frames or periodical, this field represents a frame count When
+  /// frequencyMode is none, watermarking is disabled and this field will have
+  /// no effect See the documentation for frequencyMode for more detail about
+  /// how these values are used. It is recommended that this setting results
+  /// in at least one watermarked frame per GOP.
   pub embedding_frequency: Float? = None
-  /// The number of frames after scene-cut to embed the watermark.
+  /// The number of frames after scene-cut to embed the watermark. Set to -1
+  /// to disable watermarking by scene-cut detection.
   pub scene_cut: Float? = None
   /// The target PSNR of the watermarked frame
   pub target_psnr: Float? = None
+  /// The frequency mode to use with the embeddingFrequency and initialOffset
+  /// parameters. Default is milliseconds. 'none' - Periodic watermarking is
+  /// disabled 'periodical' - The embeddingFrequency parameter specifies a
+  /// regular distance (in frames) between embedded watermarks. It guarantees
+  /// that each Nth frame is watermarked 'frames' - The embeddingFrequency
+  /// parameter specifies the maximum interval between embedded watermarks in
+  /// frames. At least one frame will be watermarked during the specified
+  /// period. 'milliseconds' - The embeddingFrequency parameter specifies the
+  /// maximum interval between embedded watermarks in milliseconds. At least
+  /// one frame will be watermarked during the specified period.
+  pub frequency_mode: AbWatermarkingFrequencyMode? = None
+  /// The initial offset for the first embedded watermark (in frames). This
+  /// parameter is used for periodic watermarking only when frequencyMode is
+  /// either "periodical" or "frames". The offset value cannot exceed the
+  /// value of the embeddingFrequency parameter. Set this parameter to -1 if
+  /// there are no particular preferences.
+  pub initial_offset: Int? = None
+}
+
+/// The frequency mode for watermark embedding. Controls how
+/// embedding_frequency and initial_offset parameters are interpreted.
+pub enum AbWatermarkingFrequencyMode: Str {
+  Frames = "FRAMES"
+  Milliseconds = "MILLISECONDS"
+  None = "NONE"
+  Periodical = "PERIODICAL"
+  Unknown(value: Str)
 }
 
 /// Ab Watermarking Profile
@@ -115,7 +151,67 @@ pub enum AbWatermarkingProfile: Str {
   Hq = "HQ"
   Mezzanine = "MEZZANINE"
   Robust = "ROBUST"
+  Vmask = "VMASK"
   Unknown(value: Str)
+}
+
+/// Preset for the visibility mask mode.
+pub enum AbWatermarkingVmaskPreset: Str {
+  Custom = "CUSTOM"
+  Light = "LIGHT"
+  Medium = "MEDIUM"
+  Strong = "STRONG"
+  Unknown(value: Str)
+}
+
+/// Choose this profile when preserving video fidelity is your top priority.
+/// Offers content-aware watermark placement with fine-grained control over
+/// visibility.
+pub struct AbWatermarkingVmaskProfile {
+  /// The frequency at which watermarks will be embedded When frequencyMode is
+  /// milliseconds, this field represents milliseconds When frequencyMode is
+  /// frames or periodical, this field represents a frame count When
+  /// frequencyMode is none, watermarking is disabled and this field will have
+  /// no effect See the documentation for frequencyMode for more detail about
+  /// how these values are used. It is recommended that this setting results
+  /// in at least one watermarked frame per GOP.
+  pub embedding_frequency: Float? = None
+  /// The frequency mode to use with the embeddingFrequency and initialOffset
+  /// parameters. Default is milliseconds. 'none' - Periodic watermarking is
+  /// disabled 'periodical' - The embeddingFrequency parameter specifies a
+  /// regular distance (in frames) between embedded watermarks. It guarantees
+  /// that each Nth frame is watermarked 'frames' - The embeddingFrequency
+  /// parameter specifies the maximum interval between embedded watermarks in
+  /// frames. At least one frame will be watermarked during the specified
+  /// period. 'milliseconds' - The embeddingFrequency parameter specifies the
+  /// maximum interval between embedded watermarks in milliseconds. At least
+  /// one frame will be watermarked during the specified period.
+  pub frequency_mode: AbWatermarkingFrequencyMode? = None
+  /// The initial offset for the first embedded watermark (in frames). This
+  /// parameter is used for periodic watermarking only when frequencyMode is
+  /// either "periodical" or "frames". The offset value cannot exceed the
+  /// value of the embeddingFrequency parameter. Set this parameter to -1 if
+  /// there are no particular preferences.
+  pub initial_offset: Int? = None
+  /// The visibility mask preset. When set to "custom", the psnrLf, psnrHf,
+  /// and strength values are used directly. Other presets use predefined PSNR
+  /// and strength values.
+  pub preset: AbWatermarkingVmaskPreset? = None
+  /// The base PSNR value for high-frequency embedding. Controls watermark
+  /// strength in textured/detailed areas of the frame. This value is required
+  /// when preset is set to "custom"
+  pub psnr_hf: Float? = None
+  /// The base PSNR value for low-frequency embedding. Controls watermark
+  /// strength in smooth/flat areas of the frame. This value is required when
+  /// preset is set to "custom"
+  pub psnr_lf: Float? = None
+  /// The number of frames after scene-cut to embed the watermark. Set to -1
+  /// to disable watermarking by scene-cut detection.
+  pub scene_cut: Float? = None
+  /// The visibility mask strength. Higher values provide stronger masking of
+  /// the watermark in visually sensitive regions. This value is required when
+  /// preset is set to "custom"
+  pub strength: Float? = None
 }
 
 /// Ac3 Attenuation Control
@@ -1524,7 +1620,11 @@ pub struct Channel {
   /// Include this setting to include Elemental Inference features in this
   /// channel.
   pub inference_settings: DescribeInferenceSettings? = None
-  /// Specification of JPEG XS inputs for this channel
+  /// Specification of the JPEG XS (TR-07) input for this channel. This field
+  /// is present only on a channel that ingests JPEG XS video in an MPEG-2
+  /// transport stream. Such a channel uses this specification instead of
+  /// inputSpecification, and every input attached to it is a MEDIACONNECT or
+  /// MEDIACONNECT_ROUTER input.
   pub jpeg_xs_input_specification: JpegXsInputSpecification? = None
 }
 
@@ -1668,7 +1768,9 @@ pub struct ChannelSummary {
   /// Include this setting to include Elemental Inference features in this
   /// channel.
   pub inference_settings: DescribeInferenceSettings? = None
-  /// Specification of JPEG XS inputs for this channel
+  /// Specification of the JPEG XS (TR-07) input for this channel. This field
+  /// is present only on a channel that ingests JPEG XS video. Such a channel
+  /// uses this specification instead of inputSpecification.
   pub jpeg_xs_input_specification: JpegXsInputSpecification? = None
 }
 
@@ -1924,6 +2026,10 @@ pub struct CmafIngestAbWatermarkerIrdetoSettings {
   /// The number of bits that compose the watermarking identifier to be
   /// embedded.
   pub watermark_id_length: AbWatermarkerIdLength? = None
+  /// The vendor-provided visibility mask profile values. Used when profile is
+  /// set to "vmask". Vmask provides content-adaptive embedding that masks out
+  /// frame areas where the watermark may become visible.
+  pub vmask_profile: AbWatermarkingVmaskProfile? = None
 }
 
 /// Add an array item for each language. Follow the order of the caption
@@ -2210,7 +2316,13 @@ pub struct CreateChannelRequest {
   /// Include this setting to include Elemental Inference features in this
   /// channel.
   pub inference_settings: InferenceSettings? = None
-  /// Specification of JPEG XS inputs for this channel
+  /// Specification of the JPEG XS (TR-07) input for this channel. Set this
+  /// field instead of inputSpecification when the channel ingests JPEG XS
+  /// video in an MPEG-2 transport stream. Every input attached to the channel
+  /// must be a MEDIACONNECT or MEDIACONNECT_ROUTER input. You can't set this
+  /// field together with inputSpecification or cdiInputSpecification, on a
+  /// MediaLive Anywhere channel, or on a channel that has a multiplex output
+  /// destination.
   pub jpeg_xs_input_specification: JpegXsInputSpecification? = None
 }
 
@@ -2887,7 +2999,11 @@ pub struct DeleteChannelResponse {
   /// Include this setting to include Elemental Inference features in this
   /// channel.
   pub inference_settings: DescribeInferenceSettings? = None
-  /// Specification of JPEG XS inputs for this channel
+  /// Specification of the JPEG XS (TR-07) input for this channel. This field
+  /// is present only on a channel that ingests JPEG XS video in an MPEG-2
+  /// transport stream. Such a channel uses this specification instead of
+  /// inputSpecification, and every input attached to it is a MEDIACONNECT or
+  /// MEDIACONNECT_ROUTER input.
   pub jpeg_xs_input_specification: JpegXsInputSpecification? = None
 }
 
@@ -3310,7 +3426,11 @@ pub struct DescribeChannelResponse {
   /// Include this setting to include Elemental Inference features in this
   /// channel.
   pub inference_settings: DescribeInferenceSettings? = None
-  /// Specification of JPEG XS inputs for this channel
+  /// Specification of the JPEG XS (TR-07) input for this channel. This field
+  /// is present only on a channel that ingests JPEG XS video in an MPEG-2
+  /// transport stream. Such a channel uses this specification instead of
+  /// inputSpecification, and every input attached to it is a MEDIACONNECT or
+  /// MEDIACONNECT_ROUTER input.
   pub jpeg_xs_input_specification: JpegXsInputSpecification? = None
 }
 
@@ -3939,6 +4059,13 @@ pub enum DolbyEProgramSelection: Str {
 
 /// Dolby Vision81 Settings
 pub struct DolbyVision81Settings {
+}
+
+/// Dolby Vision Profile 8.4 is the HLG-based variant of Dolby Vision
+/// Profile 8. Two signaling forms exist, depending on whether or not to
+/// support SDR backward compatibility, selected by the
+/// `alternative_transfer_function` field in H265Settings.
+pub struct DolbyVision84Settings {
 }
 
 /// Dvb Dash Accessibility
@@ -5594,6 +5721,7 @@ pub struct H265ColorSpaceSettings {
   pub rec601_settings: Rec601Settings? = None
   pub rec709_settings: Rec709Settings? = None
   pub hlg2020_settings: Hlg2020Settings? = None
+  pub dolby_vision84_settings: DolbyVision84Settings? = None
 }
 
 /// H265 Deblocking
@@ -5718,9 +5846,15 @@ pub struct H265Settings {
   /// value (in cases where multiple AFD values are valid). If set to "fixed",
   /// the AFD value will be the value configured in the fixedAfd parameter.
   pub afd_signaling: AfdSignaling? = None
-  /// Whether or not EML should insert an Alternative Transfer Function SEI
-  /// message to support backwards compatibility with non-HDR decoders and
-  /// displays.
+  /// When video uses HLG color space, whether to support backward
+  /// compatibility with SDR decoders and displays. - 'insert': support SDR
+  /// backward compatibility. Writes the VUI transferCharacteristics to 14
+  /// (BT.2020 10-bit) and emits an Alternative Transfer Characteristics SEI
+  /// carrying preferredTransferCharacteristics=18. - 'omit' (the default): do
+  /// not support SDR backward compatibility. Write the VUI
+  /// transferCharacteristics to 18 (HLG) and do not insert such SEI. For
+  /// Dolby Vision 8.4 this field also sets Chroma Location following H.265
+  /// (2018-02)
   pub alternative_transfer_function: H265AlternativeTransferFunction? = None
   /// Average bitrate in bits/second. Required when the rate control mode is
   /// VBR or CBR. Not used for QVBR. In an MS Smooth output group, each output
@@ -7492,27 +7626,31 @@ pub struct IpPoolUpdateRequest {
   pub cidr: Str? = None
 }
 
-/// Maximum JPEG XS input bitrate in megabits per second
+/// The maximum bitrate of a JPEG XS input, in megabits per second.
+/// MAX_500_MBPS is 500 Mbps.
 pub enum JpegXsInputMaximumBitrate: Str {
   Max500Mbps = "MAX_500_MBPS"
   Unknown(value: Str)
 }
 
-/// Maximum JPEG XS input resolution; HD is 720 to 1080 lines of vertical
-/// resolution
+/// The maximum resolution of a JPEG XS input. HD is 720 to 1080 lines of
+/// vertical resolution.
 pub enum JpegXsInputResolution: Str {
   Hd = "HD"
   Unknown(value: Str)
 }
 
-/// Specification of the JPEG XS input for this channel. Use instead of
-/// inputSpecification when the input codec is JPEG XS.
+/// Specification of the JPEG XS (TR-07) input for a channel. Use this
+/// specification instead of InputSpecification for a channel that ingests
+/// JPEG XS video in an MPEG-2 transport stream from MEDIACONNECT or
+/// MEDIACONNECT_ROUTER inputs. All three fields are required, and each
+/// field has one valid value.
 pub struct JpegXsInputSpecification {
-  /// Input codec. Must be JPEGXS.
+  /// The input codec. The only valid value is JPEGXS.
   pub codec: InputCodec? = None
-  /// Maximum JPEG XS input bitrate
+  /// The maximum input bitrate. The only valid value is MAX_500_MBPS.
   pub maximum_bitrate: JpegXsInputMaximumBitrate? = None
-  /// Maximum JPEG XS input resolution
+  /// The maximum input resolution. The only valid value is HD.
   pub resolution: JpegXsInputResolution? = None
 }
 
@@ -8640,6 +8778,10 @@ pub struct MediaPackageV2AbWatermarkerIrdetoSettings {
   /// The number of bits that compose the watermarking identifier to be
   /// embedded.
   pub watermark_id_length: AbWatermarkerIdLength? = None
+  /// The vendor-provided visibility mask profile values. Used when profile is
+  /// set to "vmask". Vmask provides content-adaptive embedding that masks out
+  /// frame areas where the watermark may become visible.
+  pub vmask_profile: AbWatermarkingVmaskProfile? = None
 }
 
 /// Media Package V2 Caption Language Setting
@@ -8801,6 +8943,12 @@ pub struct MotionGraphicsActivateScheduleActionSettings {
   pub url: Str? = None
   /// Documentation update needed
   pub username: Str? = None
+  /// Content to render into each named motion graphics overlay configured on
+  /// the channel. Each entry applies only to the overlay it names. The url,
+  /// username and passwordParam properties of this action apply only to the
+  /// main motion graphic of the channel. The url property is optional only
+  /// when this list contains at least one entry.
+  pub overlays: List[MotionGraphicsOverlayActivateSettings]? = None
 }
 
 /// Motion Graphics Configuration
@@ -8808,6 +8956,11 @@ pub struct MotionGraphicsConfiguration {
   pub motion_graphics_insertion: MotionGraphicsInsertion? = None
   /// Motion Graphics Settings
   pub motion_graphics_settings: MotionGraphicsSettings? = None
+  /// Named overlays composited onto specific video descriptions (for example
+  /// Starfish smart-crop renditions). Each overlay is driven independently by
+  /// schedule actions that reference it by name, alongside the regular
+  /// full-frame overlay.
+  pub motion_graphics_overlays: List[MotionGraphicsOverlay]? = None
 }
 
 /// Settings to specify the ending of rendering motion graphics into the
@@ -8820,6 +8973,33 @@ pub enum MotionGraphicsInsertion: Str {
   Disabled = "DISABLED"
   Enabled = "ENABLED"
   Unknown(value: Str)
+}
+
+/// A named motion graphics overlay composited onto one or more named video
+/// descriptions (for example a Starfish smart-crop rendition). An activate
+/// action references an overlay by name to give it its own HTML content; a
+/// deactivate action clears every overlay.
+pub struct MotionGraphicsOverlay {
+  /// A name for this overlay, unique within motionGraphicsOverlays. Schedule
+  /// action overlays reference it by name.
+  pub name: Str? = None
+  /// The names of the video descriptions this overlay is composited onto.
+  pub video_description_names: List[Str]? = None
+}
+
+/// Settings to specify the content to render into one named motion graphics
+/// overlay.
+pub struct MotionGraphicsOverlayActivateSettings {
+  /// The name of a motion graphics overlay configured in
+  /// encoderSettings.motionGraphicsConfiguration.motionGraphicsOverlays[].name
+  /// on the channel.
+  pub name: Str? = None
+  /// Key used to extract the password from EC2 Parameter store
+  pub password_param: Str? = None
+  /// URI of the HTML5 content to be rendered into this overlay.
+  pub url: Str? = None
+  /// Documentation update needed
+  pub username: Str? = None
 }
 
 /// Motion Graphics Settings
@@ -10250,7 +10430,11 @@ pub struct RestartChannelPipelinesResponse {
   /// Include this setting to include Elemental Inference features in this
   /// channel.
   pub inference_settings: DescribeInferenceSettings? = None
-  /// Specification of JPEG XS inputs for this channel
+  /// Specification of the JPEG XS (TR-07) input for this channel. This field
+  /// is present only on a channel that ingests JPEG XS video in an MPEG-2
+  /// transport stream. Such a channel uses this specification instead of
+  /// inputSpecification, and every input attached to it is a MEDIACONNECT or
+  /// MEDIACONNECT_ROUTER input.
   pub jpeg_xs_input_specification: JpegXsInputSpecification? = None
 }
 
@@ -11075,235 +11259,4 @@ pub struct SrtCallerDecryptionRequest {
   /// must create a secret and provide you with its ARN. This secret holds the
   /// passphrase that MediaLive will use to decrypt the source content.
   pub passphrase_secret_arn: Str? = None
-}
-
-/// The configuration for a source that uses SRT as the connection protocol.
-/// In terms of establishing the connection, MediaLive is always caller and
-/// the upstream system is always the listener. In terms of transmission of
-/// the source content, MediaLive is always the receiver and the upstream
-/// system is always the sender.
-pub struct SrtCallerSource {
-  pub decryption: SrtCallerDecryption? = None
-  /// The preferred latency (in milliseconds) for implementing packet loss and
-  /// recovery. Packet recovery is a key feature of SRT.
-  pub minimum_latency: Int? = None
-  /// The IP address at the upstream system (the listener) that MediaLive (the
-  /// caller) connects to.
-  pub srt_listener_address: Str? = None
-  /// The port at the upstream system (the listener) that MediaLive (the
-  /// caller) connects to.
-  pub srt_listener_port: Str? = None
-  /// The stream ID, if the upstream system uses this identifier.
-  pub stream_id: Str? = None
-}
-
-/// Configures the connection for a source that uses SRT as the connection
-/// protocol. In terms of establishing the connection, MediaLive is always
-/// the caller and the upstream system is always the listener. In terms of
-/// transmission of the source content, MediaLive is always the receiver and
-/// the upstream system is always the sender.
-pub struct SrtCallerSourceRequest {
-  pub decryption: SrtCallerDecryptionRequest? = None
-  /// The preferred latency (in milliseconds) for implementing packet loss and
-  /// recovery. Packet recovery is a key feature of SRT. Obtain this value
-  /// from the operator at the upstream system.
-  pub minimum_latency: Int? = None
-  /// The IP address at the upstream system (the listener) that MediaLive (the
-  /// caller) will connect to.
-  pub srt_listener_address: Str? = None
-  /// The port at the upstream system (the listener) that MediaLive (the
-  /// caller) will connect to.
-  pub srt_listener_port: Str? = None
-  /// This value is required if the upstream system uses this identifier
-  /// because without it, the SRT handshake between MediaLive (the caller) and
-  /// the upstream system (the listener) might fail.
-  pub stream_id: Str? = None
-}
-
-/// Srt Encryption Type
-pub enum SrtEncryptionType: Str {
-  Aes128 = "AES128"
-  Aes192 = "AES192"
-  Aes256 = "AES256"
-  Unknown(value: Str)
-}
-
-/// Srt Group Settings
-pub struct SrtGroupSettings {
-  /// Specifies behavior of last resort when input video is lost, and no more
-  /// backup inputs are available. When dropTs is selected the entire
-  /// transport stream will stop being emitted. When dropProgram is selected
-  /// the program can be dropped from the transport stream (and replaced with
-  /// null packets to meet the TS bitrate requirement). Or, when emitProgram
-  /// is chosen the transport stream will continue to be produced normally
-  /// with repeat frames, black frames, or slate frames substituted for the
-  /// absent input video.
-  pub input_loss_action: InputLossActionForUdpOut? = None
-}
-
-/// Decryption settings for SRT listener. If present, both algorithm and
-/// passphraseSecretArn are required.
-pub struct SrtListenerDecryption {
-  /// The algorithm used to decrypt content.
-  pub algorithm: Algorithm? = None
-  /// The ARN for the secret in Secrets Manager that holds the passphrase for
-  /// decryption.
-  pub passphrase_secret_arn: Str? = None
-}
-
-/// Decryption settings. If specified, both algorithm and
-/// passphraseSecretArn are required.
-pub struct SrtListenerDecryptionRequest {
-  /// Required. The decryption algorithm.
-  pub algorithm: Algorithm? = None
-  /// Required. The ARN for the secret in Secrets Manager that holds the
-  /// passphrase.
-  pub passphrase_secret_arn: Str? = None
-}
-
-/// Settings for SRT Listener input.
-pub struct SrtListenerSettings {
-  pub decryption: SrtListenerDecryption? = None
-  /// The preferred latency (in milliseconds) for implementing packet loss and
-  /// recovery. Range 120-15000.
-  pub minimum_latency: Int? = None
-  /// The stream ID, if the upstream system uses this identifier.
-  pub stream_id: Str? = None
-}
-
-/// Configuration for SRT Listener input. Encryption is REQUIRED for all SRT
-/// Listener inputs for security reasons. You must provide decryption
-/// settings including algorithm and passphrase secret ARN.
-pub struct SrtListenerSettingsRequest {
-  pub decryption: SrtListenerDecryptionRequest? = None
-  /// Required. The preferred latency in milliseconds for packet loss and
-  /// recovery. Range 120-15000.
-  pub minimum_latency: Int? = None
-  /// Optional. The stream ID if the upstream system uses this identifier.
-  pub stream_id: Str? = None
-}
-
-/// Placeholder documentation for SrtOutputDestinationSettings
-pub struct SrtOutputDestinationSettings {
-  /// Arn used to extract the password from Secrets Manager
-  pub encryption_passphrase_secret_arn: Str? = None
-  /// Stream id for SRT destinations (URLs of type srt://)
-  pub stream_id: Str? = None
-  /// A URL specifying a destination
-  pub url: Str? = None
-  /// Specifies the mode the output should use for connection establishment.
-  /// CALLER mode requires URL, LISTENER mode requires port.
-  pub connection_mode: ConnectionMode? = None
-  /// Port number for listener mode connections (required when connectionMode
-  /// is LISTENER, must not be provided when connectionMode is CALLER).
-  pub listener_port: Int? = None
-}
-
-/// Srt Output Settings
-pub struct SrtOutputSettings {
-  /// SRT output buffering in milliseconds. A higher value increases latency
-  /// through the encoder. But the benefits are that it helps to maintain a
-  /// constant, low-jitter SRT output, and it accommodates clock recovery,
-  /// input switching, input disruptions, picture reordering, and so on.
-  /// Range: 0-10000 milliseconds.
-  pub buffer_msec: Int? = None
-  pub container_settings: UdpContainerSettings? = None
-  pub destination: OutputLocationRef? = None
-  /// The encryption level for the content. Valid values are AES128, AES192,
-  /// AES256. You and the downstream system should plan how to set this field
-  /// because the values must not conflict with each other.
-  pub encryption_type: SrtEncryptionType? = None
-  /// The latency value, in milliseconds, that is proposed during the SRT
-  /// connection handshake. SRT will choose the maximum of the values proposed
-  /// by the sender and receiver. On the sender side, latency is the amount of
-  /// time a packet is held to give it a chance to be delivered successfully.
-  /// On the receiver side, latency is the amount of time the packet is held
-  /// before delivering to the application, aiding in packet recovery and
-  /// matching as closely as possible the packet timing of the sender. Range:
-  /// 40-16000 milliseconds.
-  pub latency: Int? = None
-}
-
-/// The configured settings for SRT inputs (caller and listener).
-pub struct SrtSettings {
-  pub srt_caller_sources: List[SrtCallerSource]? = None
-  pub srt_listener_settings: SrtListenerSettings? = None
-}
-
-/// Configures the settings for SRT inputs. Provide either srtCallerSources
-/// (for SRT_CALLER type) OR srtListenerSettings (for SRT_LISTENER type),
-/// not both.
-pub struct SrtSettingsRequest {
-  pub srt_caller_sources: List[SrtCallerSourceRequest]? = None
-  pub srt_listener_settings: SrtListenerSettingsRequest? = None
-}
-
-/// Standard Hls Settings
-pub struct StandardHlsSettings {
-  /// List all the audio groups that are used with the video output stream.
-  /// Input all the audio GROUP-IDs that are associated to the video, separate
-  /// by ','.
-  pub audio_rendition_sets: Str? = None
-  pub m3_u8_settings: M3u8Settings? = None
-}
-
-/// Placeholder documentation for StartChannelRequest
-pub struct StartChannelRequest {
-  /// A request to start a channel
-  pub channel_id: Str? = None
-}
-
-/// Placeholder documentation for StartChannelResponse
-pub struct StartChannelResponse {
-  /// The unique arn of the channel.
-  pub arn: Str? = None
-  /// Specification of CDI inputs for this channel
-  pub cdi_input_specification: CdiInputSpecification? = None
-  /// The class for this channel. STANDARD for a channel with two pipelines or
-  /// SINGLE_PIPELINE for a channel with one pipeline.
-  pub channel_class: ChannelClass? = None
-  /// A list of destinations of the channel. For UDP outputs, there is one
-  /// destination per output. For other types (HLS, for example), there is one
-  /// destination per packager.
-  pub destinations: List[OutputDestination]? = None
-  /// The endpoints where outgoing connections initiate from
-  pub egress_endpoints: List[ChannelEgressEndpoint]? = None
-  pub encoder_settings: EncoderSettings? = None
-  /// The unique id of the channel.
-  pub id: Str? = None
-  /// List of input attachments for channel.
-  pub input_attachments: List[InputAttachment]? = None
-  /// Specification of network and file inputs for this channel
-  pub input_specification: InputSpecification? = None
-  /// The log level being written to CloudWatch Logs.
-  pub log_level: LogLevel? = None
-  /// Maintenance settings for this channel.
-  pub maintenance: MaintenanceStatus? = None
-  /// The name of the channel. (user-mutable)
-  pub name: Str? = None
-  /// Runtime details for the pipelines of a running channel.
-  pub pipeline_details: List[PipelineDetail]? = None
-  /// The number of currently healthy pipelines.
-  pub pipelines_running_count: Int? = None
-  /// The Amazon Resource Name (ARN) of the role assumed when running the
-  /// Channel.
-  pub role_arn: Str? = None
-  pub state: ChannelState? = None
-  /// A collection of key-value pairs.
-  pub tags: Map[Str, Str]? = None
-  /// Settings for VPC output
-  pub vpc: VpcOutputSettingsDescription? = None
-  /// Anywhere settings for this channel.
-  pub anywhere_settings: DescribeAnywhereSettings? = None
-  /// Requested engine version for this channel.
-  pub channel_engine_version: ChannelEngineVersionResponse? = None
-  /// Linked Channel Settings for this channel.
-  pub linked_channel_settings: DescribeLinkedChannelSettings? = None
-  /// A list of IDs for all the Input Security Groups attached to the channel.
-  pub channel_security_groups: List[Str]? = None
-  /// Include this setting to include Elemental Inference features in this
-  /// channel.
-  pub inference_settings: DescribeInferenceSettings? = None
-  /// Specification of JPEG XS inputs for this channel
-  pub jpeg_xs_input_specification: JpegXsInputSpecification? = None
 }

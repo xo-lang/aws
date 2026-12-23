@@ -915,6 +915,90 @@ fn from_json_container_attribute(v: json.Value) -> ContainerAttribute ! Str {
   Ok(out)
 }
 
+fn json_of_container_attribute_filter_group(v: ContainerAttributeFilterGroup) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.attribute_filters {
+    fs.push(("AttributeFilters", json_of_container_attribute_predicates(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_container_attribute_filter_group(v: json.Value) -> ContainerAttributeFilterGroup ! Str {
+  var out = ContainerAttributeFilterGroup{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "AttributeFilters" => out.attribute_filters = from_json_container_attribute_predicates(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_container_attribute_filter_groups(v: List[ContainerAttributeFilterGroup]) -> json.Value {
+  json.Value.List(v.map(fn(x: ContainerAttributeFilterGroup) -> json.Value { json_of_container_attribute_filter_group(x) }))
+}
+
+fn from_json_container_attribute_filter_groups(v: json.Value) -> List[ContainerAttributeFilterGroup] ! Str {
+  var out: List[ContainerAttributeFilterGroup] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_container_attribute_filter_group(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_container_attribute_predicate(v: ContainerAttributePredicate) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.key {
+    fs.push(("Key", json.Value.Str(x)))
+  }
+  if let Some(x) = v.value {
+    fs.push(("Value", json.Value.Str(x)))
+  }
+  if let Some(x) = v.negated {
+    fs.push(("Negated", json.Value.Bool(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_container_attribute_predicate(v: json.Value) -> ContainerAttributePredicate ! Str {
+  var out = ContainerAttributePredicate{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Key" => out.key = jsonv.read_str(fv)?
+      "Value" => out.value = jsonv.read_str(fv)?
+      "Negated" => out.negated = jsonv.read_bool(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_container_attribute_predicates(v: List[ContainerAttributePredicate]) -> json.Value {
+  json.Value.List(v.map(fn(x: ContainerAttributePredicate) -> json.Value { json_of_container_attribute_predicate(x) }))
+}
+
+fn from_json_container_attribute_predicates(v: json.Value) -> List[ContainerAttributePredicate] ! Str {
+  var out: List[ContainerAttributePredicate] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_container_attribute_predicate(fv)?)
+  }
+  Ok(out)
+}
+
 fn json_of_container_attributes(v: List[ContainerAttribute]) -> json.Value {
   json.Value.List(v.map(fn(x: ContainerAttribute) -> json.Value { json_of_container_attribute(x) }))
 }
@@ -939,6 +1023,9 @@ fn json_of_container_monitoring_configuration(v: ContainerMonitoringConfiguratio
   if let Some(x) = v.attribute_filters {
     fs.push(("AttributeFilters", json_of_container_attributes(x)))
   }
+  if let Some(x) = v.attribute_filter_groups {
+    fs.push(("AttributeFilterGroups", json_of_container_attribute_filter_groups(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -951,6 +1038,7 @@ fn from_json_container_monitoring_configuration(v: json.Value) -> ContainerMonit
     match k {
       "ClusterArn" => out.cluster_arn = jsonv.read_str(fv)?
       "AttributeFilters" => out.attribute_filters = from_json_container_attributes(fv)?
+      "AttributeFilterGroups" => out.attribute_filter_groups = from_json_container_attribute_filter_groups(fv)?
       _ => {}
     }
   }
@@ -13014,74 +13102,4 @@ pub fn deserialize_describe_container_association_error(resp: http.Response) -> 
     _ => {}
   }
   DescribeContainerAssociationErr.Api(restjson.api_error(resp, body))
-}
-
-/// Retrieves the configuration and status of a container association.
-pub fn (c: Client) describe_container_association(input: DescribeContainerAssociationRequest) -> DescribeContainerAssociationResponse ! DescribeContainerAssociationErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_describe_container_association(c.params, input)) ?? e => return Err(DescribeContainerAssociationErr.InvalidInput(e))
-  var req = serialize_describe_container_association(ep, input, "") ?? e => return Err(DescribeContainerAssociationErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DescribeContainerAssociationErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_describe_container_association_error(resp))
-  }
-  deserialize_describe_container_association(resp) ?? e => Err(DescribeContainerAssociationErr.Deserialize(e))
-}
-
-pub fn endpoint_params_describe_firewall(base: EndpointParameters, input: DescribeFirewallRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DescribeFirewall.
-pub fn serialize_describe_firewall(ep: rest.Endpoint, input: DescribeFirewallRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.firewall_name {
-    fs.push(("FirewallName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.firewall_arn {
-    fs.push(("FirewallArn", json.Value.Str(x)))
-  }
-  if let Some(x) = input.firewall_type {
-    fs.push(("FirewallType", json.Value.Str(x.value())))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.0"))
-  headers.push(("X-Amz-Target", "NetworkFirewall_20201112.DescribeFirewall"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_describe_firewall(resp: http.Response) -> DescribeFirewallResponse ! Str {
-  var out = DescribeFirewallResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "UpdateToken" => out.update_token = jsonv.read_str(fv)?
-      "Firewall" => out.firewall = from_json_firewall(fv)?
-      "FirewallStatus" => out.firewall_status = from_json_firewall_status(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
 }

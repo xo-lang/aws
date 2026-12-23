@@ -408,6 +408,16 @@ pub enum ConfigurationSetFilterKey: Str {
   Unknown(value: Str)
 }
 
+/// An object that contains the contact list, and optionally the topic, that
+/// Amazon SES applies to emails that you send using a configuration set. It
+/// has the same members as the ListManagementOptions of a send request.
+pub struct ConfigurationSetListManagementOptions {
+  /// The name of the contact list.
+  pub contact_list_name: Str? = None
+  /// The name of the topic.
+  pub topic_name: Str? = None
+}
+
 /// If there is already an ongoing account details update under review.
 pub struct ConflictException {
   pub message: Str? = None
@@ -418,14 +428,238 @@ pub struct Contact {
   /// The contact's email address.
   pub email_address: Str? = None
   /// The contact's preference for being opted-in to or opted-out of a topic.
+  /// This list doesn't include topics whose SubscriptionManagement is
+  /// DISABLED .
   pub topic_preferences: List[TopicPreference]? = None
-  /// The default topic preferences applied to the contact.
+  /// The default topic preferences applied to the contact. This list doesn't
+  /// include topics whose SubscriptionManagement is DISABLED .
   pub topic_default_preferences: List[TopicPreference]? = None
   /// A boolean value status noting if the contact is unsubscribed from all
   /// contact list topics.
   pub unsubscribe_all: Bool? = None
+  /// The attribute data attached to the contact. In a ListContacts response,
+  /// this value contains only the attributes that the request names in
+  /// AttributesToGet . Without AttributesToGet , ListContacts doesn't return
+  /// attribute data, even if the request contains an AttributeFilter .
+  pub attributes_data: Str? = None
   /// A timestamp noting the last time the contact's information was updated.
   pub last_updated_timestamp: Time? = None
+  /// The time at or after which Amazon SES deletes the contact, unless the
+  /// contact opts in to a topic or you set DefaultSubscriptionStatus to
+  /// INHERIT . ListContacts can omit this value, so a missing value doesn't
+  /// mean that Amazon SES keeps the contact. To check, call GetContact .
+  pub contact_expiry_time: Time? = None
+  /// The default subscription status of the contact. ListContacts can omit
+  /// this value. A missing value means that the value isn't known. It doesn't
+  /// mean INHERIT .
+  pub default_subscription_status: DefaultContactSubscriptionStatus? = None
+}
+
+/// An expression that tests the value of a boolean attribute.
+pub struct ContactAttributeBooleanExpression {
+  /// The name of the attribute.
+  pub attribute_name: Str? = None
+  /// The operator to apply. IS_TRUE matches contacts whose attribute is true.
+  /// IS_FALSE matches contacts that have the attribute and whose attribute is
+  /// false.
+  pub operator: ContactAttributeBooleanOperator? = None
+}
+
+/// The operator to apply to a boolean attribute: IS_TRUE or IS_FALSE .
+pub enum ContactAttributeBooleanOperator: Str {
+  IsTrue = "IS_TRUE"
+  IsFalse = "IS_FALSE"
+  Unknown(value: Str)
+}
+
+/// An expression that compares a date attribute with a timestamp.
+pub struct ContactAttributeDateExpression {
+  /// The name of the attribute.
+  pub attribute_name: Str? = None
+  /// The operator to apply. BEFORE matches contacts whose attribute is before
+  /// Value . AFTER matches contacts whose attribute is after Value .
+  pub operator: ContactAttributeDateOperator? = None
+  /// The timestamp to compare the attribute with.
+  pub value: Time? = None
+}
+
+/// The operator to apply to a date attribute: BEFORE or AFTER .
+pub enum ContactAttributeDateOperator: Str {
+  Before = "BEFORE"
+  After = "AFTER"
+  Unknown(value: Str)
+}
+
+/// An expression that tests whether a contact has an attribute.
+pub struct ContactAttributeExistenceExpression {
+  /// The name of the attribute.
+  pub attribute_name: Str? = None
+  /// The operator to apply. EXISTS matches contacts that have the attribute.
+  /// NOT_EXISTS matches contacts that don't have the attribute.
+  pub operator: ContactAttributeExistenceOperator? = None
+}
+
+/// The operator that tests whether a contact has an attribute: EXISTS or
+/// NOT_EXISTS .
+pub enum ContactAttributeExistenceOperator: Str {
+  Exists = "EXISTS"
+  NotExists = "NOT_EXISTS"
+  Unknown(value: Str)
+}
+
+/// An expression on one contact attribute. This is a union type, so you
+/// specify exactly one of its members. Every Operator value except
+/// NOT_EXISTS matches only contacts that have the attribute. This includes
+/// NOT_EQUALS , NOT_CONTAINS , and IS_FALSE . To also match contacts that
+/// don't have the attribute, add an ExistenceExpression whose Operator is
+/// NOT_EXISTS to the same filter group, and set the LogicalOperator of the
+/// filter group to OR . Amazon SES API v2 rejects the request with a
+/// BadRequestException , and returns no contacts, if an expression names
+/// one of the following attributes: An attribute that isn't in the contact
+/// attributes schema of the contact list. If the contact list has no
+/// schema, this applies to every attribute. An attribute whose status is
+/// PENDING . An attribute whose type in the schema doesn't match the type
+/// of the expression. An ExistenceExpression accepts an attribute of any
+/// type. An attribute name that starts with ses: is an Amazon SES
+/// attribute, and the preceding schema rules don't apply to it. The name
+/// must be a supported Amazon SES attribute, the expression must match the
+/// type of that attribute unless it is an ExistenceExpression , and the
+/// attribute must support the Operator value. Otherwise, Amazon SES API v2
+/// rejects the request with a BadRequestException .
+pub enum ContactAttributeExpression {
+  StringExpression(value: ContactAttributeStringExpression)
+  NumberExpression(value: ContactAttributeNumberExpression)
+  BooleanExpression(value: ContactAttributeBooleanExpression)
+  DateExpression(value: ContactAttributeDateExpression)
+  ExistenceExpression(value: ContactAttributeExistenceExpression)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
+}
+
+/// A filter that selects contacts by the values of their contact
+/// attributes. The filter contains from 1 to 5 filter groups, and each
+/// filter group contains from 1 to 30 expressions. If the filter contains
+/// more than 30 expressions in total across all of its filter groups, or
+/// more than 30 CONTAINS values in total, Amazon SES API v2 rejects the
+/// request with a BadRequestException .
+pub struct ContactAttributeFilter {
+  /// The operator that combines the filter groups. If the value is AND , a
+  /// contact must match every filter group. If the value is OR , a contact
+  /// must match at least one filter group.
+  pub logical_operator: ContactAttributeLogicalOperator? = None
+  /// The filter groups of the filter. You can specify from 1 to 5 filter
+  /// groups.
+  pub filter_groups: List[ContactAttributeFilterGroup]? = None
+}
+
+/// A group of expressions on contact attributes.
+pub struct ContactAttributeFilterGroup {
+  /// The operator that combines the expressions of the filter group. If the
+  /// value is AND , a contact must match every expression. If the value is OR
+  /// , a contact must match at least one expression.
+  pub logical_operator: ContactAttributeLogicalOperator? = None
+  /// The expressions of the filter group. You can specify from 1 to 30
+  /// expressions. The filter can have at most 30 expressions across all of
+  /// its filter groups.
+  pub expressions: List[ContactAttributeExpression]? = None
+}
+
+/// The operator that combines filter groups or expressions: AND or OR .
+pub enum ContactAttributeLogicalOperator: Str {
+  And = "AND"
+  Or = "OR"
+  Unknown(value: Str)
+}
+
+/// An expression that compares a number attribute with one or more values.
+/// For the EQUALS and NOT_EQUALS operators, specify Values and not Value .
+/// For the other operators, specify Value and not Values . Amazon SES API
+/// v2 rejects any other combination with a BadRequestException .
+pub struct ContactAttributeNumberExpression {
+  /// The name of the attribute.
+  pub attribute_name: Str? = None
+  /// The operator to apply. The following are the possible values: EQUALS –
+  /// The attribute equals at least one of the Values . NOT_EQUALS – The
+  /// contact has the attribute, and the attribute equals none of the Values .
+  /// GREATER_THAN , GREATER_THAN_OR_EQUAL , LESS_THAN , and
+  /// LESS_THAN_OR_EQUAL – The attribute is greater than, greater than or
+  /// equal to, less than, or less than or equal to Value , respectively.
+  pub operator: ContactAttributeNumberOperator? = None
+  /// The values to compare the attribute with, for the EQUALS and NOT_EQUALS
+  /// operators. You can specify from 1 to 10 values.
+  pub values: List[Float]? = None
+  /// The value to compare the attribute with, for the GREATER_THAN ,
+  /// GREATER_THAN_OR_EQUAL , LESS_THAN , and LESS_THAN_OR_EQUAL operators.
+  pub value: Float? = None
+}
+
+/// The operator to apply to a number attribute: EQUALS , NOT_EQUALS ,
+/// GREATER_THAN , GREATER_THAN_OR_EQUAL , LESS_THAN , or LESS_THAN_OR_EQUAL
+/// .
+pub enum ContactAttributeNumberOperator: Str {
+  Equals = "EQUALS"
+  NotEquals = "NOT_EQUALS"
+  GreaterThan = "GREATER_THAN"
+  GreaterThanOrEqual = "GREATER_THAN_OR_EQUAL"
+  LessThan = "LESS_THAN"
+  LessThanOrEqual = "LESS_THAN_OR_EQUAL"
+  Unknown(value: Str)
+}
+
+/// An expression that compares a string attribute with one or more values.
+pub struct ContactAttributeStringExpression {
+  /// The name of the attribute.
+  pub attribute_name: Str? = None
+  /// The operator to apply. The following are the possible values: EQUALS –
+  /// The attribute equals at least one of the values. NOT_EQUALS – The
+  /// contact has the attribute, and the attribute equals none of the values.
+  /// CONTAINS – The attribute contains at least one of the values. Each
+  /// value must have at least 3 characters, or Amazon SES API v2 rejects the
+  /// request with a BadRequestException . NOT_CONTAINS – The contact has
+  /// the attribute, and the attribute contains none of the values.
+  pub operator: ContactAttributeStringOperator? = None
+  /// The values to compare the attribute with. You can specify from 1 to 10
+  /// values, and each value can have from 1 to 256 characters.
+  pub values: List[Str]? = None
+}
+
+/// The operator to apply to a string attribute: EQUALS , NOT_EQUALS ,
+/// CONTAINS , or NOT_CONTAINS .
+pub enum ContactAttributeStringOperator: Str {
+  Equals = "EQUALS"
+  NotEquals = "NOT_EQUALS"
+  Contains = "CONTAINS"
+  NotContains = "NOT_CONTAINS"
+  Unknown(value: Str)
+}
+
+/// The type of a contact attribute: STRING , NUMBER , BOOLEAN , or DATE .
+pub enum ContactAttributeType: Str {
+  String = "STRING"
+  Number = "NUMBER"
+  Boolean = "BOOLEAN"
+  Date = "DATE"
+  Unknown(value: Str)
+}
+
+/// The details of an attribute in the contact attributes schema of a
+/// contact list.
+pub struct ContactAttributesSchemaDetail {
+  /// The type of the attribute: STRING , NUMBER , BOOLEAN , or DATE .
+  pub type_value: ContactAttributeType? = None
+  /// The status of the attribute. The following are the possible values:
+  /// PENDING – Amazon SES API v2 is indexing the existing contacts of the
+  /// contact list for this attribute. You can't filter contacts by the
+  /// attribute yet. ACTIVE – You can filter contacts by the attribute.
+  pub status: ContactAttributesSchemaStatus? = None
+}
+
+/// The status of an attribute in the contact attributes schema of a contact
+/// list: PENDING or ACTIVE .
+pub enum ContactAttributesSchemaStatus: Str {
+  Pending = "PENDING"
+  Active = "ACTIVE"
+  Unknown(value: Str)
 }
 
 pub enum ContactLanguage: Str {
@@ -452,12 +686,38 @@ pub struct ContactListDestination {
   /// record already exists, it will override it with the new value. DELETE:
   /// remove the addresses from the contact list.
   pub contact_list_import_action: ContactListImportAction? = None
+  /// The email address validation options for the import job. Use these
+  /// options to import only the contacts whose email addresses meet a
+  /// confidence threshold. You can specify these options only when
+  /// ContactListImportAction is PUT . Otherwise, Amazon SES API v2 rejects
+  /// the request with a BadRequestException .
+  pub email_address_validation: EmailAddressValidation? = None
 }
 
 pub enum ContactListImportAction: Str {
   Delete = "DELETE"
   Put = "PUT"
   Unknown(value: Str)
+}
+
+/// Specifies the contact list, and optionally the topic, that Amazon SES
+/// applies to emails that you send using a configuration set. This is a
+/// union type, so you specify exactly one of its members. For each email
+/// that you send, the SubscriptionManagement setting of the topic
+/// determines whether Amazon SES manages subscriptions for the email. While
+/// a configuration set uses a contact list, a DeleteContactList request for
+/// that list fails with a BadRequestException . While a configuration set
+/// uses a topic, an UpdateContactList request that removes that topic fails
+/// with a BadRequestException . To release the list, set each configuration
+/// set that uses it to NoContactListOptions , or delete the configuration
+/// set. To release the topic, set each configuration set that uses it to
+/// NoContactListOptions or to a different topic, or delete the
+/// configuration set.
+pub enum ContactListOptions {
+  NoContactListOptions(value: NoContactListOptions)
+  ListManagementOptions(value: ConfigurationSetListManagementOptions)
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
 }
 
 /// An object that represents the content of the email, and optionally a
@@ -525,6 +785,16 @@ pub struct CreateConfigurationSetRequest {
   /// the signing scheme used for messages that you send with the
   /// configuration set.
   pub message_security_options: MessageSecurityOptions? = None
+  /// An object that contains the contact list, and optionally the topic, that
+  /// Amazon SES applies to emails that you send using the configuration set.
+  /// If the contact list or the topic that you specify doesn't exist, the
+  /// request fails with a NotFoundException . When you specify a contact
+  /// list, Amazon SES API v2 authorizes the request against both the
+  /// configuration set and the contact list. Your IAM policy must allow
+  /// ses:CreateConfigurationSet on the contact list's ARN as well as on the
+  /// configuration set's ARN. Otherwise, the request fails with an
+  /// AccessDeniedException .
+  pub contact_list_options: ContactListOptions? = None
 }
 
 /// An HTTP 200 response if the request succeeds, or an error message if the
@@ -542,6 +812,25 @@ pub struct CreateContactListRequest {
   pub description: Str? = None
   /// The tags associated with a contact list.
   pub tags: List[Tag]? = None
+  /// The contact attributes schema of the contact list. The schema maps each
+  /// attribute name to its type. If you don't specify a schema, or you
+  /// specify an empty map, the contact list has no schema. Each attribute
+  /// that you declare is ACTIVE as soon as the contact list is created. The
+  /// schema can have a maximum of 20 attributes. An attribute name can have
+  /// from 1 to 64 characters. It can't contain spaces or other separator
+  /// characters, control or format characters, private-use or unassigned
+  /// characters, or a dollar sign ($). It can't start with ses: . An
+  /// attribute can't be named * , because ListContacts reserves that name in
+  /// AttributesToGet . Each type must be STRING , NUMBER , BOOLEAN , or DATE
+  /// . Amazon SES API v2 rejects a schema that doesn't meet these
+  /// requirements with a BadRequestException . In an attribute name, a period
+  /// (.) separates nesting levels. For example, address.city names the city
+  /// value inside address , written as {"address": {"city": ...}} . A name
+  /// can have at most 5 levels, a level can't be empty or contain [ , ] , or
+  /// \ , and a level can't have whitespace at its start or end. In a schema,
+  /// a name can't also be the parent of another name, such as address
+  /// together with address.city .
+  pub attributes_schema: Map[Str, ContactAttributeType]? = None
 }
 
 pub struct CreateContactListResponse {
@@ -557,8 +846,22 @@ pub struct CreateContactRequest {
   /// A boolean value status noting if the contact is unsubscribed from all
   /// contact list topics.
   pub unsubscribe_all: Bool? = None
-  /// The attribute data attached to a contact.
+  /// The attribute data attached to a contact. The value can have a maximum
+  /// of 1,000 characters. If the contact list has a non-empty contact
+  /// attributes schema, Amazon SES API v2 rejects the request with a
+  /// BadRequestException and doesn't create the contact in any of the
+  /// following cases: The attribute data isn't a single JSON object. Amazon
+  /// SES API v2 rejects duplicate keys. The attribute data has a key, at any
+  /// nesting level, that isn't in the schema. A schema attribute's value
+  /// isn't of its declared type. Attribute values can't be arrays. To store
+  /// several values, use separate attributes. A nested schema attribute is
+  /// sent as one dotted key, such as {"address.city": "Seattle"} instead of
+  /// {"address": {"city": "Seattle"}} . Schema attributes are optional, and a
+  /// null value counts as an absent attribute.
   pub attributes_data: Str? = None
+  /// The default subscription status of the contact. If you don't specify a
+  /// value, the contact uses INHERIT .
+  pub default_subscription_status: DefaultContactSubscriptionStatus? = None
 }
 
 pub struct CreateContactResponse {
@@ -644,6 +947,55 @@ pub struct CreateDeliverabilityTestReportResponse {
   /// is finished, and you can use the GetDeliverabilityTestReport operation
   /// to view the results of the test.
   pub deliverability_test_status: DeliverabilityTestStatus? = None
+}
+
+/// A request to create a DNS setup URL for a domain identity. Supply one
+/// block for each Domain Name System (DNS) record set that you want to
+/// request. You must supply at least one of Dkim , MailFrom , Dmarc ,
+/// Tracking , or Bimi . If you don't, the request returns a
+/// BadRequestException . Every record uses a name at or below the domain
+/// identity.
+pub struct CreateDnsSetupUrlRequest {
+  /// The domain identity that the DNS records apply to. This must be a domain
+  /// identity in your account.
+  pub email_identity: Str? = None
+  /// Include this block to request the Easy DKIM CNAME records for the
+  /// identity.
+  pub dkim: DnsSetupDkim? = None
+  /// Include this block to request the MX and Sender Policy Framework (SPF)
+  /// records for the identity's custom MAIL FROM domain.
+  pub mail_from: DnsSetupMailFrom? = None
+  /// Include this block to request a Domain-based Message Authentication,
+  /// Reporting, and Conformance (DMARC) record for the identity. Amazon SES
+  /// leaves this record out when a DMARC record already exists at the
+  /// identity, or at a parent domain whose DMARC policy a receiver would
+  /// apply.
+  pub dmarc: DnsSetupDmarc? = None
+  /// Include this block to request the open and click tracking CNAME record
+  /// for the identity, at the subdomain that you specify.
+  pub tracking: DnsSetupTracking? = None
+  /// Include this block to request a Brand Indicators for Message
+  /// Identification (BIMI) record for the identity, at default._bimi below
+  /// the domain identity. Amazon SES leaves this record out when a BIMI
+  /// record already exists there, or is inherited from the identity's
+  /// organizational domain.
+  pub bimi: DnsSetupBimi? = None
+}
+
+/// The result of a CreateDnsSetupUrl request. The SetupRecords field
+/// reports the outcome for each requested record set. The SetupUrl field is
+/// present only when at least one record set is INCLUDED .
+pub struct CreateDnsSetupUrlResponse {
+  /// The setup URL to open at the DNS provider to approve the record updates.
+  /// This field is present only when at least one requested record set is
+  /// INCLUDED .
+  pub setup_url: Str? = None
+  /// The outcome for each requested record set. There is one entry for each
+  /// block that you supplied in the request.
+  pub setup_records: DnsSetupRecords? = None
+  /// This field contains the name of the DNS provider that Amazon SES
+  /// identified for the domain.
+  pub dns_provider: Str? = None
 }
 
 /// Represents a request to create a sending authorization policy for an
@@ -930,6 +1282,30 @@ pub struct DedicatedIpPool {
   pub scaling_mode: ScalingMode? = None
 }
 
+/// The default subscription status of a contact. It determines the
+/// subscription status of the contact for a topic whose
+/// SubscriptionManagement is ENABLED and for which the contact has no
+/// explicit preference. It also determines whether an email whose
+/// ListManagementOptions names the contact list and no topic reaches the
+/// contact. INHERIT – The DefaultSubscriptionStatus of the topic applies,
+/// and an email that names no topic reaches the contact. OPT_OUT – Only
+/// explicit opt-ins count. A topic for which the contact has no explicit
+/// preference is treated as OPT_OUT , an email that names no topic doesn't
+/// reach the contact, and TopicDefaultPreferences is empty. UnsubscribeAll
+/// and explicit topic preferences apply with either value. For emails on a
+/// topic whose SubscriptionManagement is DISABLED , Amazon SES doesn't
+/// check this value. Sending an email never changes this value. The
+/// TopicFilter of ListContacts doesn't use this value. A contact that
+/// Amazon SES adds to a contact list from an email on a topic whose
+/// SubscriptionManagement is DISABLED has the value OPT_OUT . Amazon SES
+/// deletes that contact at its ContactExpiryTime , unless you set the value
+/// to INHERIT or the contact opts in to a topic.
+pub enum DefaultContactSubscriptionStatus: Str {
+  Inherit = "INHERIT"
+  OptOut = "OPT_OUT"
+  Unknown(value: Str)
+}
+
 /// Specifies the default signing scheme, in which Amazon SES API v2 doesn't
 /// apply S/MIME signing to messages sent with the configuration set.
 pub struct DefaultSigningScheme {
@@ -1195,7 +1571,9 @@ pub enum DeliveryEventType: Str {
   Unknown(value: Str)
 }
 
-/// Used to associate a configuration set with a dedicated IP pool.
+/// The delivery options that apply to email that you send with a
+/// configuration set. They include the dedicated IP pool, the TLS policy,
+/// the maximum delivery time, and the shared pool delivery mode.
 pub struct DeliveryOptions {
   /// Specifies whether messages that use the configuration set are required
   /// to use Transport Layer Security (TLS). If the value is REQUIRE ,
@@ -1441,6 +1819,127 @@ pub enum DkimStatus: Str {
   Unknown(value: Str)
 }
 
+/// Requests a BIMI record for the identity, that Amazon SES recommends at
+/// default._bimi below the domain identity.
+pub struct DnsSetupBimi {
+  /// The HTTPS URL of the brand logo to reference in the BIMI record. This
+  /// value is required when you request a BIMI record.
+  pub logo_url: Str? = None
+  /// The HTTPS URL of the Verified Mark Certificate (VMC) to reference in the
+  /// BIMI record. This value is optional.
+  pub certificate_url: Str? = None
+}
+
+/// Requests the Easy DKIM CNAME records for the identity. To request these
+/// records, include this empty structure in the request.
+pub struct DnsSetupDkim {
+}
+
+/// Requests a DMARC record for the identity. To request this record,
+/// include this empty structure in the request.
+pub struct DnsSetupDmarc {
+}
+
+/// Requests the MX and SPF records for the identity's custom MAIL FROM
+/// domain. To request these records, include this empty structure in the
+/// request.
+pub struct DnsSetupMailFrom {
+}
+
+/// The DNS provider of the domain doesn't support automatic setup. This can
+/// happen because Amazon SES couldn't identify a provider that offers
+/// automatic setup for the domain, or the provider it found isn't one
+/// Amazon SES supports.
+pub struct DnsSetupNotSupportedException {
+  pub message: Str? = None
+}
+
+/// The outcome for each requested record set. There is one entry for each
+/// block supplied in the request.
+pub struct DnsSetupRecords {
+  /// The outcome for the Easy DKIM record set. This entry is present only
+  /// when you request DKIM. The value can be one of the following: INCLUDED
+  /// – The identity uses Easy DKIM. SKIPPED with the reason EXTERNAL_KEY
+  /// – The identity doesn't use Easy DKIM for signing. SKIPPED with the
+  /// reason NOT_CONFIGURED – The identity has no DKIM configured.
+  pub dkim: DnsSetupRecordsResult? = None
+  /// The outcome for the custom MAIL FROM record set. This entry is present
+  /// only when you request MAIL FROM. The value can be one of the following:
+  /// INCLUDED – The identity has a custom MAIL FROM domain below the
+  /// identity. SKIPPED with the reason NOT_CONFIGURED – The identity has no
+  /// custom MAIL FROM domain. SKIPPED with the reason CONFLICT – The custom
+  /// MAIL FROM domain isn't below the identity.
+  pub mail_from: DnsSetupRecordsResult? = None
+  /// The outcome for the DMARC record set. This entry is present only when
+  /// you request DMARC. The value can be one of the following: INCLUDED –
+  /// No DMARC record exists at the identity, or at a parent domain whose
+  /// DMARC policy a receiver would apply. SKIPPED with the reason
+  /// EXISTING_RECORD – A DMARC record already exists there. SKIPPED with
+  /// the reason CONFLICT – Amazon SES can't resolve the DNS name.
+  pub dmarc: DnsSetupRecordsResult? = None
+  /// The outcome for the open and click tracking record set. This entry is
+  /// present only when you request tracking. The value can be one of the
+  /// following: INCLUDED – The tracking subdomain holds no record. SKIPPED
+  /// with the reason EXISTING_RECORD – The tracking subdomain already holds
+  /// a record. SKIPPED with the reason CONFLICT – The tracking subdomain is
+  /// the same as the custom MAIL FROM domain, or Amazon SES can't resolve the
+  /// DNS name.
+  pub tracking: DnsSetupRecordsResult? = None
+  /// The outcome for the BIMI record set. This entry is present only when you
+  /// request BIMI. The value can be one of the following: INCLUDED – No
+  /// BIMI record exists at default._bimi below the identity or inherited from
+  /// its organizational domain. SKIPPED with the reason EXISTING_RECORD – A
+  /// BIMI record already exists there. SKIPPED with the reason CONFLICT –
+  /// Amazon SES can't resolve the DNS name.
+  pub bimi: DnsSetupRecordsResult? = None
+}
+
+/// Specifies whether the records for a requested set are included in the
+/// URL. The value can be one of the following: INCLUDED – The records for
+/// this set are included in the URL. SKIPPED – The records for this set
+/// aren't included in the URL. The Reason field explains why.
+pub enum DnsSetupRecordsOutcome: Str {
+  Included = "INCLUDED"
+  Skipped = "SKIPPED"
+  Unknown(value: Str)
+}
+
+/// The outcome for a single requested record set. The Reason field is
+/// present only when Outcome is SKIPPED .
+pub struct DnsSetupRecordsResult {
+  /// Specifies whether the records for this set are included in the URL.
+  pub outcome: DnsSetupRecordsOutcome? = None
+  /// The reason the record set was skipped. This field is present only when
+  /// Outcome is SKIPPED .
+  pub reason: DnsSetupSkipReason? = None
+}
+
+/// The reason a requested record set was skipped. The value can be one of
+/// the following: EXISTING_RECORD – The name already holds a record,
+/// which Amazon SES keeps. CONFLICT – Amazon SES can't include this
+/// record set. Check the conditions documented for the requested record
+/// set. Correct the conflicting configuration or resolve the DNS lookup
+/// problem, then try again. NOT_CONFIGURED – The identity has nothing to
+/// publish for this set, for example when it has no custom MAIL FROM
+/// domain. EXTERNAL_KEY – The identity doesn't use Easy DKIM for signing,
+/// and you manage its DKIM records yourself.
+pub enum DnsSetupSkipReason: Str {
+  ExistingRecord = "EXISTING_RECORD"
+  Conflict = "CONFLICT"
+  NotConfigured = "NOT_CONFIGURED"
+  ExternalKey = "EXTERNAL_KEY"
+  Unknown(value: Str)
+}
+
+/// Requests the open and click tracking CNAME record for the identity.
+/// Amazon SES recommends this record at SubdomainPrefix below the domain
+/// identity.
+pub struct DnsSetupTracking {
+  /// The subdomain where the open and click tracking record is published,
+  /// below the domain identity.
+  pub subdomain_prefix: Str? = None
+}
+
 /// An object that contains the deliverability data for a specific campaign.
 /// This data is available for a campaign only if the campaign sent email by
 /// using a domain that the Deliverability dashboard is enabled for (
@@ -1569,6 +2068,41 @@ pub struct EmailAddressInsightsMailboxEvaluations {
 pub struct EmailAddressInsightsVerdict {
   /// The confidence level of the validation verdict.
   pub confidence_verdict: EmailAddressInsightsConfidenceVerdict? = None
+}
+
+/// An object that defines the email address validation options for a
+/// contact list import job. When validation is enabled, Amazon SES doesn't
+/// import a contact whose email address is on the account-level suppression
+/// list, or whose email address validation confidence is below
+/// ConfidenceVerdictThreshold . Each contact that isn't imported is counted
+/// in FailedRecordsCount and listed, with the reason, in the failed records
+/// file of the import job. To create an import job with validation enabled,
+/// you need permission for ses:GetEmailAddressInsights and
+/// ses:GetSuppressedDestination , in addition to ses:CreateImportJob .
+pub struct EmailAddressValidation {
+  /// Specifies whether Amazon SES validates the email addresses of the import
+  /// job. If the value is ENABLED , Amazon SES validates each email address
+  /// before it imports the contact. If the value is DISABLED , Amazon SES
+  /// imports the contacts without validation and ignores
+  /// ConfidenceVerdictThreshold .
+  pub status: FeatureStatus? = None
+  /// The lowest email address validation confidence for which Amazon SES
+  /// imports a contact. If you don't specify a value, Amazon SES uses MANAGED
+  /// .
+  pub confidence_verdict_threshold: EmailAddressValidationConfidenceVerdictThreshold? = None
+}
+
+/// The lowest email address validation confidence for which Amazon SES
+/// imports a contact: MEDIUM – Imports contacts whose addresses have
+/// medium or high delivery likelihood. HIGH – Imports only contacts whose
+/// addresses have high delivery likelihood. MANAGED – Amazon SES manages
+/// the threshold. Amazon SES imports contacts whose addresses have medium
+/// or high delivery likelihood, the same as MEDIUM .
+pub enum EmailAddressValidationConfidenceVerdictThreshold: Str {
+  Medium = "MEDIUM"
+  High = "HIGH"
+  Managed = "MANAGED"
+  Unknown(value: Str)
 }
 
 /// An object that defines the entire content of the email, including the
@@ -1982,6 +2516,9 @@ pub struct GetConfigurationSetResponse {
   /// such as the signing scheme used for messages that you send with the
   /// configuration set.
   pub message_security_options: MessageSecurityOptions? = None
+  /// An object that contains the contact list, and optionally the topic, that
+  /// Amazon SES applies to emails that you send using the configuration set.
+  pub contact_list_options: ContactListOptions? = None
 }
 
 pub struct GetContactListRequest {
@@ -2003,6 +2540,9 @@ pub struct GetContactListResponse {
   pub last_updated_timestamp: Time? = None
   /// The tags associated with a contact list.
   pub tags: List[Tag]? = None
+  /// The contact attributes schema of the contact list. The map contains the
+  /// type and the status of each attribute, keyed by attribute name.
+  pub attributes_schema_details: Map[Str, ContactAttributesSchemaDetail]? = None
 }
 
 pub struct GetContactRequest {
@@ -2018,8 +2558,11 @@ pub struct GetContactResponse {
   /// The contact's email address.
   pub email_address: Str? = None
   /// The contact's preference for being opted-in to or opted-out of a topic.
+  /// This list doesn't include topics whose SubscriptionManagement is
+  /// DISABLED .
   pub topic_preferences: List[TopicPreference]? = None
-  /// The default topic preferences applied to the contact.
+  /// The default topic preferences applied to the contact. This list doesn't
+  /// include topics whose SubscriptionManagement is DISABLED .
   pub topic_default_preferences: List[TopicPreference]? = None
   /// A boolean value status noting if the contact is unsubscribed from all
   /// contact list topics.
@@ -2030,6 +2573,13 @@ pub struct GetContactResponse {
   pub created_timestamp: Time? = None
   /// A timestamp noting the last time the contact's information was updated.
   pub last_updated_timestamp: Time? = None
+  /// The time at or after which Amazon SES deletes the contact, unless the
+  /// contact opts in to a topic or you set DefaultSubscriptionStatus to
+  /// INHERIT . If this value is absent, Amazon SES doesn't delete the
+  /// contact.
+  pub contact_expiry_time: Time? = None
+  /// The default subscription status of the contact.
+  pub default_subscription_status: DefaultContactSubscriptionStatus? = None
 }
 
 /// Represents a request to retrieve an existing custom verification email
@@ -2349,6 +2899,26 @@ pub struct GetExportJobResponse {
   pub statistics: ExportStatistics? = None
 }
 
+/// A request to retrieve the health of your account in the current Amazon
+/// Web Services Region.
+pub struct GetHealthRequest {
+}
+
+/// The health of your account.
+pub struct GetHealthResponse {
+  /// The health score, out of 100. It is the sum of the vitals' scores, and
+  /// the vitals' MaxScore values add up to 100 when fully scored. Absent when
+  /// Amazon SES has no account health score to report.
+  pub score: Int? = None
+  /// The account health status. Amazon SES returns HEALTHY , INFO , WARNING ,
+  /// or INSUFFICIENT_DATA .
+  pub status: HealthStatus? = None
+  /// The time when Amazon SES last updated the health of the account.
+  pub last_updated_timestamp: Time? = None
+  /// The deliverability categories that make up your account health score.
+  pub vitals: List[HealthVital]? = None
+}
+
 /// Represents a request for information about an import job using the
 /// import job ID.
 pub struct GetImportJobRequest {
@@ -2432,6 +3002,18 @@ pub struct GetMultiRegionEndpointResponse {
   pub last_updated_timestamp: Time? = None
 }
 
+/// A request to retrieve a recommendation.
+pub struct GetRecommendationRequest {
+  /// The ID of the recommendation to retrieve.
+  pub recommendation_id: Str? = None
+}
+
+/// The recommendation that you requested.
+pub struct GetRecommendationResponse {
+  /// The details of the requested recommendation.
+  pub recommendation: RecommendationDetails? = None
+}
+
 /// Represents a request to retrieve information about a specific reputation
 /// entity.
 pub struct GetReputationEntityRequest {
@@ -2488,6 +3070,10 @@ pub struct GuardianAttributes {
   /// delivery for your account. DISABLED – Amazon SES disables optimized
   /// shared delivery for your account.
   pub optimized_shared_delivery: FeatureStatus? = None
+  /// Eligible accounts can set the action mode for recommendations. MANUAL
+  /// – Every change waits for you to accept it. AUTO – Amazon SES applies
+  /// eligible changes itself. The default for eligible accounts is MANUAL .
+  pub action_mode: RecommendationActionMode? = None
 }
 
 /// An object containing additional settings for your VDM configuration as
@@ -2498,6 +3084,77 @@ pub struct GuardianOptions {
   /// delivery for the configuration set. DISABLED – Amazon SES disables
   /// optimized shared delivery for the configuration set.
   pub optimized_shared_delivery: FeatureStatus? = None
+}
+
+/// One problem that lowers a vital.
+pub struct HealthIssue {
+  /// The problem, in one line.
+  pub title: Str? = None
+  /// The number of points this issue deducts from the vital's score.
+  pub points: Int? = None
+  /// Up to 100 IDs of the recommendations that address this problem, one for
+  /// each affected resource. ListRecommendations with the VITAL and STATUS
+  /// filters returns all matching recommendations for the vital, including
+  /// recommendations for other issues.
+  pub recommendation_ids: List[Str]? = None
+}
+
+/// The status of the account or of a vital. HEALTHY means that there is
+/// nothing to fix. INFO means that there are some opportunities to improve.
+/// WARNING means that the account needs attention. INSUFFICIENT_DATA means
+/// that Amazon SES has insufficient information to assess health. DISABLED
+/// is reserved.
+pub enum HealthStatus: Str {
+  Healthy = "HEALTHY"
+  Info = "INFO"
+  Warning = "WARNING"
+  InsufficientData = "INSUFFICIENT_DATA"
+  Disabled = "DISABLED"
+  Unknown(value: Str)
+}
+
+/// Why a vital has the status INSUFFICIENT_DATA . PENDING means that Amazon
+/// SES has not evaluated the account yet. STALE means that Amazon SES has
+/// no current evaluation of the vital that it can report. NOT_APPLICABLE
+/// means that no recommendation type applies to the account for the vital.
+/// PROBATION and SHUTDOWN are reserved.
+pub enum HealthStatusReason: Str {
+  Pending = "PENDING"
+  Stale = "STALE"
+  NotApplicable = "NOT_APPLICABLE"
+  Probation = "PROBATION"
+  Shutdown = "SHUTDOWN"
+  Unknown(value: Str)
+}
+
+/// An assessment of one aspect of email deliverability. READINESS covers
+/// your sending setup, DELIVERY covers whether messages reach recipients'
+/// mail servers, and ENGAGEMENT covers how recipients respond to your
+/// messages.
+pub struct HealthVital {
+  /// The name of the vital: READINESS , DELIVERY , or ENGAGEMENT .
+  pub vital_name: HealthVitalName? = None
+  /// The status of the vital. Amazon SES returns HEALTHY , WARNING , or
+  /// INSUFFICIENT_DATA .
+  pub status: HealthStatus? = None
+  /// When present, explains why the vital has the status INSUFFICIENT_DATA .
+  pub reason: HealthStatusReason? = None
+  /// The current score for this vital. Absent when Status is
+  /// INSUFFICIENT_DATA .
+  pub score: Int? = None
+  /// The maximum possible score for this vital. For a scored vital, the
+  /// difference between MaxScore and Score is the total points deducted by
+  /// its issues.
+  pub max_score: Int? = None
+  /// The issues that lower the vital, one entry for each problem.
+  pub issues: List[HealthIssue]? = None
+}
+
+pub enum HealthVitalName: Str {
+  Readiness = "READINESS"
+  Delivery = "DELIVERY"
+  Engagement = "ENGAGEMENT"
+  Unknown(value: Str)
 }
 
 /// The https policy to use for tracking open and click events. If the value
@@ -2775,6 +3432,17 @@ pub struct ListContactsFilter {
   pub filtered_status: SubscriptionStatus? = None
   /// Used for filtering by a specific topic preference.
   pub topic_filter: TopicFilter? = None
+  /// The filter that selects contacts by the values of their contact
+  /// attributes. You can't use this filter together with FilteredStatus or
+  /// TopicFilter . If you do, Amazon SES API v2 rejects the request with a
+  /// BadRequestException . This filter selects contacts by their attribute
+  /// values, so the contacts that it returns reveal those values. A
+  /// ListContacts request that contains this filter therefore also requires
+  /// permission for ses:GetContact on the contact list, in addition to
+  /// ses:ListContacts . Without that permission, the request fails with an
+  /// AccessDeniedException . This filter doesn't return attribute data. To
+  /// return attributes, use AttributesToGet .
+  pub attribute_filter: ContactAttributeFilter? = None
 }
 
 pub struct ListContactsRequest {
@@ -2794,6 +3462,30 @@ pub struct ListContactsRequest {
   /// the subsequent call to ListContacts with the same parameters to retrieve
   /// the next page of contacts.
   pub next_token: Str? = None
+  /// The names of the contact attributes to return in the AttributesData of
+  /// each contact. You can specify up to 20 names. You can use this parameter
+  /// with any filter, or with no filter. If you don't specify this parameter,
+  /// or if you specify an empty list, ListContacts doesn't return attribute
+  /// data. To return every attribute in the contact attributes schema of the
+  /// contact list, specify * as the only name in the list. If the list
+  /// contains * and any other name, Amazon SES API v2 rejects the request
+  /// with a BadRequestException . If the contact list has a contact
+  /// attributes schema, each name other than * must be an attribute in the
+  /// schema. Otherwise, Amazon SES API v2 rejects the request with a
+  /// BadRequestException . If the contact list has no schema, each name other
+  /// than * must still be a valid attribute path, or Amazon SES API v2
+  /// rejects the request with a BadRequestException . A period (.) separates
+  /// nesting levels, so address.city names the city value inside address ,
+  /// never a key that contains a period. A name can have at most 5 levels,
+  /// and a level can't be empty, contain [ , ] , or \ , or have whitespace at
+  /// its start or end. Amazon SES API v2 returns the value at each listed
+  /// path, nested the same way in AttributesData , and * returns every
+  /// top-level key of each contact. A stored key that itself contains a
+  /// period can be returned only with * . A request that specifies one or
+  /// more names also requires permission for ses:GetContact on the contact
+  /// list, in addition to ses:ListContacts . Without that permission, the
+  /// request fails with an AccessDeniedException .
+  pub attributes_to_get: List[Str]? = None
 }
 
 pub struct ListContactsResponse {
@@ -3105,27 +3797,63 @@ pub struct ListMultiRegionEndpointsResponse {
   pub next_token: Str? = None
 }
 
+/// A request to list the history of a recommendation.
+pub struct ListRecommendationEventsRequest {
+  /// The ID of the recommendation whose history you want to list.
+  pub recommendation_id: Str? = None
+  /// Lists only the events of this type. Without it, the list has every type.
+  pub type_value: RecommendationEventType? = None
+  /// The order of the events by Timestamp . The default is DESCENDING , which
+  /// lists the newest event first.
+  pub sort_order: SortOrder? = None
+  /// A token returned from a previous call to ListRecommendationEvents to
+  /// indicate the position in the list of events.
+  pub next_token: Str? = None
+  /// The maximum number of events to return in one call. Specify a value
+  /// between 1 and 100. If the response includes a NextToken , use it to
+  /// continue listing events.
+  pub page_size: Int? = None
+}
+
+/// A page of events from the history of a recommendation.
+pub struct ListRecommendationEventsResponse {
+  /// The events on this page. An empty page can still include a NextToken .
+  pub events: List[RecommendationEvent]? = None
+  /// A token that indicates that there are additional events to list. To view
+  /// additional events, issue another request to ListRecommendationEvents ,
+  /// and pass this token in the NextToken parameter. A page can contain fewer
+  /// events than the page size, or none, and still include a token. The last
+  /// page has no token.
+  pub next_token: Str? = None
+}
+
 /// The ListRecommendations filter type. This can be one of the following:
 /// TYPE – The recommendation type, with values like DKIM , SPF , DMARC ,
-/// BIMI , or COMPLAINT . IMPACT – The recommendation impact, with values
-/// like HIGH or LOW . STATUS – The recommendation status, with values
-/// like OPEN or FIXED . RESOURCE_ARN – The resource affected by the
-/// recommendation, with values like
-/// arn:aws:ses:us-east-1:123456789012:identity/example.com .
+/// BIMI , or COMPLAINT . IMPACT – The impact of the recommendation on
+/// your sending, such as HIGH or LOW . STATUS – The status of the
+/// recommendation, such as OPEN or FIXED . RESOURCE_ARN – The resource
+/// affected by the recommendation, with values like
+/// arn:aws:ses:us-east-1:123456789012:identity/example.com . VITAL – The
+/// deliverability category that the recommendation concerns. The categories
+/// are READINESS , DELIVERY , and ENGAGEMENT .
 pub enum ListRecommendationsFilterKey: Str {
   Type = "TYPE"
   Impact = "IMPACT"
   Status = "STATUS"
   ResourceArn = "RESOURCE_ARN"
+  Vital = "VITAL"
   Unknown(value: Str)
 }
 
 /// Represents a request to list the existing recommendations for your
 /// account.
 pub struct ListRecommendationsRequest {
-  /// Filters applied when retrieving recommendations. Can eiter be an
-  /// individual filter, or combinations of STATUS and IMPACT or STATUS and
-  /// TYPE
+  /// Use a single filter, or combine STATUS with IMPACT or TYPE . See
+  /// ListRecommendationsFilterKey for the filter keys and their values.
+  /// Eligible accounts can combine the listed filter keys and use
+  /// comma-separated STATUS values to match any of the specified statuses.
+  /// The filter {"VITAL":"DELIVERY","STATUS":"OPEN,PENDING_REVIEW"} matches
+  /// delivery recommendations with either status.
   pub filter: Map[Str, Str]? = None
   /// A token returned from a previous call to ListRecommendations to indicate
   /// the position in the list of recommendations.
@@ -3495,6 +4223,57 @@ pub struct MessageTag {
   pub value: Str? = None
 }
 
+/// An object that defines the message threading options for a configuration
+/// set. When message threading is enabled, Amazon SES API v2 does the
+/// following for each email that you send with the configuration set:
+/// Replaces the Reply-To header of the email with a unique address. The
+/// local part of the address has the format - . The is generated by Amazon
+/// SES API v2. If you do not specify a prefix, the local part is the token
+/// only. The domain of the address is the custom MAIL FROM domain of the
+/// email identity that sends the email. Adds an X-SES-CONVERSATION-ID
+/// header that identifies the conversation of the email. To add an email to
+/// an existing conversation, set this header to the conversation ID of that
+/// conversation. Example: With ReplyToLocalPartPrefix set to support and
+/// the custom MAIL FROM domain mail.example.com , the Reply-To address is
+/// support-kNq7z3xQ1FbTvY8m_cPqRs2LwXaHdEuJgVoTiZbK@mail.example.com . When
+/// a recipient replies to the email, Amazon SES API v2 processes the reply
+/// with the Mail Manager rule set that you specify in ReplyRuleSetArn .
+pub struct MessageThreading {
+  /// Specifies whether message threading is enabled for the configuration
+  /// set. If the value is ENABLED , Amazon SES API v2 applies message
+  /// threading to the emails that you send using the configuration set. If
+  /// the value is DISABLED , Amazon SES API v2 does not apply message
+  /// threading, and removes any X-SES-CONVERSATION-ID header from your
+  /// emails. You must specify this value when you create a configuration set
+  /// that uses message threading.
+  pub status: FeatureStatus? = None
+  /// The prefix of the local part of the Reply-To address that Amazon SES API
+  /// v2 adds to your emails. Amazon SES API v2 adds a hyphen and a unique
+  /// token after the prefix. For example, the prefix support results in a
+  /// local part such as support-kNq7z3xQ1FbTvY8m_cPqRs2LwXaHdEuJgVoTiZbK .
+  /// The prefix can have a maximum of 16 characters. It can contain letters
+  /// (A-Z, a-z), digits (0-9), hyphens (-), and underscores (_). It must
+  /// start and end with a letter or a digit. An empty value, or no value,
+  /// means that the local part has the token only.
+  pub reply_to_local_part_prefix: Str? = None
+  /// The display name that Amazon SES API v2 adds to the Reply-To header of
+  /// your emails. Email clients show this name next to the reply address. For
+  /// example, the display name Example Support results in the header
+  /// Reply-To: Example Support . The display name can have a maximum of 64
+  /// characters. It cannot contain carriage returns, line feeds, double
+  /// quotes ("), or backslashes (\). An empty value, or no value, means that
+  /// Amazon SES API v2 does not add a display name.
+  pub reply_to_display_name: Str? = None
+  /// The Amazon Resource Name (ARN) of the Mail Manager rule set that
+  /// processes the replies to your emails. The rule set must exist in your
+  /// account, in the same Amazon Web Services Region and partition as the
+  /// configuration set. For example,
+  /// arn:aws:ses:us-east-1:123456789012:mailmanager-rule-set/rs-wpdy6onuostm2jc5eluoqv61
+  /// . You must specify this value when you create a configuration set that
+  /// uses message threading.
+  pub reply_rule_set_arn: Str? = None
+}
+
 /// The metric to export, can be one of the following: SEND - Emails sent
 /// eligible for tracking in the VDM dashboard. This excludes emails sent to
 /// the mailbox simulator and emails addressed to more than one recipient.
@@ -3628,6 +4407,11 @@ pub struct MultiRegionEndpoint {
   /// The time stamp of when the multi-region endpoint (global-endpoint) was
   /// last updated.
   pub last_updated_timestamp: Time? = None
+}
+
+/// Specifies that Amazon SES applies no contact list or topic to emails
+/// that you send using a configuration set.
+pub struct NoContactListOptions {
 }
 
 /// The resource you attempted to access doesn't exist.
@@ -3836,9 +4620,9 @@ pub struct PutConfigurationSetArchivingOptionsRequest {
 pub struct PutConfigurationSetArchivingOptionsResponse {
 }
 
-/// A request to associate a configuration set with a dedicated IP pool.
+/// A request to change the delivery options for a configuration set.
 pub struct PutConfigurationSetDeliveryOptionsRequest {
-  /// The name of the configuration set to associate with a dedicated IP pool.
+  /// The name of the configuration set to change the delivery options for.
   pub configuration_set_name: Str? = None
   /// Specifies whether messages that use the configuration set are required
   /// to use Transport Layer Security (TLS). If the value is REQUIRE ,
@@ -4242,37 +5026,174 @@ pub struct RawMessage {
   pub data: Bytes? = None
 }
 
-/// A recommendation generated for your account.
+/// A recommendation generated for your account. RecommendationId , Title ,
+/// and Vital are optional fields.
 pub struct Recommendation {
-  /// The resource affected by the recommendation, with values like
-  /// arn:aws:ses:us-east-1:123456789012:identity/example.com .
+  /// The optional ARN of the resource affected by the recommendation, for
+  /// example arn:aws:ses:us-east-1:123456789012:identity/example.com .
   pub resource_arn: Str? = None
   /// The recommendation type, with values like DKIM , SPF , DMARC , BIMI , or
   /// COMPLAINT .
   pub type_value: RecommendationType? = None
-  /// The recommendation description / disambiguator - e.g. DKIM1 and DKIM2
-  /// are different recommendations about your DKIM setup.
+  /// A description of the problem or a code identifying the specific issue,
+  /// such as DKIM1 or DKIM2 .
   pub description: Str? = None
-  /// The recommendation status, with values like OPEN or FIXED .
+  /// The status of the recommendation. See RecommendationStatus for possible
+  /// values.
   pub status: RecommendationStatus? = None
   /// The first time this issue was encountered and the recommendation was
   /// generated.
   pub created_timestamp: Time? = None
   /// The last time the recommendation was updated.
   pub last_updated_timestamp: Time? = None
-  /// The recommendation impact, with values like HIGH or LOW .
+  /// How much the recommendation affects your sending. Possible values are
+  /// NONE , LOW , MEDIUM , HIGH , and CRITICAL .
   pub impact: RecommendationImpact? = None
+  /// The ID of the recommendation, when available. Use an ID returned by
+  /// Amazon SES to call GetRecommendation , UpdateRecommendation , and
+  /// ListRecommendationEvents . GetHealth also returns IDs for
+  /// recommendations associated with a health issue. The recommendation ID is
+  /// the only identifier these operations accept.
+  pub recommendation_id: Str? = None
+  /// A one-line summary of the recommendation.
+  pub title: Str? = None
+  /// The aspect of email deliverability that the recommendation concerns:
+  /// READINESS , DELIVERY , or ENGAGEMENT .
+  pub vital: HealthVitalName? = None
+}
+
+/// The change that Amazon SES proposes to fix a recommendation.
+pub struct RecommendationAction {
+  /// A description of the proposed change.
+  pub description: Str? = None
+  /// Amazon SES returns SES_MANAGED for changes it can make. CUSTOMER_MANAGED
+  /// is reserved.
+  pub action_type: RecommendationActionType? = None
+  /// The execution status of the action. Amazon SES returns PENDING ,
+  /// IN_PROGRESS , or SUCCESS . FAILED is reserved. SUCCESS means the action
+  /// completed. The recommendation becomes FIXED when its success condition
+  /// is met. The recommendation's status reflects its lifecycle, including
+  /// any decision you record.
+  pub status: RecommendationActionStatus? = None
+  /// Whether the change itself is reversible. Undo through
+  /// UpdateRecommendation is unavailable, including for actions marked
+  /// REVERSIBLE .
+  pub reversibility: RecommendationActionReversibility? = None
+}
+
+pub enum RecommendationActionMode: Str {
+  Manual = "MANUAL"
+  Auto = "AUTO"
+  Unknown(value: Str)
+}
+
+pub enum RecommendationActionReversibility: Str {
+  Reversible = "REVERSIBLE"
+  NotReversible = "NOT_REVERSIBLE"
+  Unknown(value: Str)
+}
+
+pub enum RecommendationActionStatus: Str {
+  Pending = "PENDING"
+  InProgress = "IN_PROGRESS"
+  Success = "SUCCESS"
+  Failed = "FAILED"
+  Unknown(value: Str)
+}
+
+pub enum RecommendationActionType: Str {
+  SesManaged = "SES_MANAGED"
+  CustomerManaged = "CUSTOMER_MANAGED"
+  Unknown(value: Str)
+}
+
+pub enum RecommendationDecision: Str {
+  Accepted = "ACCEPTED"
+  Rejected = "REJECTED"
+  Reverted = "REVERTED"
+  Unknown(value: Str)
+}
+
+/// Details about a recommendation, including its deliverability category,
+/// success condition, and proposed action.
+pub struct RecommendationDetails {
+  /// The ID of the recommendation.
+  pub recommendation_id: Str? = None
+  /// A one-line summary of the recommendation.
+  pub title: Str? = None
+  /// The optional ARN of the resource affected by the recommendation.
+  pub resource_arn: Str? = None
+  /// The recommendation type.
+  pub type_value: RecommendationType? = None
+  /// A description of the problem and how to address it.
+  pub description: Str? = None
+  /// The status of the recommendation.
+  pub status: RecommendationStatus? = None
+  /// How much the problem affects your sending: NONE , LOW , MEDIUM , HIGH ,
+  /// or CRITICAL .
+  pub impact: RecommendationImpact? = None
+  /// The aspect of email deliverability that the recommendation concerns:
+  /// READINESS , DELIVERY , or ENGAGEMENT .
+  pub vital: HealthVitalName? = None
+  /// The condition that must be met for Amazon SES to mark the recommendation
+  /// FIXED .
+  pub success_condition: Str? = None
+  /// The time when Amazon SES first found the problem.
+  pub created_timestamp: Time? = None
+  /// The time when the recommendation last changed.
+  pub last_updated_timestamp: Time? = None
+  /// The optional change that Amazon SES proposes to fix the recommendation.
+  pub action: RecommendationAction? = None
+}
+
+/// An event in the history of a recommendation.
+pub struct RecommendationEvent {
+  /// The ID of the event.
+  pub event_id: Str? = None
+  /// The type of the event: EVIDENCE , ACTION , or OUTCOME .
+  pub type_value: RecommendationEventType? = None
+  /// The time when the event occurred.
+  pub timestamp: Time? = None
+  /// A sentence that describes the event.
+  pub description: Str? = None
+  /// Data about the event that depends on the recommendation type, such as
+  /// the email addresses or message IDs in the evidence. Each name has one or
+  /// more values.
+  pub metadata: Map[Str, List[Str]]? = None
+}
+
+/// The type of a recommendation event. EVIDENCE records what Amazon SES
+/// observed. ACTION records a decision or a change. OUTCOME records what
+/// Amazon SES observed after a change.
+pub enum RecommendationEventType: Str {
+  Evidence = "EVIDENCE"
+  Action = "ACTION"
+  Outcome = "OUTCOME"
+  Unknown(value: Str)
 }
 
 pub enum RecommendationImpact: Str {
   Low = "LOW"
   High = "HIGH"
+  None = "NONE"
+  Medium = "MEDIUM"
+  Critical = "CRITICAL"
   Unknown(value: Str)
 }
 
+/// The status of a recommendation. OPEN means the issue is outstanding.
+/// PENDING_REVIEW means a proposed action awaits your decision. ACCEPTED
+/// and REJECTED record your decision. MONITORING means that Amazon SES is
+/// checking whether the change resolves the issue. FIXED means the issue is
+/// resolved. REVERTED is reserved.
 pub enum RecommendationStatus: Str {
   Open = "OPEN"
   Fixed = "FIXED"
+  PendingReview = "PENDING_REVIEW"
+  Accepted = "ACCEPTED"
+  Rejected = "REJECTED"
+  Monitoring = "MONITORING"
+  Reverted = "REVERTED"
   Unknown(value: Str)
 }
 
@@ -4604,7 +5525,9 @@ pub struct SendEmailRequest {
   /// tenant.
   pub tenant_name: Str? = None
   /// An object used to specify a list or topic to which an email belongs,
-  /// which will be used when a contact chooses to unsubscribe.
+  /// which will be used when a contact chooses to unsubscribe. If the
+  /// configuration set that the email uses specifies ContactListOptions ,
+  /// this value overrides it for this email.
   pub list_management_options: ListManagementOptions? = None
   /// An object that overrides, for this message only, settings that would
   /// otherwise apply to it. Each setting that you don't override keeps the
@@ -4710,6 +5633,12 @@ pub struct SnsDestination {
   /// events to. For more information about Amazon SNS topics, see the Amazon
   /// SNS Developer Guide .
   pub topic_arn: Str? = None
+}
+
+pub enum SortOrder: Str {
+  Ascending = "ASCENDING"
+  Descending = "DESCENDING"
+  Unknown(value: Str)
 }
 
 /// The status of the multi-region endpoint (global-endpoint). CREATING –
@@ -5106,6 +6035,19 @@ pub struct Topic {
   /// The default subscription status to be applied to a contact if the
   /// contact has not noted their preference for subscribing to a topic.
   pub default_subscription_status: SubscriptionStatus? = None
+  /// Specifies whether Amazon SES manages subscriptions for the topic. If the
+  /// value is DISABLED , Amazon SES doesn't add an unsubscribe link or
+  /// unsubscribe headers for the topic to your emails, and doesn't check
+  /// subscriptions to the topic before it sends. If you don't specify a
+  /// value, the topic uses ENABLED . You set this value when you create the
+  /// topic. An UpdateContactList request that specifies a different value for
+  /// an existing topic fails. If you don't specify a value, or you specify
+  /// the stored value, the stored value doesn't change. A topic whose value
+  /// is DISABLED isn't in TopicDefaultPreferences , and isn't in the
+  /// TopicPreferences of a GetContact or ListContacts response, even when the
+  /// contact has an explicit preference for it. Amazon SES still stores that
+  /// preference.
+  pub subscription_management: FeatureStatus? = None
 }
 
 /// Used for filtering by a specific topic preference.
@@ -5176,12 +6118,21 @@ pub struct TrackingConfigurationOverrides {
 /// track when recipients click them. These images and links include
 /// references to a domain operated by Amazon Web Services. You can
 /// optionally configure the Amazon SES to use a domain that you operate for
-/// these images and links.
+/// these images and links. This object also holds the message threading
+/// options of the configuration set. You must specify CustomRedirectDomain
+/// , MessageThreading , or both.
 pub struct TrackingOptions {
-  /// The domain to use for tracking open and click events.
+  /// The domain to use for tracking open and click events. This value is
+  /// optional when you specify MessageThreading .
   pub custom_redirect_domain: Str? = None
   /// The https policy to use for tracking open and click events.
   pub https_policy: HttpsPolicy? = None
+  /// An object that defines the message threading options for emails that you
+  /// send using the configuration set. When you enable message threading,
+  /// Amazon SES API v2 adds a Reply-To header and an X-SES-CONVERSATION-ID
+  /// header to each email. Replies from your recipients go to the Mail
+  /// Manager rule set that you specify.
+  pub message_threading: MessageThreading? = None
 }
 
 pub struct UntagResourceRequest {
@@ -5224,6 +6175,23 @@ pub struct UpdateConfigurationSetRequest {
   /// The security options that apply to the MIME message itself for messages
   /// sent with the configuration set.
   pub message_security_options: MessageSecurityOptions? = None
+  /// The tracking options to update for the configuration set. Use the
+  /// MessageThreading member to change the message threading options. You can
+  /// specify only the message threading members that you want to change.
+  /// Amazon SES API v2 does not change the members that you omit. To change
+  /// the custom tracking domain, use PutConfigurationSetTrackingOptions .
+  pub tracking_options: TrackingOptions? = None
+  /// An object that contains the contact list, and optionally the topic, that
+  /// Amazon SES applies to emails that you send using the configuration set.
+  /// If you specify this value, it replaces the stored value. To stop
+  /// applying a contact list or topic, specify NoContactListOptions . If the
+  /// contact list or the topic that you specify doesn't exist, the request
+  /// fails with a NotFoundException . When you specify a contact list, Amazon
+  /// SES API v2 authorizes the request against both the configuration set and
+  /// the contact list. Your IAM policy must allow ses:UpdateConfigurationSet
+  /// on the contact list's ARN as well as on the configuration set's ARN.
+  /// Otherwise, the request fails with an AccessDeniedException .
+  pub contact_list_options: ContactListOptions? = None
 }
 
 /// An HTTP 200 response if the request succeeds, or an error message if the
@@ -5239,6 +6207,33 @@ pub struct UpdateContactListRequest {
   pub topics: List[Topic]? = None
   /// A description of what the contact list is about.
   pub description: Str? = None
+  /// The contact attributes schema of the contact list. The schema maps each
+  /// attribute name to its type. If you don't specify this value, Amazon SES
+  /// API v2 doesn't change the schema. If you specify a map, it replaces the
+  /// schema of the contact list. A map with the same names and types as the
+  /// current schema doesn't change the schema. If you specify an empty map,
+  /// Amazon SES API v2 removes the schema from the contact list. An attribute
+  /// that you add, or whose type you change, is PENDING until Amazon SES API
+  /// v2 indexes the existing contacts of the contact list. You can't use a
+  /// PENDING attribute in a ListContacts filter. While any attribute is
+  /// PENDING , a request that changes the schema fails with a
+  /// ConcurrentModificationException . Adding a schema to a contact list that
+  /// already has contacts doesn't change those contacts. The schema can have
+  /// a maximum of 20 attributes. An attribute name can have from 1 to 64
+  /// characters. It can't contain spaces or other separator characters,
+  /// control or format characters, private-use or unassigned characters, or a
+  /// dollar sign ($). It can't start with ses: . An attribute can't be named
+  /// * , because ListContacts reserves that name in AttributesToGet . Each
+  /// type must be STRING , NUMBER , BOOLEAN , or DATE . Amazon SES API v2
+  /// rejects a schema that doesn't meet these requirements with a
+  /// BadRequestException . In an attribute name, a period (.) separates
+  /// nesting levels. For example, address.city names the city value inside
+  /// address , written as {"address": {"city": ...}} . A name can have at
+  /// most 5 levels, a level can't be empty or contain [ , ] , or \ , and a
+  /// level can't have whitespace at its start or end. In a schema, a name
+  /// can't also be the parent of another name, such as address together with
+  /// address.city .
+  pub attributes_schema: Map[Str, ContactAttributeType]? = None
 }
 
 pub struct UpdateContactListResponse {
@@ -5254,8 +6249,22 @@ pub struct UpdateContactRequest {
   /// A boolean value status noting if the contact is unsubscribed from all
   /// contact list topics.
   pub unsubscribe_all: Bool? = None
-  /// The attribute data attached to a contact.
+  /// The attribute data attached to a contact. The value can have a maximum
+  /// of 1,000 characters. If the contact list has a non-empty contact
+  /// attributes schema, Amazon SES API v2 rejects the request with a
+  /// BadRequestException and doesn't change the contact in any of the
+  /// following cases: The attribute data isn't a single JSON object. Amazon
+  /// SES API v2 rejects duplicate keys. The attribute data has a key, at any
+  /// nesting level, that isn't in the schema. A schema attribute's value
+  /// isn't of its declared type. Attribute values can't be arrays. To store
+  /// several values, use separate attributes. A nested schema attribute is
+  /// sent as one dotted key, such as {"address.city": "Seattle"} instead of
+  /// {"address": {"city": "Seattle"}} . Schema attributes are optional, and a
+  /// null value counts as an absent attribute.
   pub attributes_data: Str? = None
+  /// The default subscription status of the contact. If you don't specify a
+  /// value, the stored value doesn't change.
+  pub default_subscription_status: DefaultContactSubscriptionStatus? = None
 }
 
 pub struct UpdateContactResponse {
@@ -5323,6 +6332,22 @@ pub struct UpdateEmailTemplateRequest {
 /// If the action is successful, the service sends back an HTTP 200 response
 /// with an empty HTTP body.
 pub struct UpdateEmailTemplateResponse {
+}
+
+/// A request to record your decision on a recommendation. You must specify
+/// Status . Omitting it returns BadRequestException .
+pub struct UpdateRecommendationRequest {
+  /// The ID of the recommendation that you decide on.
+  pub recommendation_id: Str? = None
+  /// Your decision. Specify ACCEPTED or REJECTED . Omitting Status returns
+  /// BadRequestException . REVERTED is reserved. Sending it for an existing
+  /// action returns ConflictException .
+  pub status: RecommendationDecision? = None
+}
+
+/// An HTTP 200 response confirms that your decision is recorded. Action
+/// execution is asynchronous.
+pub struct UpdateRecommendationResponse {
 }
 
 /// Represents a request to update the customer-managed sending status for a

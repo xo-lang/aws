@@ -8,6 +8,173 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Creates or updates a logical delivery source . A delivery source
+/// represents an Amazon Web Services resource that sends logs to an logs
+/// delivery destination. The destination can be CloudWatch Logs, Amazon S3,
+/// Firehose or X-Ray for sending traces. To configure logs delivery between
+/// a delivery destination and an Amazon Web Services service that is
+/// supported as a delivery source, you must do the following: Use
+/// PutDeliverySource to create a delivery source, which is a logical object
+/// that represents the resource that is actually sending the logs. Use
+/// PutDeliveryDestination to create a delivery destination , which is a
+/// logical object that represents the actual delivery destination. For more
+/// information, see PutDeliveryDestination . If you are delivering logs
+/// cross-account, you must use PutDeliveryDestinationPolicy in the
+/// destination account to assign an IAM policy to the destination. This
+/// policy allows delivery to that destination. Use CreateDelivery to create
+/// a delivery by pairing exactly one delivery source and one delivery
+/// destination. For more information, see CreateDelivery . You can
+/// configure a single delivery source to send logs to multiple destinations
+/// by creating multiple deliveries. You can also create multiple deliveries
+/// to configure multiple delivery sources to send logs to the same delivery
+/// destination. Only some Amazon Web Services services support being
+/// configured as a delivery source. These services are listed as Supported
+/// [V2 Permissions] in the table at Enabling logging from Amazon Web
+/// Services services. If you use this operation to update an existing
+/// delivery source, all the current delivery source parameters are
+/// overwritten with the new parameter values that you specify.
+pub fn (c: Client) put_delivery_source(input: PutDeliverySourceRequest) -> PutDeliverySourceResponse ! PutDeliverySourceErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_delivery_source(c.params, input)) ?? e => return Err(PutDeliverySourceErr.InvalidInput(e))
+  var req = serialize_put_delivery_source(ep, input, "") ?? e => return Err(PutDeliverySourceErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutDeliverySourceErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_delivery_source_error(resp))
+  }
+  deserialize_put_delivery_source(resp) ?? e => Err(PutDeliverySourceErr.Deserialize(e))
+}
+
+pub fn endpoint_params_put_destination(base: EndpointParameters, input: PutDestinationRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutDestination.
+pub fn serialize_put_destination(ep: rest.Endpoint, input: PutDestinationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.destination_name {
+    fs.push(("destinationName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.target_arn {
+    fs.push(("targetArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.role_arn {
+    fs.push(("roleArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.tags {
+    fs.push(("tags", json_of_tags(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "Logs_20140328.PutDestination"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_put_destination(resp: http.Response) -> PutDestinationResponse ! Str {
+  var out = PutDestinationResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "destination" => out.destination = from_json_destination(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of PutDestination.
+pub enum PutDestinationErr {
+  InvalidParameterException(e: InvalidParameterException)
+  OperationAbortedException(e: OperationAbortedException)
+  ServiceUnavailableException(e: ServiceUnavailableException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: PutDestinationErr) display() -> Str {
+  match e {
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    OperationAbortedException(x) => "OperationAbortedException: ${x:?}"
+    ServiceUnavailableException(x) => "ServiceUnavailableException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_put_destination_error(resp: http.Response) -> PutDestinationErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return PutDestinationErr.InvalidParameterException(x)
+      Err(msg) => return PutDestinationErr.Deserialize(msg)
+    }
+    "OperationAbortedException" => match read_error_operation_aborted_exception(resp, body) {
+      Ok(x) => return PutDestinationErr.OperationAbortedException(x)
+      Err(msg) => return PutDestinationErr.Deserialize(msg)
+    }
+    "ServiceUnavailableException" => match read_error_service_unavailable_exception(resp, body) {
+      Ok(x) => return PutDestinationErr.ServiceUnavailableException(x)
+      Err(msg) => return PutDestinationErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  PutDestinationErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates or updates a destination. This operation is used only to create
+/// destinations for cross-account subscriptions. A destination encapsulates
+/// a physical resource (such as an Amazon Kinesis stream). With a
+/// destination, you can subscribe to a real-time stream of log events for a
+/// different account, ingested using PutLogEvents . Through an access
+/// policy, a destination controls what is written to it. By default,
+/// PutDestination does not set any access policy with the destination,
+/// which means a cross-account user cannot call PutSubscriptionFilter
+/// against this destination. To enable this, the destination owner must
+/// call PutDestinationPolicy after PutDestination . To perform a
+/// PutDestination operation, you must also have the iam:PassRole
+/// permission.
+pub fn (c: Client) put_destination(input: PutDestinationRequest) -> PutDestinationResponse ! PutDestinationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_put_destination(c.params, input)) ?? e => return Err(PutDestinationErr.InvalidInput(e))
+  var req = serialize_put_destination(ep, input, "") ?? e => return Err(PutDestinationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(PutDestinationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_put_destination_error(resp))
+  }
+  deserialize_put_destination(resp) ?? e => Err(PutDestinationErr.Deserialize(e))
+}
+
 pub fn endpoint_params_put_destination_policy(base: EndpointParameters, input: PutDestinationPolicyRequest) -> EndpointParameters {
   let _ = input
   base
@@ -1442,6 +1609,9 @@ pub fn serialize_put_subscription_filter(ep: rest.Endpoint, input: PutSubscripti
   if let Some(x) = input.emit_system_fields {
     fs.push(("emitSystemFields", json_of_emit_system_fields(x)))
   }
+  if let Some(x) = input.otlp_destination {
+    fs.push(("otlpDestination", json_of_otlp_destination_configuration(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/x-amz-json-1.1"))
   headers.push(("X-Amz-Target", "Logs_20140328.PutSubscriptionFilter"))
@@ -1467,12 +1637,14 @@ pub fn deserialize_put_subscription_filter(resp: http.Response) -> () ! Str {
 
 /// The errors of PutSubscriptionFilter.
 pub enum PutSubscriptionFilterErr {
+  AccessDeniedException(e: AccessDeniedException)
   InvalidOperationException(e: InvalidOperationException)
   InvalidParameterException(e: InvalidParameterException)
   LimitExceededException(e: LimitExceededException)
   OperationAbortedException(e: OperationAbortedException)
   ResourceNotFoundException(e: ResourceNotFoundException)
   ServiceUnavailableException(e: ServiceUnavailableException)
+  ThrottlingException(e: ThrottlingException)
   /// A service error the model does not list for this operation.
   Api(e: aws.ApiError)
   /// The request was not sent or no response came (after retries).
@@ -1485,12 +1657,14 @@ pub enum PutSubscriptionFilterErr {
 
 pub fn (e: PutSubscriptionFilterErr) display() -> Str {
   match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
     InvalidOperationException(x) => "InvalidOperationException: ${x:?}"
     InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
     LimitExceededException(x) => "LimitExceededException: ${x:?}"
     OperationAbortedException(x) => "OperationAbortedException: ${x:?}"
     ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
     ServiceUnavailableException(x) => "ServiceUnavailableException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
     Api(x) => x.display()
     Send(x) => x.display()
     InvalidInput(msg) => "invalid input: ${msg}"
@@ -1501,6 +1675,10 @@ pub fn (e: PutSubscriptionFilterErr) display() -> Str {
 pub fn deserialize_put_subscription_filter_error(resp: http.Response) -> PutSubscriptionFilterErr {
   let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
   match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return PutSubscriptionFilterErr.AccessDeniedException(x)
+      Err(msg) => return PutSubscriptionFilterErr.Deserialize(msg)
+    }
     "InvalidOperationException" => match read_error_invalid_operation_exception(resp, body) {
       Ok(x) => return PutSubscriptionFilterErr.InvalidOperationException(x)
       Err(msg) => return PutSubscriptionFilterErr.Deserialize(msg)
@@ -1525,6 +1703,10 @@ pub fn deserialize_put_subscription_filter_error(resp: http.Response) -> PutSubs
       Ok(x) => return PutSubscriptionFilterErr.ServiceUnavailableException(x)
       Err(msg) => return PutSubscriptionFilterErr.Deserialize(msg)
     }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return PutSubscriptionFilterErr.ThrottlingException(x)
+      Err(msg) => return PutSubscriptionFilterErr.Deserialize(msg)
+    }
     _ => {}
   }
   PutSubscriptionFilterErr.Api(restjson.api_error(resp, body))
@@ -1533,28 +1715,37 @@ pub fn deserialize_put_subscription_filter_error(resp: http.Response) -> PutSubs
 /// Creates or updates a subscription filter and associates it with the
 /// specified log group. With subscription filters, you can subscribe to a
 /// real-time stream of log events ingested through PutLogEvents and have
-/// them delivered to a specific destination. When log events are sent to
-/// the receiving service, they are Base64 encoded and compressed with the
-/// GZIP format. The following destinations are supported for subscription
-/// filters: An Amazon Kinesis data stream belonging to the same account as
-/// the subscription filter, for same-account delivery. A logical
-/// destination created with PutDestination that belongs to a different
-/// account, for cross-account delivery. We currently support Kinesis Data
-/// Streams and Firehose as logical destinations. An Amazon Kinesis Data
-/// Firehose delivery stream that belongs to the same account as the
-/// subscription filter, for same-account delivery. An Lambda function that
-/// belongs to the same account as the subscription filter, for same-account
-/// delivery. Each log group can have up to two subscription filters
-/// associated with it. If you are updating an existing filter, you must
-/// specify the correct name in filterName . Using regular expressions in
-/// filter patterns is supported. For these filters, there is a quotas of
-/// quota of two regular expression patterns within a single filter pattern.
-/// There is also a quota of five regular expression patterns per log group.
-/// For more information about using regular expressions in filter patterns,
-/// see Filter pattern syntax for metric filters, subscription filters,
-/// filter log events, and Live Tail . To perform a PutSubscriptionFilter
-/// operation for any destination except a Lambda function, you must also
-/// have the iam:PassRole permission.
+/// them delivered to a specific destination. CloudWatch Logs Base64 encodes
+/// log events and compresses them with the GZIP format before it sends them
+/// to an Amazon Web Services destination. For an OpenTelemetry Protocol
+/// (OTLP) endpoint, CloudWatch Logs sends OTLP protobuf payloads compressed
+/// with the GZIP format. The following destinations are supported for
+/// subscription filters: An Amazon Kinesis data stream belonging to the
+/// same account as the subscription filter, for same-account delivery. A
+/// logical destination created with PutDestination that belongs to a
+/// different account, for cross-account delivery. We currently support
+/// Kinesis Data Streams and Firehose as logical destinations. An Amazon
+/// Kinesis Data Firehose delivery stream that belongs to the same account
+/// as the subscription filter, for same-account delivery. An Lambda
+/// function that belongs to the same account as the subscription filter,
+/// for same-account delivery. An HTTPS endpoint that accepts OpenTelemetry
+/// Protocol (OTLP) data, such as a third-party observability platform.
+/// Specify it with otlpDestination instead of destinationArn . Each log
+/// group can have up to five subscription filters associated with it. If
+/// you are updating an existing filter, you must specify the correct name
+/// in filterName . Using regular expressions in filter patterns is
+/// supported. For these filters, there is a quota of two regular expression
+/// patterns within a single filter pattern. There is also a quota of five
+/// regular expression patterns per log group. For more information about
+/// using regular expressions in filter patterns, see Filter pattern syntax
+/// for metric filters, subscription filters, filter log events, and Live
+/// Tail . To perform a PutSubscriptionFilter operation for any destination
+/// except a Lambda function or an OTLP endpoint, you must also have the
+/// iam:PassRole permission. For an OTLP endpoint, you don't need
+/// iam:PassRole . Instead, you must also have permission to read the secret
+/// referenced in otlpDestination : secretsmanager:GetSecretValue on the
+/// secret and kms:Decrypt on its key. If you can't read the secret, the
+/// request fails with AccessDeniedException .
 pub fn (c: Client) put_subscription_filter(input: PutSubscriptionFilterRequest) -> () ! PutSubscriptionFilterErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_put_subscription_filter(c.params, input)) ?? e => return Err(PutSubscriptionFilterErr.InvalidInput(e))
   var req = serialize_put_subscription_filter(ep, input, "") ?? e => return Err(PutSubscriptionFilterErr.InvalidInput(e))

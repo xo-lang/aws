@@ -553,6 +553,48 @@ fn from_json_policy_info_list(v: json.Value) -> List[PolicyInfo] ! Str {
   Ok(out)
 }
 
+fn json_of_policy_override(v: PolicyOverride) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.policy_uri {
+    fs.push(("policyUri", json.Value.Str(x)))
+  }
+  if let Some(x) = v.policy_document {
+    fs.push(("policyDocument", x))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_policy_override(v: json.Value) -> PolicyOverride ! Str {
+  var out = PolicyOverride{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "policyUri" => out.policy_uri = jsonv.read_str(fv)?
+      "policyDocument" => out.policy_document = fv
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_policy_override_list(v: List[PolicyOverride]) -> json.Value {
+  json.Value.List(v.map(fn(x: PolicyOverride) -> json.Value { json_of_policy_override(x) }))
+}
+
+fn from_json_policy_override_list(v: json.Value) -> List[PolicyOverride] ! Str {
+  var out: List[PolicyOverride] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_policy_override(fv)?)
+  }
+  Ok(out)
+}
+
 fn json_of_policy_source(v: Map[Str, Str]) -> json.Value {
   json.Value.Object(v.entries().map(fn(e: (Str, Str)) -> (Str, json.Value) { (e.0, json.Value.Str(e.1)) }))
 }
@@ -601,6 +643,58 @@ fn from_json_resource_not_found_exception(v: json.Value) -> ResourceNotFoundExce
     }
     match k {
       "message" => out.message = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_test_request_authorization_policies_input(v: TestRequestAuthorizationPoliciesInput) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.authorization_id {
+    fs.push(("authorizationId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.policy_overrides {
+    fs.push(("policyOverrides", json_of_policy_override_list(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_test_request_authorization_policies_input(v: json.Value) -> TestRequestAuthorizationPoliciesInput ! Str {
+  var out = TestRequestAuthorizationPoliciesInput{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "authorizationId" => out.authorization_id = jsonv.read_str(fv)?
+      "policyOverrides" => out.policy_overrides = from_json_policy_override_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_test_request_authorization_policies_output(v: TestRequestAuthorizationPoliciesOutput) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.request_context {
+    fs.push(("requestContext", json_of_authorization_context(x)))
+  }
+  if let Some(x) = v.evaluations {
+    fs.push(("evaluations", json_of_evaluations(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_test_request_authorization_policies_output(v: json.Value) -> TestRequestAuthorizationPoliciesOutput ! Str {
+  var out = TestRequestAuthorizationPoliciesOutput{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "requestContext" => out.request_context = from_json_authorization_context(fv)?
+      "evaluations" => out.evaluations = from_json_evaluations(fv)?
       _ => {}
     }
   }
@@ -802,10 +896,12 @@ pub fn deserialize_get_request_authorization_details_error(resp: http.Response) 
 /// understand why a request was denied. Supported services include an
 /// authorization ID in the access denied error message. Pass that ID to
 /// this operation to retrieve the details. To retrieve the content for a
-/// policy in the policies list, call GetRequestAuthorizationPolicy .
-/// Authorization details are available for at least 24 hours after the
-/// denial. To use this operation, you must have the
-/// iam:GetRequestAuthorizationDetails permission.
+/// policy in the policies list, call GetRequestAuthorizationPolicy . To
+/// test how the request would evaluate with one or more replacement policy
+/// documents, call TestRequestAuthorizationPolicies . Authorization details
+/// are available for at least 24 hours after the denial. To use this
+/// operation, you must have the iam:GetRequestAuthorizationDetails
+/// permission.
 pub fn (c: Client) get_request_authorization_details(input: GetRequestAuthorizationDetailsInput) -> GetRequestAuthorizationDetailsOutput ! GetRequestAuthorizationDetailsErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_get_request_authorization_details(c.params, input)) ?? e => return Err(GetRequestAuthorizationDetailsErr.InvalidInput(e))
   var req = serialize_get_request_authorization_details(ep, input, "") ?? e => return Err(GetRequestAuthorizationDetailsErr.InvalidInput(e))
@@ -927,16 +1023,30 @@ pub fn deserialize_get_request_authorization_policy_error(resp: http.Response) -
 /// request. The operation returns the structured JSON document of the
 /// policy that was captured with the original authorization request. It
 /// doesn't retrieve the current version of the policy. For some AWS
-/// services and policy types, the returned policy document includes all
-/// actions relevant to the service that processed the denied request, but
-/// might omit actions for other services. Specify the authorization ID from
-/// the access denied error message and the policy URI returned by
-/// GetRequestAuthorizationDetails for the same authorization ID. Access
-/// depends on the account and organization recorded for the principal that
-/// made the denied request. If an organization was recorded, the calling
-/// principal must belong to that organization. Otherwise, the calling
-/// principal must belong to the recorded account. To use this operation,
-/// you must have the iam:GetRequestAuthorizationPolicy permission.
+/// services and policy types, IAM might internally use an optimized version
+/// of the policy. The optimized policy contains only the parts of the
+/// policy that are necessary to evaluate the request. The optimization
+/// doesn't change the result of the evaluation. The returned policy
+/// document can differ from the original policy in the following ways:
+/// Statements that apply to services that aren't involved in the
+/// authorization might be missing. In the statements that remain, the
+/// Action element might list only the actions required by the service to
+/// authorize your request. If no statement is necessary to evaluate the
+/// request, IAM might replace the entire content of the policy with a
+/// single statement that has the Sid value DummyImplicitDeny . This
+/// statement uses "Effect": "Allow" with "NotAction": "*" , so it allows
+/// nothing. A DummyImplicitDeny statement doesn't mean that your policy is
+/// empty. Don't conclude from an optimized policy that a statement is
+/// missing from your policy, and don't use the returned document as a new
+/// version of the policy. To see the complete policy, use its source or its
+/// current version. Specify the authorization ID from the access denied
+/// error message and the policy URI returned by
+/// GetRequestAuthorizationDetails for the same authorization ID. To call
+/// GetRequestAuthorizationPolicy , the calling principal must belong to the
+/// organization recorded for the principal that made the denied request. If
+/// no organization was recorded, the calling principal must belong to the
+/// recorded account. To use this operation, you must have the
+/// iam:GetRequestAuthorizationPolicy permission.
 pub fn (c: Client) get_request_authorization_policy(input: GetRequestAuthorizationPolicyInput) -> GetRequestAuthorizationPolicyOutput ! GetRequestAuthorizationPolicyErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_get_request_authorization_policy(c.params, input)) ?? e => return Err(GetRequestAuthorizationPolicyErr.InvalidInput(e))
   var req = serialize_get_request_authorization_policy(ep, input, "") ?? e => return Err(GetRequestAuthorizationPolicyErr.InvalidInput(e))
@@ -948,4 +1058,145 @@ pub fn (c: Client) get_request_authorization_policy(input: GetRequestAuthorizati
     return Err(deserialize_get_request_authorization_policy_error(resp))
   }
   deserialize_get_request_authorization_policy(resp) ?? e => Err(GetRequestAuthorizationPolicyErr.Deserialize(e))
+}
+
+pub fn endpoint_params_test_request_authorization_policies(base: EndpointParameters, input: TestRequestAuthorizationPoliciesInput) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of TestRequestAuthorizationPolicies.
+pub fn serialize_test_request_authorization_policies(ep: rest.Endpoint, input: TestRequestAuthorizationPoliciesInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_authorization_id = match input.authorization_id {
+    Some(v) => v
+    None => return Err("input member authorizationId is required")
+  }
+  if label_authorization_id == "" {
+    return Err("input member authorizationId must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.policy_overrides {
+    fs.push(("policyOverrides", json_of_policy_override_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/authorization-details/${rest.escape(label_authorization_id, false)}/test"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_test_request_authorization_policies(resp: http.Response) -> TestRequestAuthorizationPoliciesOutput ! Str {
+  var out = TestRequestAuthorizationPoliciesOutput{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "requestContext" => out.request_context = from_json_authorization_context(fv)?
+      "evaluations" => out.evaluations = from_json_evaluations(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of TestRequestAuthorizationPolicies.
+pub enum TestRequestAuthorizationPoliciesErr {
+  AccessDeniedException(e: AccessDeniedException)
+  InternalServerException(e: InternalServerException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: TestRequestAuthorizationPoliciesErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    InternalServerException(x) => "InternalServerException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_test_request_authorization_policies_error(resp: http.Response) -> TestRequestAuthorizationPoliciesErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return TestRequestAuthorizationPoliciesErr.AccessDeniedException(x)
+      Err(msg) => return TestRequestAuthorizationPoliciesErr.Deserialize(msg)
+    }
+    "InternalServerException" => match read_error_internal_server_exception(resp, body) {
+      Ok(x) => return TestRequestAuthorizationPoliciesErr.InternalServerException(x)
+      Err(msg) => return TestRequestAuthorizationPoliciesErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return TestRequestAuthorizationPoliciesErr.ResourceNotFoundException(x)
+      Err(msg) => return TestRequestAuthorizationPoliciesErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return TestRequestAuthorizationPoliciesErr.ValidationException(x)
+      Err(msg) => return TestRequestAuthorizationPoliciesErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  TestRequestAuthorizationPoliciesErr.Api(restjson.api_error(resp, body))
+}
+
+/// Re-evaluates a copy of a captured authorization request after replacing
+/// one or more policies that were evaluated for the request. The operation
+/// uses the replacement documents that you provide and the captured
+/// versions of policies that you don't replace. This operation doesn't
+/// update any policy, change the captured authorization data, or make the
+/// original AWS API request. For each replacement, specify a policy URI
+/// returned by GetRequestAuthorizationDetails for the same authorization
+/// ID. For a managed policy, the URI is the policy ARN. For an inline
+/// policy, the URI is an identifier generated by AWS. Provide a complete
+/// replacement policy document as a JSON object. You can replace up to 10
+/// policies in one request. Returns the request context and the evaluations
+/// the service produces with the replacement documents and the captured
+/// versions of policies that you don't replace. The response doesn't
+/// include the policy list. Call GetRequestAuthorizationDetails to retrieve
+/// the original policy list. To call TestRequestAuthorizationPolicies , the
+/// calling principal must belong to the organization recorded for the
+/// principal that made the denied request. If no organization was recorded,
+/// the calling principal must belong to the recorded account. To use this
+/// operation, you must have the iam:TestRequestAuthorizationPolicies
+/// permission.
+pub fn (c: Client) test_request_authorization_policies(input: TestRequestAuthorizationPoliciesInput) -> TestRequestAuthorizationPoliciesOutput ! TestRequestAuthorizationPoliciesErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_test_request_authorization_policies(c.params, input)) ?? e => return Err(TestRequestAuthorizationPoliciesErr.InvalidInput(e))
+  var req = serialize_test_request_authorization_policies(ep, input, "") ?? e => return Err(TestRequestAuthorizationPoliciesErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(TestRequestAuthorizationPoliciesErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_test_request_authorization_policies_error(resp))
+  }
+  deserialize_test_request_authorization_policies(resp) ?? e => Err(TestRequestAuthorizationPoliciesErr.Deserialize(e))
 }

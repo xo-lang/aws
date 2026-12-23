@@ -4100,8 +4100,10 @@ pub fn deserialize_describe_compute_error(resp: http.Response) -> DescribeComput
 /// successful, this operation returns details for the requested compute
 /// resource. Depending on the fleet's compute type, the result includes the
 /// following information: For a managed EC2 fleet, this operation returns
-/// information about the EC2 instance. For an Anywhere fleet, this
-/// operation returns information about the registered compute.
+/// information about the EC2 instance. For a managed container fleet, this
+/// operation returns information about the container group and the instance
+/// it's running on. For an Anywhere fleet, this operation returns
+/// information about the registered compute.
 pub fn (c: Client) describe_compute(input: DescribeComputeInput) -> DescribeComputeOutput ! DescribeComputeErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_describe_compute(c.params, input)) ?? e => return Err(DescribeComputeErr.InvalidInput(e))
   var req = serialize_describe_compute(ep, input, "") ?? e => return Err(DescribeComputeErr.InvalidInput(e))
@@ -8338,7 +8340,11 @@ pub fn deserialize_get_compute_access_error(resp: http.Response) -> GetComputeAc
 /// token. With a managed EC2 fleet (where compute type is EC2 ), use these
 /// credentials with Amazon EC2 Systems Manager (SSM) to start a session
 /// with the compute. For more details, see Starting a session (CLI) in the
-/// Amazon EC2 Systems Manager User Guide .
+/// Amazon EC2 Systems Manager User Guide . With a managed container fleet,
+/// use these credentials and the target value with SSM to connect to the
+/// fleet instance with the container group. When connected to the instance,
+/// use Docker commands to interact with the container using the container
+/// name and runtime ID.
 pub fn (c: Client) get_compute_access(input: GetComputeAccessInput) -> GetComputeAccessOutput ! GetComputeAccessErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_get_compute_access(c.params, input)) ?? e => return Err(GetComputeAccessErr.InvalidInput(e))
   var req = serialize_get_compute_access(ep, input, "") ?? e => return Err(GetComputeAccessErr.InvalidInput(e))
@@ -8482,8 +8488,13 @@ pub fn deserialize_get_compute_auth_token_error(resp: http.Response) -> GetCompu
 /// refresh is handled automatically for any compute where the Agent is
 /// running. If you're not using the Agent, create a mechanism to retrieve
 /// and refresh auth tokens for computes that are running game server
-/// processes. Learn more Create an Anywhere fleet Test your integration
-/// Server SDK reference guides (for version 5.x)
+/// processes. For managed container fleets, if you're using the Amazon
+/// GameLift Servers Agent, auth token retrieval and refresh is handled
+/// automatically for any container or Anywhere compute where the Agent is
+/// running. If you're not using the Agent, use the alternative
+/// authentication method instead of using this operation. Learn more Create
+/// an Anywhere fleet Test your integration Server SDK reference guides (for
+/// version 5.x)
 pub fn (c: Client) get_compute_auth_token(input: GetComputeAuthTokenInput) -> GetComputeAuthTokenOutput ! GetComputeAuthTokenErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_get_compute_auth_token(c.params, input)) ?? e => return Err(GetComputeAuthTokenErr.InvalidInput(e))
   var req = serialize_get_compute_auth_token(ep, input, "") ?? e => return Err(GetComputeAuthTokenErr.InvalidInput(e))
@@ -9273,15 +9284,20 @@ pub fn deserialize_list_compute_error(resp: http.Response) -> ListComputeErr {
 /// Servers fleet. Use the pagination parameters to retrieve results in a
 /// set of sequential pages. Request options Retrieve a list of all computes
 /// in a fleet. Specify a fleet ID. Retrieve a list of all computes in a
-/// specific fleet location. Specify a fleet ID and location. Results If
-/// successful, this operation returns information on a set of computes.
-/// Depending on the type of fleet, the result includes the following
-/// information: For a managed EC2 fleet (compute type EC2 ), this operation
-/// returns information about the EC2 instance. Compute names are EC2
-/// instance IDs. For an Anywhere fleet (compute type ANYWHERE ), this
-/// operation returns compute names and details from when the compute was
-/// registered with RegisterCompute . This includes
-/// GameLiftServiceSdkEndpoint or GameLiftAgentEndpoint .
+/// specific fleet location. Specify a fleet ID and location. Retrieve a
+/// list of managed container fleets based on compute status. Specify a
+/// fleet ID, status, and (optionally) location. Results If successful, this
+/// operation returns information on a set of computes. Depending on the
+/// type of fleet, the result includes the following information: For a
+/// managed EC2 fleet (compute type EC2 ), this operation returns
+/// information about the EC2 instance. Compute names are EC2 instance IDs.
+/// For an Anywhere fleet (compute type ANYWHERE ), this operation returns
+/// compute names and details from when the compute was registered with
+/// RegisterCompute . This includes GameLiftServiceSdkEndpoint or
+/// GameLiftAgentEndpoint . For a managed container fleet, this operation
+/// returns information about the fleet's container groups and the instances
+/// they're running on. Compute names refer to game server container groups,
+/// which can include multiple containers.
 pub fn (c: Client) list_compute(input: ListComputeInput) -> ListComputeOutput ! ListComputeErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_list_compute(c.params, input)) ?? e => return Err(ListComputeErr.InvalidInput(e))
   var req = serialize_list_compute(ep, input, "") ?? e => return Err(ListComputeErr.InvalidInput(e))
@@ -10212,43 +10228,4 @@ pub fn (c: Client) list_game_servers(input: ListGameServersInput) -> ListGameSer
     return Err(deserialize_list_game_servers_error(resp))
   }
   deserialize_list_game_servers(resp) ?? e => Err(ListGameServersErr.Deserialize(e))
-}
-
-pub fn endpoint_params_list_locations(base: EndpointParameters, input: ListLocationsInput) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of ListLocations.
-pub fn serialize_list_locations(ep: rest.Endpoint, input: ListLocationsInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.filters {
-    fs.push(("Filters", json_of_location_filter_list(x)))
-  }
-  if let Some(x) = input.limit {
-    fs.push(("Limit", json.Value.Int(x)))
-  }
-  if let Some(x) = input.next_token {
-    fs.push(("NextToken", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "GameLift.ListLocations"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
 }

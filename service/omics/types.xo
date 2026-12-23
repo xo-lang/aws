@@ -886,6 +886,8 @@ pub struct CreateWorkflowVersionResponse {
 /// a per-run InlineSetting entry override the corresponding fields in this
 /// object for that run. The parameters and runTags fields are merged rather
 /// than replaced — run-specific values take precedence when keys overlap.
+/// An entry that specifies parametersUri doesn't use the parameters of this
+/// object.
 pub struct DefaultRunSetting {
   /// The identifier of the workflow to run.
   pub workflow_id: Str? = None
@@ -1736,7 +1738,17 @@ pub struct GetRunResponse {
   pub output_uri: Str? = None
   /// The run's log level.
   pub log_level: Str? = None
-  /// The run's resource digests.
+  /// The run's resource digests. For a run that you started with
+  /// parametersUri , GetRun returns either resourceDigests or
+  /// resourceDigestsUri , never both. If the digest file of the run is
+  /// 1,000,000 bytes or smaller and Amazon Web Services HealthOmics can read
+  /// it, GetRun returns all of its digests in resourceDigests . If the file
+  /// is larger, or Amazon Web Services HealthOmics can't read it, GetRun
+  /// returns resourceDigestsUri and omits resourceDigests . While Amazon Web
+  /// Services HealthOmics validates the parameters, or if Amazon Web Services
+  /// HealthOmics has no digest file for the run, resourceDigests contains
+  /// only the digests of container images and of the engineConfig file. For
+  /// more information, see resourceDigestsUri .
   pub resource_digests: Map[Str, Str]? = None
   /// Who started the run.
   pub started_by: Str? = None
@@ -1806,6 +1818,25 @@ pub struct GetRunResponse {
   /// it. If the run failed because the parameters were not valid, check
   /// failureReason and statusMessage .
   pub parameters_uri: Str? = None
+  /// For a run that you started with parametersUri , a presigned HTTPS URL
+  /// for a JSON file that contains the digest of every input URI of the run.
+  /// The file is one JSON object that maps each input URI to its digest, in
+  /// the same form as resourceDigests . The digest of an S3 object starts
+  /// with etag: , the digest of a container image starts with sha256: , and
+  /// the value for an omics:// URI is ACTIVE . When GetRun returns this
+  /// field, it omits resourceDigests . GetRun omits this field when any of
+  /// the following is true: You did not start the run with parametersUri .
+  /// The digest file is 1,000,000 bytes or smaller and Amazon Web Services
+  /// HealthOmics can read it. In this case, GetRun returns all of its digests
+  /// in resourceDigests . Amazon Web Services HealthOmics is still validating
+  /// the parameters, or validation failed. The run started before this field
+  /// was available. Amazon Web Services HealthOmics could not record the file
+  /// or create the URL. In the last three cases, resourceDigests contains
+  /// only the digests of container images and of the engineConfig file. The
+  /// presigned URL expires after a limited time. Call GetRun again to get a
+  /// new URL. Treat the URL as a credential. You must not share or log it,
+  /// because anyone who has it can read the file.
+  pub resource_digests_uri: Str? = None
 }
 
 pub struct GetRunTaskRequest {
@@ -1851,6 +1882,11 @@ pub struct GetRunTaskResponse {
   pub image_details: ImageDetails? = None
   /// The universally unique identifier (UUID) for the workflow task.
   pub uuid: Str? = None
+  /// Configuration for task networking behavior.
+  pub networking_mode: Str? = None
+  /// Configuration details for the task. Present only for tasks of runs that
+  /// use VPC networking.
+  pub configuration: ConfigurationDetails? = None
 }
 
 pub struct GetS3AccessPolicyRequest {
@@ -2273,7 +2309,9 @@ pub struct InlineSetting {
   /// Override the priority for this run.
   pub priority: Int? = None
   /// Per-run workflow parameters. Merged with defaultRunSetting.parameters ;
-  /// values in this object take precedence when keys overlap.
+  /// values in this object take precedence when keys overlap. If this entry
+  /// specifies parametersUri , the run doesn't use
+  /// defaultRunSetting.parameters .
   pub parameters: json.Value? = None
   /// The expected Amazon Web Services account ID of the owner of the output
   /// S3 bucket for this run.
@@ -2286,6 +2324,21 @@ pub struct InlineSetting {
   /// example, Nextflow profiles, Nextflow runtime configuration). Overrides
   /// defaultRunSetting.engineSettings for this run.
   pub engine_settings: json.Value? = None
+  /// The S3 URI of a JSON file in your bucket that contains the parameters
+  /// for this run. Specify either parameters or parametersUri for this run,
+  /// not both. If you specify both, only this run fails. When you specify
+  /// parametersUri , the run uses only this file and doesn't use
+  /// defaultRunSetting.parameters . Amazon Web Services HealthOmics validates
+  /// this file in the same way that it validates the parametersUri field of
+  /// StartRun . If the file isn't valid, Amazon Web Services HealthOmics
+  /// fails only this run with the failure reason INVALID_RUN_PARAMETERS . To
+  /// fix the file, check failureReason and statusMessage in the GetRun
+  /// response, correct the file, and start the run again. For more
+  /// information about permissions, limits, and other requirements, see
+  /// Amazon Web Services HealthOmics run inputs and Amazon Web Services
+  /// HealthOmics service quotas in the Amazon Web Services HealthOmics User
+  /// Guide.
+  pub parameters_uri: Str? = None
 }
 
 /// An unexpected error occurred. Try the request again.
@@ -3233,12 +3286,19 @@ pub struct RunListItem {
   pub workflow_name: Str? = None
 }
 
-/// The URI for the run log.
+/// The log stream Amazon Resource Names (ARNs) for the run.
 pub struct RunLogLocation {
   /// The log stream ARN for the engine log.
   pub engine_log_stream: Str? = None
   /// The log stream ARN for the run log.
   pub run_log_stream: Str? = None
+  /// The log stream ARN for the run manifest. This value is usually available
+  /// within seconds after GetRun returns COMPLETED , FAILED , or CANCELLED ,
+  /// and almost always within 2 minutes. If you need the value, call GetRun
+  /// again with backoff and a time limit, such as 5 minutes. A run might end
+  /// without a value, for example, when its log level is OFF . Runs that
+  /// ended before this field was available have no value.
+  pub manifest_log_stream: Str? = None
 }
 
 /// A summary of the runs in a batch.

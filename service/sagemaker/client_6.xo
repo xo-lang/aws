@@ -8,6 +8,482 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn (e: BatchDescribeModelPackageErr) display() -> Str {
+  match e {
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_batch_describe_model_package_error(resp: http.Response) -> BatchDescribeModelPackageErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  BatchDescribeModelPackageErr.Api(restjson.api_error(resp, body))
+}
+
+/// This action batch describes a list of versioned model packages
+pub fn (c: Client) batch_describe_model_package(input: BatchDescribeModelPackageInput) -> BatchDescribeModelPackageOutput ! BatchDescribeModelPackageErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_batch_describe_model_package(c.params, input)) ?? e => return Err(BatchDescribeModelPackageErr.InvalidInput(e))
+  var req = serialize_batch_describe_model_package(ep, input, "") ?? e => return Err(BatchDescribeModelPackageErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(BatchDescribeModelPackageErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_batch_describe_model_package_error(resp))
+  }
+  deserialize_batch_describe_model_package(resp) ?? e => Err(BatchDescribeModelPackageErr.Deserialize(e))
+}
+
+pub fn endpoint_params_batch_reboot_cluster_nodes(base: EndpointParameters, input: BatchRebootClusterNodesRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of BatchRebootClusterNodes.
+pub fn serialize_batch_reboot_cluster_nodes(ep: rest.Endpoint, input: BatchRebootClusterNodesRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.cluster_name {
+    fs.push(("ClusterName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.node_ids {
+    fs.push(("NodeIds", json_of_cluster_node_ids(x)))
+  }
+  if let Some(x) = input.node_logical_ids {
+    fs.push(("NodeLogicalIds", json_of_cluster_node_logical_id_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "SageMaker.BatchRebootClusterNodes"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_batch_reboot_cluster_nodes(resp: http.Response) -> BatchRebootClusterNodesResponse ! Str {
+  var out = BatchRebootClusterNodesResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Successful" => out.successful = from_json_cluster_node_ids(fv)?
+      "Failed" => out.failed = from_json_batch_reboot_cluster_nodes_errors(fv)?
+      "FailedNodeLogicalIds" => out.failed_node_logical_ids = from_json_batch_reboot_cluster_node_logical_ids_errors(fv)?
+      "SuccessfulNodeLogicalIds" => out.successful_node_logical_ids = from_json_cluster_node_logical_id_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of BatchRebootClusterNodes.
+pub enum BatchRebootClusterNodesErr {
+  ResourceNotFound(e: ResourceNotFound)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: BatchRebootClusterNodesErr) display() -> Str {
+  match e {
+    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_batch_reboot_cluster_nodes_error(resp: http.Response) -> BatchRebootClusterNodesErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
+      Ok(x) => return BatchRebootClusterNodesErr.ResourceNotFound(x)
+      Err(msg) => return BatchRebootClusterNodesErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  BatchRebootClusterNodesErr.Api(restjson.api_error(resp, body))
+}
+
+/// Reboots specific nodes within a SageMaker HyperPod cluster using a soft
+/// recovery mechanism. BatchRebootClusterNodes performs a graceful reboot
+/// of the specified nodes by calling the Amazon Elastic Compute Cloud
+/// RebootInstances API, which attempts to cleanly shut down the operating
+/// system before restarting the instance. This operation is useful for
+/// recovering from transient issues or applying certain configuration
+/// changes that require a restart. Rebooting a node may cause temporary
+/// service interruption for workloads running on that node. Ensure your
+/// workloads can handle node restarts or use appropriate scheduling to
+/// minimize impact. You can reboot up to 25 nodes in a single request. For
+/// SageMaker HyperPod clusters using the Slurm workload manager, ensure
+/// rebooting nodes will not disrupt critical cluster operations.
+pub fn (c: Client) batch_reboot_cluster_nodes(input: BatchRebootClusterNodesRequest) -> BatchRebootClusterNodesResponse ! BatchRebootClusterNodesErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_batch_reboot_cluster_nodes(c.params, input)) ?? e => return Err(BatchRebootClusterNodesErr.InvalidInput(e))
+  var req = serialize_batch_reboot_cluster_nodes(ep, input, "") ?? e => return Err(BatchRebootClusterNodesErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(BatchRebootClusterNodesErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_batch_reboot_cluster_nodes_error(resp))
+  }
+  deserialize_batch_reboot_cluster_nodes(resp) ?? e => Err(BatchRebootClusterNodesErr.Deserialize(e))
+}
+
+pub fn endpoint_params_batch_replace_cluster_nodes(base: EndpointParameters, input: BatchReplaceClusterNodesRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of BatchReplaceClusterNodes.
+pub fn serialize_batch_replace_cluster_nodes(ep: rest.Endpoint, input: BatchReplaceClusterNodesRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.cluster_name {
+    fs.push(("ClusterName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.node_ids {
+    fs.push(("NodeIds", json_of_cluster_node_ids(x)))
+  }
+  if let Some(x) = input.node_logical_ids {
+    fs.push(("NodeLogicalIds", json_of_cluster_node_logical_id_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "SageMaker.BatchReplaceClusterNodes"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_batch_replace_cluster_nodes(resp: http.Response) -> BatchReplaceClusterNodesResponse ! Str {
+  var out = BatchReplaceClusterNodesResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Successful" => out.successful = from_json_cluster_node_ids(fv)?
+      "Failed" => out.failed = from_json_batch_replace_cluster_nodes_errors(fv)?
+      "FailedNodeLogicalIds" => out.failed_node_logical_ids = from_json_batch_replace_cluster_node_logical_ids_errors(fv)?
+      "SuccessfulNodeLogicalIds" => out.successful_node_logical_ids = from_json_cluster_node_logical_id_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of BatchReplaceClusterNodes.
+pub enum BatchReplaceClusterNodesErr {
+  ResourceNotFound(e: ResourceNotFound)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: BatchReplaceClusterNodesErr) display() -> Str {
+  match e {
+    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_batch_replace_cluster_nodes_error(resp: http.Response) -> BatchReplaceClusterNodesErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
+      Ok(x) => return BatchReplaceClusterNodesErr.ResourceNotFound(x)
+      Err(msg) => return BatchReplaceClusterNodesErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  BatchReplaceClusterNodesErr.Api(restjson.api_error(resp, body))
+}
+
+/// Replaces specific nodes within a SageMaker HyperPod cluster with new
+/// hardware. BatchReplaceClusterNodes terminates the specified instances
+/// and provisions new replacement instances with the same configuration but
+/// fresh hardware. The Amazon Machine Image (AMI) and instance
+/// configuration remain the same. This operation is useful for recovering
+/// from hardware failures or persistent issues that cannot be resolved
+/// through a reboot. Data Loss Warning: Replacing nodes destroys all
+/// instance volumes, including both root and secondary volumes. All data
+/// stored on these volumes will be permanently lost and cannot be
+/// recovered. To safeguard your work, back up your data to Amazon S3 or an
+/// FSx for Lustre file system before invoking the API on a worker node
+/// group. This will help prevent any potential data loss from the instance
+/// root volume. For more information about backup, see Use the backup
+/// script provided by SageMaker HyperPod . If you want to invoke this API
+/// on an existing cluster, you'll first need to patch the cluster by
+/// running the UpdateClusterSoftware API . For more information about
+/// patching a cluster, see Update the SageMaker HyperPod platform software
+/// of a cluster . You can replace up to 25 nodes in a single request.
+pub fn (c: Client) batch_replace_cluster_nodes(input: BatchReplaceClusterNodesRequest) -> BatchReplaceClusterNodesResponse ! BatchReplaceClusterNodesErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_batch_replace_cluster_nodes(c.params, input)) ?? e => return Err(BatchReplaceClusterNodesErr.InvalidInput(e))
+  var req = serialize_batch_replace_cluster_nodes(ep, input, "") ?? e => return Err(BatchReplaceClusterNodesErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(BatchReplaceClusterNodesErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_batch_replace_cluster_nodes_error(resp))
+  }
+  deserialize_batch_replace_cluster_nodes(resp) ?? e => Err(BatchReplaceClusterNodesErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_ai_benchmark_job(base: EndpointParameters, input: CreateAIBenchmarkJobRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateAIBenchmarkJob.
+pub fn serialize_create_ai_benchmark_job(ep: rest.Endpoint, input: CreateAIBenchmarkJobRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.ai_benchmark_job_name {
+    fs.push(("AIBenchmarkJobName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.benchmark_target {
+    fs.push(("BenchmarkTarget", json_of_ai_benchmark_target(x)))
+  }
+  if let Some(x) = input.output_config {
+    fs.push(("OutputConfig", json_of_ai_benchmark_output_config(x)))
+  }
+  if let Some(x) = input.ai_workload_config_identifier {
+    fs.push(("AIWorkloadConfigIdentifier", json.Value.Str(x)))
+  }
+  if let Some(x) = input.role_arn {
+    fs.push(("RoleArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.network_config {
+    fs.push(("NetworkConfig", json_of_ai_benchmark_network_config(x)))
+  }
+  if let Some(x) = input.tags {
+    fs.push(("Tags", json_of_tag_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "SageMaker.CreateAIBenchmarkJob"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_ai_benchmark_job(resp: http.Response) -> CreateAIBenchmarkJobResponse ! Str {
+  var out = CreateAIBenchmarkJobResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "AIBenchmarkJobArn" => out.ai_benchmark_job_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of CreateAIBenchmarkJob.
+pub enum CreateAIBenchmarkJobErr {
+  ResourceInUse(e: ResourceInUse)
+  ResourceLimitExceeded(e: ResourceLimitExceeded)
+  ResourceNotFound(e: ResourceNotFound)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: CreateAIBenchmarkJobErr) display() -> Str {
+  match e {
+    ResourceInUse(x) => "ResourceInUse: ${x:?}"
+    ResourceLimitExceeded(x) => "ResourceLimitExceeded: ${x:?}"
+    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_create_ai_benchmark_job_error(resp: http.Response) -> CreateAIBenchmarkJobErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ResourceInUse" => match read_error_resource_in_use(resp, body) {
+      Ok(x) => return CreateAIBenchmarkJobErr.ResourceInUse(x)
+      Err(msg) => return CreateAIBenchmarkJobErr.Deserialize(msg)
+    }
+    "ResourceLimitExceeded" => match read_error_resource_limit_exceeded(resp, body) {
+      Ok(x) => return CreateAIBenchmarkJobErr.ResourceLimitExceeded(x)
+      Err(msg) => return CreateAIBenchmarkJobErr.Deserialize(msg)
+    }
+    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
+      Ok(x) => return CreateAIBenchmarkJobErr.ResourceNotFound(x)
+      Err(msg) => return CreateAIBenchmarkJobErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  CreateAIBenchmarkJobErr.Api(restjson.api_error(resp, body))
+}
+
+/// Creates a benchmark job that runs performance benchmarks against
+/// inference infrastructure using a predefined AI workload configuration.
+/// The benchmark job measures metrics such as latency, throughput, and cost
+/// for your generative AI inference endpoints.
+pub fn (c: Client) create_ai_benchmark_job(input: CreateAIBenchmarkJobRequest) -> CreateAIBenchmarkJobResponse ! CreateAIBenchmarkJobErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_create_ai_benchmark_job(c.params, input)) ?? e => return Err(CreateAIBenchmarkJobErr.InvalidInput(e))
+  var req = serialize_create_ai_benchmark_job(ep, input, "") ?? e => return Err(CreateAIBenchmarkJobErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateAIBenchmarkJobErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_create_ai_benchmark_job_error(resp))
+  }
+  deserialize_create_ai_benchmark_job(resp) ?? e => Err(CreateAIBenchmarkJobErr.Deserialize(e))
+}
+
+pub fn endpoint_params_create_ai_recommendation_job(base: EndpointParameters, input: CreateAIRecommendationJobRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of CreateAIRecommendationJob.
+pub fn serialize_create_ai_recommendation_job(ep: rest.Endpoint, input: CreateAIRecommendationJobRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.ai_recommendation_job_name {
+    fs.push(("AIRecommendationJobName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.model_source {
+    fs.push(("ModelSource", json_of_ai_model_source(x)))
+  }
+  if let Some(x) = input.output_config {
+    fs.push(("OutputConfig", json_of_ai_recommendation_output_config(x)))
+  }
+  if let Some(x) = input.ai_workload_config_identifier {
+    fs.push(("AIWorkloadConfigIdentifier", json.Value.Str(x)))
+  }
+  if let Some(x) = input.performance_target {
+    fs.push(("PerformanceTarget", json_of_ai_recommendation_performance_target(x)))
+  }
+  if let Some(x) = input.role_arn {
+    fs.push(("RoleArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.inference_specification {
+    fs.push(("InferenceSpecification", json_of_ai_recommendation_inference_specification(x)))
+  }
+  if let Some(x) = input.optimize_model {
+    fs.push(("OptimizeModel", json.Value.Bool(x)))
+  }
+  if let Some(x) = input.compute_spec {
+    fs.push(("ComputeSpec", json_of_ai_recommendation_compute_spec(x)))
+  }
+  if let Some(x) = input.adapter_source {
+    fs.push(("AdapterSource", json_of_ai_adapter_source(x)))
+  }
+  if let Some(x) = input.tags {
+    fs.push(("Tags", json_of_tag_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "SageMaker.CreateAIRecommendationJob"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_create_ai_recommendation_job(resp: http.Response) -> CreateAIRecommendationJobResponse ! Str {
+  var out = CreateAIRecommendationJobResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "AIRecommendationJobArn" => out.ai_recommendation_job_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 /// The errors of CreateAIRecommendationJob.
 pub enum CreateAIRecommendationJobErr {
   ResourceInUse(e: ResourceInUse)
@@ -6340,9 +6816,7 @@ pub fn deserialize_create_model_monitor_config_error(resp: http.Response) -> Cre
 
 /// Creates a model monitor configuration. The operation runs synchronously
 /// and is idempotent. If you retry the request with the same ClientToken ,
-/// you get the result of the original request. This operation is in public
-/// preview release for Amazon SageMaker AI and is subject to change. This
-/// feature is not recommended for production environments.
+/// you get the result of the original request.
 pub fn (c: Client) create_model_monitor_config(input: CreateModelMonitorConfigRequest) -> CreateModelMonitorConfigResponse ! CreateModelMonitorConfigErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_create_model_monitor_config(c.params, input)) ?? e => return Err(CreateModelMonitorConfigErr.InvalidInput(e))
   var req = serialize_create_model_monitor_config(ep, input, rest.uuid(c.rand)) ?? e => return Err(CreateModelMonitorConfigErr.InvalidInput(e))
@@ -8742,6 +9216,9 @@ pub fn serialize_create_training_job(ep: rest.Endpoint, input: CreateTrainingJob
   if let Some(x) = input.model_package_config {
     fs.push(("ModelPackageConfig", json_of_model_package_config(x)))
   }
+  if let Some(x) = input.detailed_observability_config {
+    fs.push(("DetailedObservabilityConfig", json_of_detailed_observability_config(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/x-amz-json-1.1"))
   headers.push(("X-Amz-Target", "SageMaker.CreateTrainingJob"))
@@ -8990,19 +9467,21 @@ pub fn deserialize_create_training_plan_error(resp: http.Response) -> CreateTrai
 /// created for specific resources such as SageMaker Training Jobs or
 /// SageMaker HyperPod clusters, automatically provisioning resources,
 /// setting up infrastructure, executing workloads, and handling
-/// infrastructure failures. Plan creation workflow Users search for
-/// available plan offerings based on their requirements (e.g., instance
-/// type, count, start time, duration) using the SearchTrainingPlanOfferings
-/// API operation. They create a plan that best matches their needs using
-/// the ID of the plan offering they want to use. After successful upfront
-/// payment, the plan's status becomes Scheduled . The plan can be used to:
-/// Queue training jobs. Allocate to an instance group of a SageMaker
-/// HyperPod cluster. When the plan start date arrives, it becomes Active .
-/// Based on available reserved capacity: Training jobs are launched.
-/// Instance groups are provisioned. Plan composition A plan can consist of
-/// one or more Reserved Capacities, each defined by a specific instance
-/// type, quantity, Availability Zone, duration, and start and end times.
-/// For more information about Reserved Capacity, see
+/// infrastructure failures. After you create a plan, you can associate it
+/// with more target resources by using UpdateTrainingPlan , so that several
+/// types of workloads can use one plan's capacity. Plan creation workflow
+/// Users search for available plan offerings based on their requirements
+/// (e.g., instance type, count, start time, duration) using the
+/// SearchTrainingPlanOfferings API operation. They create a plan that best
+/// matches their needs using the ID of the plan offering they want to use.
+/// After successful upfront payment, the plan's status becomes Scheduled .
+/// The plan can be used to: Queue training jobs. Allocate to an instance
+/// group of a SageMaker HyperPod cluster. When the plan start date arrives,
+/// it becomes Active . Based on available reserved capacity: Training jobs
+/// are launched. Instance groups are provisioned. Plan composition A plan
+/// can consist of one or more Reserved Capacities, each defined by a
+/// specific instance type, quantity, Availability Zone, duration, and start
+/// and end times. For more information about Reserved Capacity, see
 /// ReservedCapacitySummary .
 pub fn (c: Client) create_training_plan(input: CreateTrainingPlanRequest) -> CreateTrainingPlanResponse ! CreateTrainingPlanErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_create_training_plan(c.params, input)) ?? e => return Err(CreateTrainingPlanErr.InvalidInput(e))
@@ -10967,511 +11446,4 @@ pub enum DeleteClusterErr {
   InvalidInput(msg: Str)
   /// The response is not what the protocol says.
   Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteClusterErr) display() -> Str {
-  match e {
-    ConflictException(x) => "ConflictException: ${x:?}"
-    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_cluster_error(resp: http.Response) -> DeleteClusterErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "ConflictException" => match read_error_conflict_exception(resp, body) {
-      Ok(x) => return DeleteClusterErr.ConflictException(x)
-      Err(msg) => return DeleteClusterErr.Deserialize(msg)
-    }
-    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
-      Ok(x) => return DeleteClusterErr.ResourceNotFound(x)
-      Err(msg) => return DeleteClusterErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteClusterErr.Api(restjson.api_error(resp, body))
-}
-
-/// Delete a SageMaker HyperPod cluster.
-pub fn (c: Client) delete_cluster(input: DeleteClusterRequest) -> DeleteClusterResponse ! DeleteClusterErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_cluster(c.params, input)) ?? e => return Err(DeleteClusterErr.InvalidInput(e))
-  var req = serialize_delete_cluster(ep, input, "") ?? e => return Err(DeleteClusterErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteClusterErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_cluster_error(resp))
-  }
-  deserialize_delete_cluster(resp) ?? e => Err(DeleteClusterErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_cluster_extension(base: EndpointParameters, input: DeleteClusterExtensionRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteClusterExtension.
-pub fn serialize_delete_cluster_extension(ep: rest.Endpoint, input: DeleteClusterExtensionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.cluster_arn {
-    fs.push(("ClusterArn", json.Value.Str(x)))
-  }
-  if let Some(x) = input.extension_arn {
-    fs.push(("ExtensionArn", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "SageMaker.DeleteClusterExtension"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_cluster_extension(resp: http.Response) -> DeleteClusterExtensionResponse ! Str {
-  var out = DeleteClusterExtensionResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "ExtensionArn" => out.extension_arn = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of DeleteClusterExtension.
-pub enum DeleteClusterExtensionErr {
-  ConflictException(e: ConflictException)
-  ResourceInUse(e: ResourceInUse)
-  ResourceNotFound(e: ResourceNotFound)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteClusterExtensionErr) display() -> Str {
-  match e {
-    ConflictException(x) => "ConflictException: ${x:?}"
-    ResourceInUse(x) => "ResourceInUse: ${x:?}"
-    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_cluster_extension_error(resp: http.Response) -> DeleteClusterExtensionErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "ConflictException" => match read_error_conflict_exception(resp, body) {
-      Ok(x) => return DeleteClusterExtensionErr.ConflictException(x)
-      Err(msg) => return DeleteClusterExtensionErr.Deserialize(msg)
-    }
-    "ResourceInUse" => match read_error_resource_in_use(resp, body) {
-      Ok(x) => return DeleteClusterExtensionErr.ResourceInUse(x)
-      Err(msg) => return DeleteClusterExtensionErr.Deserialize(msg)
-    }
-    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
-      Ok(x) => return DeleteClusterExtensionErr.ResourceNotFound(x)
-      Err(msg) => return DeleteClusterExtensionErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteClusterExtensionErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes an extension from a SageMaker HyperPod cluster. SageMaker
-/// HyperPod removes the extension's software from every node in the
-/// cluster. While SageMaker HyperPod removes the extension, its status is
-/// Deleting . After SageMaker HyperPod removes the extension from all
-/// nodes, it no longer appears in ListClusterExtensions , and
-/// DescribeClusterExtension returns a ResourceNotFound error. Deleting an
-/// extension doesn't delete data that the extension sent to other Amazon
-/// Web Services services, such as metrics in Amazon CloudWatch or Amazon
-/// Managed Service for Prometheus.
-pub fn (c: Client) delete_cluster_extension(input: DeleteClusterExtensionRequest) -> DeleteClusterExtensionResponse ! DeleteClusterExtensionErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_cluster_extension(c.params, input)) ?? e => return Err(DeleteClusterExtensionErr.InvalidInput(e))
-  var req = serialize_delete_cluster_extension(ep, input, "") ?? e => return Err(DeleteClusterExtensionErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteClusterExtensionErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_cluster_extension_error(resp))
-  }
-  deserialize_delete_cluster_extension(resp) ?? e => Err(DeleteClusterExtensionErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_cluster_scheduler_config(base: EndpointParameters, input: DeleteClusterSchedulerConfigRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteClusterSchedulerConfig.
-pub fn serialize_delete_cluster_scheduler_config(ep: rest.Endpoint, input: DeleteClusterSchedulerConfigRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.cluster_scheduler_config_id {
-    fs.push(("ClusterSchedulerConfigId", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "SageMaker.DeleteClusterSchedulerConfig"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_cluster_scheduler_config(resp: http.Response) -> () ! Str {
-  let _ = resp
-  Ok(())
-}
-
-/// The errors of DeleteClusterSchedulerConfig.
-pub enum DeleteClusterSchedulerConfigErr {
-  ResourceNotFound(e: ResourceNotFound)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteClusterSchedulerConfigErr) display() -> Str {
-  match e {
-    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_cluster_scheduler_config_error(resp: http.Response) -> DeleteClusterSchedulerConfigErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
-      Ok(x) => return DeleteClusterSchedulerConfigErr.ResourceNotFound(x)
-      Err(msg) => return DeleteClusterSchedulerConfigErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteClusterSchedulerConfigErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes the cluster policy of the cluster.
-pub fn (c: Client) delete_cluster_scheduler_config(input: DeleteClusterSchedulerConfigRequest) -> () ! DeleteClusterSchedulerConfigErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_cluster_scheduler_config(c.params, input)) ?? e => return Err(DeleteClusterSchedulerConfigErr.InvalidInput(e))
-  var req = serialize_delete_cluster_scheduler_config(ep, input, "") ?? e => return Err(DeleteClusterSchedulerConfigErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteClusterSchedulerConfigErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_cluster_scheduler_config_error(resp))
-  }
-  deserialize_delete_cluster_scheduler_config(resp) ?? e => Err(DeleteClusterSchedulerConfigErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_code_repository(base: EndpointParameters, input: DeleteCodeRepositoryInput) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteCodeRepository.
-pub fn serialize_delete_code_repository(ep: rest.Endpoint, input: DeleteCodeRepositoryInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.code_repository_name {
-    fs.push(("CodeRepositoryName", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "SageMaker.DeleteCodeRepository"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_code_repository(resp: http.Response) -> () ! Str {
-  let _ = resp
-  Ok(())
-}
-
-/// The errors of DeleteCodeRepository.
-pub enum DeleteCodeRepositoryErr {
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteCodeRepositoryErr) display() -> Str {
-  match e {
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_code_repository_error(resp: http.Response) -> DeleteCodeRepositoryErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  DeleteCodeRepositoryErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes the specified Git repository from your account.
-pub fn (c: Client) delete_code_repository(input: DeleteCodeRepositoryInput) -> () ! DeleteCodeRepositoryErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_code_repository(c.params, input)) ?? e => return Err(DeleteCodeRepositoryErr.InvalidInput(e))
-  var req = serialize_delete_code_repository(ep, input, "") ?? e => return Err(DeleteCodeRepositoryErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteCodeRepositoryErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_code_repository_error(resp))
-  }
-  deserialize_delete_code_repository(resp) ?? e => Err(DeleteCodeRepositoryErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_compilation_job(base: EndpointParameters, input: DeleteCompilationJobRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteCompilationJob.
-pub fn serialize_delete_compilation_job(ep: rest.Endpoint, input: DeleteCompilationJobRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.compilation_job_name {
-    fs.push(("CompilationJobName", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "SageMaker.DeleteCompilationJob"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_compilation_job(resp: http.Response) -> () ! Str {
-  let _ = resp
-  Ok(())
-}
-
-/// The errors of DeleteCompilationJob.
-pub enum DeleteCompilationJobErr {
-  ResourceNotFound(e: ResourceNotFound)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteCompilationJobErr) display() -> Str {
-  match e {
-    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_compilation_job_error(resp: http.Response) -> DeleteCompilationJobErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
-      Ok(x) => return DeleteCompilationJobErr.ResourceNotFound(x)
-      Err(msg) => return DeleteCompilationJobErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteCompilationJobErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes the specified compilation job. This action deletes only the
-/// compilation job resource in Amazon SageMaker AI. It doesn't delete other
-/// resources that are related to that job, such as the model artifacts that
-/// the job creates, the compilation logs in CloudWatch, the compiled model,
-/// or the IAM role. You can delete a compilation job only if its current
-/// status is COMPLETED , FAILED , or STOPPED . If the job status is
-/// STARTING or INPROGRESS , stop the job, and then delete it after its
-/// status becomes STOPPED .
-pub fn (c: Client) delete_compilation_job(input: DeleteCompilationJobRequest) -> () ! DeleteCompilationJobErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_compilation_job(c.params, input)) ?? e => return Err(DeleteCompilationJobErr.InvalidInput(e))
-  var req = serialize_delete_compilation_job(ep, input, "") ?? e => return Err(DeleteCompilationJobErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteCompilationJobErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_compilation_job_error(resp))
-  }
-  deserialize_delete_compilation_job(resp) ?? e => Err(DeleteCompilationJobErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_compute_quota(base: EndpointParameters, input: DeleteComputeQuotaRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteComputeQuota.
-pub fn serialize_delete_compute_quota(ep: rest.Endpoint, input: DeleteComputeQuotaRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.compute_quota_id {
-    fs.push(("ComputeQuotaId", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "SageMaker.DeleteComputeQuota"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_compute_quota(resp: http.Response) -> () ! Str {
-  let _ = resp
-  Ok(())
-}
-
-/// The errors of DeleteComputeQuota.
-pub enum DeleteComputeQuotaErr {
-  ResourceNotFound(e: ResourceNotFound)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteComputeQuotaErr) display() -> Str {
-  match e {
-    ResourceNotFound(x) => "ResourceNotFound: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_compute_quota_error(resp: http.Response) -> DeleteComputeQuotaErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "ResourceNotFound" => match read_error_resource_not_found(resp, body) {
-      Ok(x) => return DeleteComputeQuotaErr.ResourceNotFound(x)
-      Err(msg) => return DeleteComputeQuotaErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteComputeQuotaErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes the compute allocation from the cluster.
-pub fn (c: Client) delete_compute_quota(input: DeleteComputeQuotaRequest) -> () ! DeleteComputeQuotaErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_compute_quota(c.params, input)) ?? e => return Err(DeleteComputeQuotaErr.InvalidInput(e))
-  var req = serialize_delete_compute_quota(ep, input, "") ?? e => return Err(DeleteComputeQuotaErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteComputeQuotaErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_compute_quota_error(resp))
-  }
-  deserialize_delete_compute_quota(resp) ?? e => Err(DeleteComputeQuotaErr.Deserialize(e))
 }

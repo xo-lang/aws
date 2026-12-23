@@ -8,6 +8,45 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn endpoint_params_put_s3_access_policy(base: EndpointParameters, input: PutS3AccessPolicyRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of PutS3AccessPolicy.
+pub fn serialize_put_s3_access_policy(ep: rest.Endpoint, input: PutS3AccessPolicyRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_s3_access_point_arn = match input.s3_access_point_arn {
+    Some(v) => v
+    None => return Err("input member s3AccessPointArn is required")
+  }
+  if label_s3_access_point_arn == "" {
+    return Err("input member s3AccessPointArn must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.s3_access_policy {
+    fs.push(("s3AccessPolicy", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: "control-storage-${ep.host}",
+    port: ep.port,
+    path: rest.join_path(ep.path, "/s3accesspolicy/${rest.escape(label_s3_access_point_arn, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
 pub fn deserialize_put_s3_access_policy(resp: http.Response) -> PutS3AccessPolicyResponse ! Str {
   var out = PutS3AccessPolicyResponse{}
   let body = jsonv.parse_body(resp.body)?

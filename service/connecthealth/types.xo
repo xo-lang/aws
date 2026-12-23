@@ -17,6 +17,12 @@ pub struct ActivateSubscriptionOutput {
   pub subscription: SubscriptionDescription? = None
 }
 
+/// An empty structure. Set allSections to this structure to keep every
+/// standard section of the base template without listing the sections by
+/// name.
+pub struct AllBaseSections {
+}
+
 /// Details about a generated artifact including location and status
 pub struct ArtifactDetails {
   pub output_location: Str? = None
@@ -24,6 +30,40 @@ pub struct ArtifactDetails {
   pub status: PostStreamArtifactGenerationStatus? = None
   /// The reason for failure if the artifact generation failed
   pub failure_reason: Str? = None
+}
+
+pub enum BaseSectionName: Str {
+  ChiefComplaint = "CHIEF_COMPLAINT"
+  HistoryOfPresentIllness = "HISTORY_OF_PRESENT_ILLNESS"
+  ReviewOfSystems = "REVIEW_OF_SYSTEMS"
+  PastMedicalHistory = "PAST_MEDICAL_HISTORY"
+  PastFamilyHistory = "PAST_FAMILY_HISTORY"
+  PastSocialHistory = "PAST_SOCIAL_HISTORY"
+  PhysicalExamination = "PHYSICAL_EXAMINATION"
+  DiagnosticTesting = "DIAGNOSTIC_TESTING"
+  Assessment = "ASSESSMENT"
+  Plan = "PLAN"
+  Data = "DATA"
+  Goal = "GOAL"
+  Progress = "PROGRESS"
+  Intervention = "INTERVENTION"
+  Response = "RESPONSE"
+  Situation = "SITUATION"
+  Behavior = "BEHAVIOR"
+  Subjective = "SUBJECTIVE"
+  Objective = "OBJECTIVE"
+  Unknown(value: Str)
+}
+
+/// The standard sections of the base template to keep in the note. Specify
+/// exactly one of allSections or sectionNames . Neither member has a
+/// default. If you omit baseSectionsToInclude , the note contains only the
+/// sections that templateInstructions define.
+pub enum BaseSectionSelection {
+  AllSections(value: AllBaseSections)
+  SectionNames(value: List[BaseSectionName])
+  /// A member this client does not know (a newer service's).
+  Unknown(tag: Str)
 }
 
 /// Contains the sections of a note template checklist and the discussion
@@ -179,8 +219,27 @@ pub struct CreateWebAppConfiguration {
 pub struct CustomTemplate {
   /// The base template type to customize
   pub template_type: CustomTemplateBase? = None
-  /// Custom instructions for each section of the template
+  /// Custom instructions for each section of the template. If you provide
+  /// instructions, specify 1 to 20. If you omit them, you must set
+  /// baseSectionsToInclude , and the note contains only the standard sections
+  /// that you keep. Without baseSectionsToInclude , the note contains exactly
+  /// the sections that these instructions define. With baseSectionsToInclude
+  /// , an instruction whose sectionHeader is the name of a standard section
+  /// that you keep rewrites that section. An instruction with any other
+  /// header adds a section to the note. The service rejects a header that
+  /// names a standard section that you don't keep. It also rejects a header
+  /// that matches a standard section name except for case or underscores, for
+  /// example plan or HistoryOfPresentIllness . Section headers must be
+  /// unique.
   pub template_instructions: List[TemplateSectionInstruction]? = None
+  /// Additive template customization is in preview release for Amazon Connect
+  /// Health and is subject to change. To request access to this feature,
+  /// contact your AWS account team. The standard sections of the base
+  /// template ( templateType ) to keep in the note. The service generates the
+  /// sections that you keep as it does for the base template, so you only
+  /// need to provide instructions for the sections that you add or rewrite.
+  /// You can use this only when templateType is HISTORY_AND_PHYSICAL .
+  pub base_sections_to_include: BaseSectionSelection? = None
 }
 
 pub enum CustomTemplateBase: Str {
@@ -317,7 +376,59 @@ pub struct DomainSummary {
 
 /// Context information about the clinical encounter
 pub struct EncounterContext {
-  /// Unstructured context information in markdown format
+  /// Unstructured context information in markdown format. The service uses
+  /// this field for two purposes: Clinical documentation: You can include
+  /// background not spoken aloud during the visit, such as the reason for the
+  /// visit, active problems, current medications, and allergies. After the
+  /// session, the service uses this context together with the transcript to
+  /// generate the clinical documentation. Real-time periodontal charting: You
+  /// can include a periodontal exam setup block, described below, to specify
+  /// which teeth are missing and the charting order. The block can share this
+  /// field with other context. Real-time extraction is in preview release for
+  /// Amazon Connect Health and is subject to change. To request access to
+  /// this feature, contact your AWS account team. If the session includes a
+  /// periodontal exam, you can include a periodontal exam setup block in this
+  /// field. The block tells the service which teeth are missing and the order
+  /// in which the clinician charts the mouth. With that information, the
+  /// service charts dictated values that don't name a tooth at the correct
+  /// position. The block is optional. Without it, the service assumes that
+  /// all 32 teeth are present and charts them in the quadrant_by_quadrant
+  /// order. The block starts with a line that contains only [PERIO_EXAM_SETUP
+  /// v1] and ends with a line that contains only [/PERIO_EXAM_SETUP] . These
+  /// two lines must appear exactly as shown. Keys and values are not case
+  /// sensitive, and every key is optional. Each line between the two marker
+  /// lines contains one of the following keys, followed by a colon and a
+  /// value: numbering : The tooth numbering system, for example numbering:
+  /// universal . The only valid value is universal , which is the default.
+  /// route : The order in which the clinician charts the mouth, for example
+  /// route: quadrant_by_quadrant . The default is quadrant_by_quadrant . For
+  /// the valid values, see the next list. missing_teeth : A comma-separated
+  /// list of the teeth that are missing, by tooth number from 1 to 32, for
+  /// example missing_teeth: 1,16,17,32 . These teeth appear in the
+  /// periodontal chart with missing set to true , and the service skips them
+  /// when it charts dictated values. By default, no teeth are missing. The
+  /// route key accepts the following values, in which you can separate words
+  /// with underscores, hyphens, or spaces: quadrant_by_quadrant : One
+  /// quadrant at a time, in the order teeth 1 to 8, 9 to 16, 17 to 24, and 25
+  /// to 32. In each quadrant, the buccal surfaces in ascending tooth order,
+  /// then the lingual surfaces in descending order. arch_buccal_then_lingual
+  /// : The upper arch (teeth 1 to 16), then the lower arch (teeth 17 to 32).
+  /// In each arch, the buccal surfaces in ascending tooth order, then the
+  /// lingual surfaces in descending order. reverse_start_upper_left : The
+  /// upper arch, then the lower arch. In each arch, the buccal surfaces in
+  /// descending tooth order, then the lingual surfaces in ascending order.
+  /// all_buccal_then_all_lingual : The buccal surfaces of all teeth from 1 to
+  /// 32, then the lingual surfaces from 32 to 1. sextant_serpentine : One
+  /// sextant at a time, in the order teeth 1 to 5, 6 to 11, 12 to 16, 17 to
+  /// 21, 22 to 27, and 28 to 32. In each sextant, the buccal surfaces, then
+  /// the lingual surfaces, with the direction reversed from one sextant to
+  /// the next. The block, including the marker lines, can contain up to 1,024
+  /// characters. The service ignores a longer block. If this field contains
+  /// more than one block, the service uses only the first. If the service
+  /// can't read the block, for example because it contains a value that isn't
+  /// valid, it charts the session as if the block were absent and adds a
+  /// review item with the reason SESSION_ISSUE to the first periodontal chart
+  /// event.
   pub unstructured_context: Str? = None
   /// Structured patient and encounter context for medical code generation.
   pub medical_coding_context: MedicalCodingContext? = None

@@ -133,6 +133,22 @@ pub struct ApplicationSummary {
   pub workspace_name: Str? = None
 }
 
+/// Configures how long artifacts from failed pipeline executions are
+/// retained.
+pub struct ArtifactsPersistenceConfiguration {
+  /// The number of hours to retain artifacts from a failed pipeline
+  /// execution. Specify 0 to delete artifacts when the execution fails.
+  pub failed_execution_retention_in_hours: Int? = None
+}
+
+/// The status of a pipeline execution's retained artifacts.
+pub enum ArtifactsPersistenceStatus: Str {
+  Available = "AVAILABLE"
+  Deleting = "DELETING"
+  Deleted = "DELETED"
+  Unknown(value: Str)
+}
+
 /// A filter used to match data bindings based on a specific asset. This
 /// filter identifies all computation models referencing a particular asset
 /// in their data bindings.
@@ -1576,6 +1592,9 @@ pub struct ComputeNodeExecutionDetails {
   pub task_arn: Str? = None
   /// The task version that executed for this compute node.
   pub task_version: Str? = None
+  /// The attempt number for this compute node execution. The first attempt is
+  /// 1, and the value increases each time the compute node is re-driven.
+  pub attempt_number: Int? = None
   /// A list of compute node names that this node depends on.
   pub depends_on: List[Str]? = None
   /// The current execution status of the compute node.
@@ -2175,6 +2194,9 @@ pub struct CreatePipelineRequest {
   /// Individual compute nodes can override these values with their own
   /// environment variables.
   pub environment_variables: Map[Str, Str]? = None
+  /// Configures how long artifacts from failed executions of this pipeline
+  /// are retained. If omitted, failed execution artifacts are not retained.
+  pub artifacts_persistence_configuration: ArtifactsPersistenceConfiguration? = None
   /// The list of compute nodes that form the pipeline DAG. Each compute node
   /// references a task and can declare dependencies on other nodes.
   pub computations: List[ComputeNode]? = None
@@ -2822,6 +2844,24 @@ pub struct DeleteDatasetResponse {
 pub struct DeleteGatewayRequest {
   /// The ID of the gateway to delete.
   pub gateway_id: Str? = None
+}
+
+/// Request structure for DeletePipelineExecutionArtifacts operation.
+pub struct DeletePipelineExecutionArtifactsRequest {
+  /// The name of the workspace.
+  pub workspace_name: Str? = None
+  /// The name of the pipeline.
+  pub pipeline_name: Str? = None
+  /// The unique identifier of the failed pipeline execution whose retained
+  /// artifacts to delete.
+  pub pipeline_execution_id: Str? = None
+}
+
+/// Response structure for DeletePipelineExecutionArtifacts operation.
+pub struct DeletePipelineExecutionArtifactsResponse {
+  /// The deletion status of the pipeline execution's retained artifacts. Can
+  /// only be DELETING or DELETED.
+  pub artifacts_persistence_status: ArtifactsPersistenceStatus? = None
 }
 
 /// Request structure for DeletePipeline operation.
@@ -3665,6 +3705,19 @@ pub struct DescribePipelineExecutionResponse {
   /// Scheduling priority for the execution. When not specified, defaults to
   /// lowest priority.
   pub execution_priority: Int? = None
+  /// The effective artifacts persistence configuration captured when this
+  /// execution was started. This value is unaffected by subsequent updates to
+  /// the pipeline.
+  pub artifacts_persistence_configuration: ArtifactsPersistenceConfiguration? = None
+  /// The current status of the pipeline execution's retained artifacts. Use
+  /// this value to monitor deletion after calling
+  /// DeletePipelineExecutionArtifacts. This field is absent for executions
+  /// that do not participate in retained-artifact lifecycle management.
+  pub artifacts_persistence_status: ArtifactsPersistenceStatus? = None
+  /// The timestamp when the pipeline execution's retained artifacts expire.
+  /// This field is present after an expiration time has been assigned to the
+  /// execution.
+  pub artifacts_persistence_expires_at: Time? = None
   /// A list of compute node execution details within this pipeline execution.
   pub compute_node_execution_details: List[ComputeNodeExecutionDetails]? = None
   /// The token to be used for the next set of paginated results.
@@ -3697,6 +3750,9 @@ pub struct DescribePipelineResponse {
   /// The environment variables shared across all compute nodes in the
   /// pipeline.
   pub environment_variables: Map[Str, Str]? = None
+  /// The configured retention period for artifacts from failed executions.
+  /// This field is omitted if the configuration was not set on the pipeline.
+  pub artifacts_persistence_configuration: ArtifactsPersistenceConfiguration? = None
   /// The list of compute nodes that form the pipeline DAG.
   pub computations: List[ComputeNode]? = None
   /// The current lifecycle status of the pipeline.
@@ -6608,6 +6664,34 @@ pub enum RawValueType: Str {
   UnknownValue(value: Str)
 }
 
+/// Request structure for RedrivePipelineExecution operation.
+pub struct RedrivePipelineExecutionRequest {
+  /// The name of the workspace.
+  pub workspace_name: Str? = None
+  /// The name of the pipeline.
+  pub pipeline_name: Str? = None
+  /// The unique identifier of the pipeline execution to re-drive.
+  pub pipeline_execution_id: Str? = None
+  /// The names of the failed compute nodes to re-run. When omitted, every
+  /// compute node that is FAILED at the time of the call is re-run.
+  pub compute_node_names: List[Str]? = None
+  /// A unique, case-sensitive identifier that you provide to ensure the
+  /// idempotency of the request. If you retry a request that completed
+  /// successfully using the same client token, the server returns the cached
+  /// result from the original successful request without performing the
+  /// operation again.
+  pub client_token: Str? = None
+}
+
+/// Response structure for RedrivePipelineExecution operation.
+pub struct RedrivePipelineExecutionResponse {
+  /// The unique identifier of the pipeline execution that was re-driven.
+  pub pipeline_execution_id: Str? = None
+  /// The names of the compute nodes accepted for re-drive: the compute nodes
+  /// that were FAILED at the time of the call.
+  pub compute_node_names: List[Str]? = None
+}
+
 /// Contains the reference information.
 pub struct Reference {
   /// Contains the dataset reference information.
@@ -6870,6 +6954,10 @@ pub struct StartPipelineExecutionRequest {
   /// Scheduling priority for the execution. Lower values indicate higher
   /// priority. Defaults to 2 when not specified.
   pub execution_priority: Int? = None
+  /// Overrides the pipeline's artifacts persistence configuration for this
+  /// execution. When omitted, the execution uses the configuration defined on
+  /// the pipeline.
+  pub execution_artifacts_persistence_configuration_overrides: ArtifactsPersistenceConfiguration? = None
   /// A unique, case-sensitive identifier that you provide to ensure the
   /// idempotency of the request. If you retry a request that completed
   /// successfully using the same client token, the server returns the cached
@@ -7531,6 +7619,9 @@ pub struct UpdatePipelineRequest {
   pub description: Str? = None
   /// Updated environment variables shared across all compute nodes.
   pub environment_variables: Map[Str, Str]? = None
+  /// Updated configuration for retaining artifacts from failed executions. If
+  /// omitted, the existing configuration is preserved.
+  pub artifacts_persistence_configuration: ArtifactsPersistenceConfiguration? = None
   /// Updated list of compute nodes forming the pipeline DAG.
   pub computations: List[ComputeNode]? = None
 }

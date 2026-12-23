@@ -3,6 +3,43 @@
 use std/json
 use github.com/xo-lang/aws/protocol/jsonv
 
+fn from_json_harness(v: json.Value) -> Harness ! Str {
+  var out = Harness{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "harnessId" => out.harness_id = jsonv.read_str(fv)?
+      "harnessName" => out.harness_name = jsonv.read_str(fv)?
+      "arn" => out.arn = jsonv.read_str(fv)?
+      "status" => out.status = HarnessStatus.from(jsonv.read_str(fv)?)
+      "harnessVersion" => out.harness_version = jsonv.read_str(fv)?
+      "executionRoleArn" => out.execution_role_arn = jsonv.read_str(fv)?
+      "createdAt" => out.created_at = jsonv.read_time(fv, "date-time")?
+      "updatedAt" => out.updated_at = jsonv.read_time(fv, "date-time")?
+      "model" => out.model = from_json_harness_model_configuration(fv)?
+      "systemPrompt" => out.system_prompt = from_json_harness_system_prompt(fv)?
+      "tools" => out.tools = from_json_harness_tools(fv)?
+      "skills" => out.skills = from_json_harness_skills(fv)?
+      "allowedTools" => out.allowed_tools = from_json_harness_allowed_tools(fv)?
+      "truncation" => out.truncation = from_json_harness_truncation_configuration(fv)?
+      "environment" => out.environment = from_json_harness_environment_provider(fv)?
+      "environmentArtifact" => out.environment_artifact = from_json_harness_environment_artifact(fv)?
+      "environmentVariables" => out.environment_variables = from_json_environment_variables_map(fv)?
+      "authorizerConfiguration" => out.authorizer_configuration = from_json_authorizer_configuration(fv)?
+      "memory" => out.memory = from_json_harness_memory_configuration(fv)?
+      "hooks" => out.hooks = from_json_harness_hooks(fv)?
+      "maxIterations" => out.max_iterations = jsonv.read_int(fv)?
+      "maxTokens" => out.max_tokens = jsonv.read_int(fv)?
+      "timeoutSeconds" => out.timeout_seconds = jsonv.read_int(fv)?
+      "failureReason" => out.failure_reason = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_harness_after_invocation_hook(v: HarnessAfterInvocationHook) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.name {
@@ -5280,6 +5317,9 @@ fn json_of_mcp_gateway_configuration(v: MCPGatewayConfiguration) -> json.Value {
   if let Some(x) = v.disable_mcp_list_tools_pagination {
     fs.push(("disableMcpListToolsPagination", json.Value.Bool(x)))
   }
+  if let Some(x) = v.listing_failure_mode {
+    fs.push(("listingFailureMode", json.Value.Str(x.value())))
+  }
   json.Value.Object(fs)
 }
 
@@ -5296,6 +5336,7 @@ fn from_json_mcp_gateway_configuration(v: json.Value) -> MCPGatewayConfiguration
       "sessionConfiguration" => out.session_configuration = from_json_session_configuration(fv)?
       "streamingConfiguration" => out.streaming_configuration = from_json_streaming_configuration(fv)?
       "disableMcpListToolsPagination" => out.disable_mcp_list_tools_pagination = jsonv.read_bool(fv)?
+      "listingFailureMode" => out.listing_failure_mode = ListingFailureMode.from(jsonv.read_str(fv)?)
       _ => {}
     }
   }
@@ -6741,6 +6782,9 @@ fn json_of_o_auth_credential_provider(v: OAuthCredentialProvider) -> json.Value 
   if let Some(x) = v.default_return_url {
     fs.push(("defaultReturnUrl", json.Value.Str(x)))
   }
+  if let Some(x) = v.enable_scope_discovery {
+    fs.push(("enableScopeDiscovery", json.Value.Bool(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -6756,6 +6800,7 @@ fn from_json_o_auth_credential_provider(v: json.Value) -> OAuthCredentialProvide
       "customParameters" => out.custom_parameters = from_json_o_auth_custom_parameters(fv)?
       "grantType" => out.grant_type = OAuthGrantType.from(jsonv.read_str(fv)?)
       "defaultReturnUrl" => out.default_return_url = jsonv.read_str(fv)?
+      "enableScopeDiscovery" => out.enable_scope_discovery = jsonv.read_bool(fv)?
       _ => {}
     }
   }
@@ -12156,6 +12201,28 @@ fn from_json_token_exchange_grant_type_config_type(v: json.Value) -> TokenExchan
   Ok(out)
 }
 
+fn json_of_token_refresh_config_type(v: TokenRefreshConfigType) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.refresh_before_expiry_seconds {
+    fs.push(("refreshBeforeExpirySeconds", json.Value.Int(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_token_refresh_config_type(v: json.Value) -> TokenRefreshConfigType ! Str {
+  var out = TokenRefreshConfigType{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "refreshBeforeExpirySeconds" => out.refresh_before_expiry_seconds = jsonv.read_int(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_tool_definition(v: ToolDefinition) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.name {
@@ -14079,78 +14146,4 @@ fn json_of_update_memory_input(v: UpdateMemoryInput) -> json.Value {
     fs.push(("streamDeliveryResources", json_of_stream_delivery_resources(x)))
   }
   json.Value.Object(fs)
-}
-
-fn from_json_update_memory_input(v: json.Value) -> UpdateMemoryInput ! Str {
-  var out = UpdateMemoryInput{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "clientToken" => out.client_token = jsonv.read_str(fv)?
-      "memoryId" => out.memory_id = jsonv.read_str(fv)?
-      "description" => out.description = jsonv.read_str(fv)?
-      "eventExpiryDuration" => out.event_expiry_duration = jsonv.read_int(fv)?
-      "memoryExecutionRoleArn" => out.memory_execution_role_arn = jsonv.read_str(fv)?
-      "memoryStrategies" => out.memory_strategies = from_json_modify_memory_strategies(fv)?
-      "addIndexedKeys" => out.add_indexed_keys = from_json_indexed_keys_list(fv)?
-      "namespaceKeys" => out.namespace_keys = from_json_namespace_keys_list(fv)?
-      "streamDeliveryResources" => out.stream_delivery_resources = from_json_stream_delivery_resources(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_update_memory_output(v: UpdateMemoryOutput) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.memory {
-    fs.push(("memory", json_of_memory(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_update_memory_output(v: json.Value) -> UpdateMemoryOutput ! Str {
-  var out = UpdateMemoryOutput{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "memory" => out.memory = from_json_memory(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-fn json_of_update_oauth2_credential_provider_request(v: UpdateOauth2CredentialProviderRequest) -> json.Value {
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = v.name {
-    fs.push(("name", json.Value.Str(x)))
-  }
-  if let Some(x) = v.credential_provider_vendor {
-    fs.push(("credentialProviderVendor", json.Value.Str(x.value())))
-  }
-  if let Some(x) = v.oauth2_provider_config_input {
-    fs.push(("oauth2ProviderConfigInput", json_of_oauth2_provider_config_input(x)))
-  }
-  json.Value.Object(fs)
-}
-
-fn from_json_update_oauth2_credential_provider_request(v: json.Value) -> UpdateOauth2CredentialProviderRequest ! Str {
-  var out = UpdateOauth2CredentialProviderRequest{}
-  for (k, fv) in jsonv.fields(v)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "name" => out.name = jsonv.read_str(fv)?
-      "credentialProviderVendor" => out.credential_provider_vendor = CredentialProviderVendorType.from(jsonv.read_str(fv)?)
-      "oauth2ProviderConfigInput" => out.oauth2_provider_config_input = from_json_oauth2_provider_config_input(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
 }

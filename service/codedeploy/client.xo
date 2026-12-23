@@ -1226,6 +1226,9 @@ fn json_of_create_deployment_group_input(v: CreateDeploymentGroupInput) -> json.
   if let Some(x) = v.ec2_deployment_options {
     fs.push(("ec2DeploymentOptions", json_of_ec2_deployment_options(x)))
   }
+  if let Some(x) = v.deployment_queue {
+    fs.push(("deploymentQueue", json_of_deployment_queue(x)))
+  }
   if let Some(x) = v.termination_hook_enabled {
     fs.push(("terminationHookEnabled", json.Value.Bool(x)))
   }
@@ -1258,6 +1261,7 @@ fn from_json_create_deployment_group_input(v: json.Value) -> CreateDeploymentGro
       "onPremisesTagSet" => out.on_premises_tag_set = from_json_on_premises_tag_set(fv)?
       "tags" => out.tags = from_json_tag_list(fv)?
       "ec2DeploymentOptions" => out.ec2_deployment_options = from_json_ec2_deployment_options(fv)?
+      "deploymentQueue" => out.deployment_queue = from_json_deployment_queue(fv)?
       "terminationHookEnabled" => out.termination_hook_enabled = jsonv.read_bool(fv)?
       _ => {}
     }
@@ -1328,6 +1332,9 @@ fn json_of_create_deployment_input(v: CreateDeploymentInput) -> json.Value {
   if let Some(x) = v.ec2_deployment_options {
     fs.push(("ec2DeploymentOptions", json_of_ec2_deployment_options(x)))
   }
+  if let Some(x) = v.priority {
+    fs.push(("priority", json.Value.Str(x.value())))
+  }
   json.Value.Object(fs)
 }
 
@@ -1351,6 +1358,7 @@ fn from_json_create_deployment_input(v: json.Value) -> CreateDeploymentInput ! S
       "deploymentMode" => out.deployment_mode = DeploymentMode.from(jsonv.read_str(fv)?)
       "overrideAlarmConfiguration" => out.override_alarm_configuration = from_json_alarm_configuration(fv)?
       "ec2DeploymentOptions" => out.ec2_deployment_options = from_json_ec2_deployment_options(fv)?
+      "priority" => out.priority = DeploymentPriority.from(jsonv.read_str(fv)?)
       _ => {}
     }
   }
@@ -1879,6 +1887,9 @@ fn json_of_deployment_group_info(v: DeploymentGroupInfo) -> json.Value {
   if let Some(x) = v.ec2_deployment_options {
     fs.push(("ec2DeploymentOptions", json_of_ec2_deployment_options(x)))
   }
+  if let Some(x) = v.deployment_queue {
+    fs.push(("deploymentQueue", json_of_deployment_queue(x)))
+  }
   if let Some(x) = v.termination_hook_enabled {
     fs.push(("terminationHookEnabled", json.Value.Bool(x)))
   }
@@ -1915,6 +1926,7 @@ fn from_json_deployment_group_info(v: json.Value) -> DeploymentGroupInfo ! Str {
       "computePlatform" => out.compute_platform = ComputePlatform.from(jsonv.read_str(fv)?)
       "ecsServices" => out.ecs_services = from_json_ecs_service_list(fv)?
       "ec2DeploymentOptions" => out.ec2_deployment_options = from_json_ec2_deployment_options(fv)?
+      "deploymentQueue" => out.deployment_queue = from_json_deployment_queue(fv)?
       "terminationHookEnabled" => out.termination_hook_enabled = jsonv.read_bool(fv)?
       _ => {}
     }
@@ -2118,6 +2130,12 @@ fn json_of_deployment_info(v: DeploymentInfo) -> json.Value {
   if let Some(x) = v.ec2_deployment_options {
     fs.push(("ec2DeploymentOptions", json_of_ec2_deployment_options(x)))
   }
+  if let Some(x) = v.wait_info {
+    fs.push(("waitInfo", json_of_deployment_wait_info(x)))
+  }
+  if let Some(x) = v.priority {
+    fs.push(("priority", json.Value.Str(x.value())))
+  }
   json.Value.Object(fs)
 }
 
@@ -2160,6 +2178,8 @@ fn from_json_deployment_info(v: json.Value) -> DeploymentInfo ! Str {
       "relatedDeployments" => out.related_deployments = from_json_related_deployments(fv)?
       "overrideAlarmConfiguration" => out.override_alarm_configuration = from_json_alarm_configuration(fv)?
       "ec2DeploymentOptions" => out.ec2_deployment_options = from_json_ec2_deployment_options(fv)?
+      "waitInfo" => out.wait_info = from_json_deployment_wait_info(fv)?
+      "priority" => out.priority = DeploymentPriority.from(jsonv.read_str(fv)?)
       _ => {}
     }
   }
@@ -2268,6 +2288,28 @@ fn from_json_deployment_overview(v: json.Value) -> DeploymentOverview ! Str {
       "Failed" => out.failed = jsonv.read_int(fv)?
       "Skipped" => out.skipped = jsonv.read_int(fv)?
       "Ready" => out.ready = jsonv.read_int(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_deployment_queue(v: DeploymentQueue) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.status {
+    fs.push(("status", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_deployment_queue(v: json.Value) -> DeploymentQueue ! Str {
+  var out = DeploymentQueue{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "status" => out.status = DeploymentQueueStatus.from(jsonv.read_str(fv)?)
       _ => {}
     }
   }
@@ -2472,6 +2514,32 @@ fn from_json_deployment_target_list_size_exceeded_exception(v: json.Value) -> De
     }
     match k {
       "message" => out.message = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_deployment_wait_info(v: DeploymentWaitInfo) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.reason {
+    fs.push(("reason", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.waiting_behind_deployment_id {
+    fs.push(("waitingBehindDeploymentId", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_deployment_wait_info(v: json.Value) -> DeploymentWaitInfo ! Str {
+  var out = DeploymentWaitInfo{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "reason" => out.reason = DeploymentWaitReason.from(jsonv.read_str(fv)?)
+      "waitingBehindDeploymentId" => out.waiting_behind_deployment_id = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -7385,6 +7453,9 @@ fn json_of_update_deployment_group_input(v: UpdateDeploymentGroupInput) -> json.
   if let Some(x) = v.ec2_deployment_options {
     fs.push(("ec2DeploymentOptions", json_of_ec2_deployment_options(x)))
   }
+  if let Some(x) = v.deployment_queue {
+    fs.push(("deploymentQueue", json_of_deployment_queue(x)))
+  }
   if let Some(x) = v.termination_hook_enabled {
     fs.push(("terminationHookEnabled", json.Value.Bool(x)))
   }
@@ -7417,6 +7488,7 @@ fn from_json_update_deployment_group_input(v: json.Value) -> UpdateDeploymentGro
       "ecsServices" => out.ecs_services = from_json_ecs_service_list(fv)?
       "onPremisesTagSet" => out.on_premises_tag_set = from_json_on_premises_tag_set(fv)?
       "ec2DeploymentOptions" => out.ec2_deployment_options = from_json_ec2_deployment_options(fv)?
+      "deploymentQueue" => out.deployment_queue = from_json_deployment_queue(fv)?
       "terminationHookEnabled" => out.termination_hook_enabled = jsonv.read_bool(fv)?
       _ => {}
     }
@@ -10498,6 +10570,9 @@ pub fn serialize_create_deployment(ep: rest.Endpoint, input: CreateDeploymentInp
   if let Some(x) = input.ec2_deployment_options {
     fs.push(("ec2DeploymentOptions", json_of_ec2_deployment_options(x)))
   }
+  if let Some(x) = input.priority {
+    fs.push(("priority", json.Value.Str(x.value())))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/x-amz-json-1.1"))
   headers.push(("X-Amz-Target", "CodeDeploy_20141006.CreateDeployment"))
@@ -10973,6 +11048,9 @@ pub fn serialize_create_deployment_group(ep: rest.Endpoint, input: CreateDeploym
   }
   if let Some(x) = input.ec2_deployment_options {
     fs.push(("ec2DeploymentOptions", json_of_ec2_deployment_options(x)))
+  }
+  if let Some(x) = input.deployment_queue {
+    fs.push(("deploymentQueue", json_of_deployment_queue(x)))
   }
   if let Some(x) = input.termination_hook_enabled {
     fs.push(("terminationHookEnabled", json.Value.Bool(x)))
@@ -13106,74 +13184,4 @@ pub enum ListApplicationsErr {
   InvalidInput(msg: Str)
   /// The response is not what the protocol says.
   Deserialize(msg: Str)
-}
-
-pub fn (e: ListApplicationsErr) display() -> Str {
-  match e {
-    InvalidNextTokenException(x) => "InvalidNextTokenException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_list_applications_error(resp: http.Response) -> ListApplicationsErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InvalidNextTokenException" => match read_error_invalid_next_token_exception(resp, body) {
-      Ok(x) => return ListApplicationsErr.InvalidNextTokenException(x)
-      Err(msg) => return ListApplicationsErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  ListApplicationsErr.Api(restjson.api_error(resp, body))
-}
-
-/// Lists the applications registered with the user or Amazon Web Services
-/// account.
-pub fn (c: Client) list_applications(input: ListApplicationsInput) -> ListApplicationsOutput ! ListApplicationsErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_list_applications(c.params, input)) ?? e => return Err(ListApplicationsErr.InvalidInput(e))
-  var req = serialize_list_applications(ep, input, "") ?? e => return Err(ListApplicationsErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListApplicationsErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_list_applications_error(resp))
-  }
-  deserialize_list_applications(resp) ?? e => Err(ListApplicationsErr.Deserialize(e))
-}
-
-pub fn endpoint_params_list_deployment_configs(base: EndpointParameters, input: ListDeploymentConfigsInput) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of ListDeploymentConfigs.
-pub fn serialize_list_deployment_configs(ep: rest.Endpoint, input: ListDeploymentConfigsInput, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.next_token {
-    fs.push(("nextToken", json.Value.Str(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "CodeDeploy_20141006.ListDeploymentConfigs"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
 }

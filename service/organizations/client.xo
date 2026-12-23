@@ -124,6 +124,9 @@ fn json_of_accept_handshake_request(v: AcceptHandshakeRequest) -> json.Value {
   if let Some(x) = v.handshake_id {
     fs.push(("HandshakeId", json.Value.Str(x)))
   }
+  if let Some(x) = v.one_time_passcode {
+    fs.push(("OneTimePasscode", json.Value.Str(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -135,6 +138,7 @@ fn from_json_accept_handshake_request(v: json.Value) -> AcceptHandshakeRequest !
     }
     match k {
       "HandshakeId" => out.handshake_id = jsonv.read_str(fv)?
+      "OneTimePasscode" => out.one_time_passcode = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -3752,6 +3756,32 @@ fn from_json_move_account_request(v: json.Value) -> MoveAccountRequest ! Str {
   Ok(out)
 }
 
+fn json_of_one_time_passcode_resend_cooldown_exception(v: OneTimePasscodeResendCooldownException) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.message {
+    fs.push(("Message", json.Value.Str(x)))
+  }
+  if let Some(x) = v.next_passcode_available_at {
+    fs.push(("NextPasscodeAvailableAt", jsonv.time(x, "epoch-seconds")))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_one_time_passcode_resend_cooldown_exception(v: json.Value) -> OneTimePasscodeResendCooldownException ! Str {
+  var out = OneTimePasscodeResendCooldownException{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Message" => out.message = jsonv.read_str(fv)?
+      "NextPasscodeAvailableAt" => out.next_passcode_available_at = jsonv.read_time(fv, "epoch-seconds")?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_organization(v: Organization) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.id {
@@ -4430,6 +4460,50 @@ fn from_json_remove_account_from_organization_request(v: json.Value) -> RemoveAc
     }
     match k {
       "AccountId" => out.account_id = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_resend_one_time_passcode_request(v: ResendOneTimePasscodeRequest) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.resource_id {
+    fs.push(("ResourceId", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_resend_one_time_passcode_request(v: json.Value) -> ResendOneTimePasscodeRequest ! Str {
+  var out = ResendOneTimePasscodeRequest{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "ResourceId" => out.resource_id = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_resend_one_time_passcode_response(v: ResendOneTimePasscodeResponse) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.passcodes_remaining {
+    fs.push(("PasscodesRemaining", json.Value.Int(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_resend_one_time_passcode_response(v: json.Value) -> ResendOneTimePasscodeResponse ! Str {
+  var out = ResendOneTimePasscodeResponse{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "PasscodesRemaining" => out.passcodes_remaining = jsonv.read_int(fv)?
       _ => {}
     }
   }
@@ -5604,6 +5678,22 @@ fn read_error_master_cannot_leave_organization_exception(resp: http.Response, bo
   Ok(out)
 }
 
+fn read_error_one_time_passcode_resend_cooldown_exception(resp: http.Response, body: json.Value) -> OneTimePasscodeResendCooldownException ! Str {
+  let _ = (resp, body)
+  var out = OneTimePasscodeResendCooldownException{}
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Message" => out.message = jsonv.read_str(fv)?
+      "NextPasscodeAvailableAt" => out.next_passcode_available_at = jsonv.read_time(fv, "epoch-seconds")?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn read_error_organization_not_empty_exception(resp: http.Response, body: json.Value) -> OrganizationNotEmptyException ! Str {
   let _ = (resp, body)
   var out = OrganizationNotEmptyException{}
@@ -5920,6 +6010,9 @@ pub fn serialize_accept_handshake(ep: rest.Endpoint, input: AcceptHandshakeReque
   if let Some(x) = input.handshake_id {
     fs.push(("HandshakeId", json.Value.Str(x)))
   }
+  if let Some(x) = input.one_time_passcode {
+    fs.push(("OneTimePasscode", json.Value.Str(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/x-amz-json-1.1"))
   headers.push(("X-Amz-Target", "AWSOrganizationsV20161128.AcceptHandshake"))
@@ -6070,18 +6163,24 @@ pub fn deserialize_accept_handshake_error(resp: http.Response) -> AcceptHandshak
 /// account can accept the following handshakes : Invitation to join (
 /// INVITE ) Approve all features request ( ENABLE_ALL_FEATURES ) For more
 /// information, see Responding to invitations and Enabling all features in
-/// the Organizations User Guide . When a handshake is accepted,
-/// Organizations logs membership events in CloudTrail, available only in
-/// the management account's event history. If the account was standalone
-/// and joined a new organization, an AccountJoinedOrganization event is
-/// logged with joinedMethod:INVITED and joinedTime fields. If the account
-/// departed one organization and joined another, both an
-/// AccountDepartedOrganization event with departureMethod:LEFT and
-/// departureTime and an AccountJoinedOrganization event with
-/// joinedMethod:INVITED and joinedTime are logged in their respective
-/// management accounts. When a billing transfer ( TRANSFER_RESPONSIBILITY )
-/// handshake is accepted, Organizations publishes a
-/// ResponsibilityTransferAccepted service event to CloudTrail. Each
+/// the Organizations User Guide . Some invitation handshakes require a
+/// one-time passcode to join an organization. For these invitations, the
+/// handshake's Resources includes a VERIFICATION_METHOD entry with the
+/// value ONE_TIME_PASSCODE , and we send a one-time passcode to the primary
+/// email address of the invited account. To accept the invitation, specify
+/// the passcode in the OneTimePasscode parameter. A passcode is valid for
+/// 15 minutes. To get a new passcode, call ResendOneTimePasscode . When a
+/// handshake is accepted, Organizations logs membership events in
+/// CloudTrail, available only in the management account's event history. If
+/// the account was standalone and joined a new organization, an
+/// AccountJoinedOrganization event is logged with joinedMethod:INVITED and
+/// joinedTime fields. If the account departed one organization and joined
+/// another, both an AccountDepartedOrganization event with
+/// departureMethod:LEFT and departureTime and an AccountJoinedOrganization
+/// event with joinedMethod:INVITED and joinedTime are logged in their
+/// respective management accounts. When a billing transfer (
+/// TRANSFER_RESPONSIBILITY ) handshake is accepted, Organizations publishes
+/// a ResponsibilityTransferAccepted service event to CloudTrail. Each
 /// affected account receives this event, including upstream participants
 /// such as distributors in a chained transfer. For an example log entry,
 /// see Example log entries: AcceptResponsibilityTransfer in the
@@ -11870,73 +11969,4 @@ pub enum ListCreateAccountStatusErr {
   InvalidInput(msg: Str)
   /// The response is not what the protocol says.
   Deserialize(msg: Str)
-}
-
-pub fn (e: ListCreateAccountStatusErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    AWSOrganizationsNotInUseException(x) => "AWSOrganizationsNotInUseException: ${x:?}"
-    InvalidInputException(x) => "InvalidInputException: ${x:?}"
-    ServiceException(x) => "ServiceException: ${x:?}"
-    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
-    UnsupportedAPIEndpointException(x) => "UnsupportedAPIEndpointException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_list_create_account_status_error(resp: http.Response) -> ListCreateAccountStatusErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return ListCreateAccountStatusErr.AccessDeniedException(x)
-      Err(msg) => return ListCreateAccountStatusErr.Deserialize(msg)
-    }
-    "AWSOrganizationsNotInUseException" => match read_error_aws_organizations_not_in_use_exception(resp, body) {
-      Ok(x) => return ListCreateAccountStatusErr.AWSOrganizationsNotInUseException(x)
-      Err(msg) => return ListCreateAccountStatusErr.Deserialize(msg)
-    }
-    "InvalidInputException" => match read_error_invalid_input_exception(resp, body) {
-      Ok(x) => return ListCreateAccountStatusErr.InvalidInputException(x)
-      Err(msg) => return ListCreateAccountStatusErr.Deserialize(msg)
-    }
-    "ServiceException" => match read_error_service_exception(resp, body) {
-      Ok(x) => return ListCreateAccountStatusErr.ServiceException(x)
-      Err(msg) => return ListCreateAccountStatusErr.Deserialize(msg)
-    }
-    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
-      Ok(x) => return ListCreateAccountStatusErr.TooManyRequestsException(x)
-      Err(msg) => return ListCreateAccountStatusErr.Deserialize(msg)
-    }
-    "UnsupportedAPIEndpointException" => match read_error_unsupported_api_endpoint_exception(resp, body) {
-      Ok(x) => return ListCreateAccountStatusErr.UnsupportedAPIEndpointException(x)
-      Err(msg) => return ListCreateAccountStatusErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  ListCreateAccountStatusErr.Api(restjson.api_error(resp, body))
-}
-
-/// Lists the account creation requests that match the specified status that
-/// is currently being tracked for the organization. When calling List*
-/// operations, always check the NextToken response parameter value, even if
-/// you receive an empty result set. These operations can occasionally
-/// return an empty set of results even when more results are available.
-/// Continue making requests until NextToken returns null. A null NextToken
-/// value indicates that you have retrieved all available results. You can
-/// only call this operation from the management account or a member account
-/// that is a delegated administrator.
-pub fn (c: Client) list_create_account_status(input: ListCreateAccountStatusRequest) -> ListCreateAccountStatusResponse ! ListCreateAccountStatusErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_list_create_account_status(c.params, input)) ?? e => return Err(ListCreateAccountStatusErr.InvalidInput(e))
-  var req = serialize_list_create_account_status(ep, input, "") ?? e => return Err(ListCreateAccountStatusErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListCreateAccountStatusErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_list_create_account_status_error(resp))
-  }
-  deserialize_list_create_account_status(resp) ?? e => Err(ListCreateAccountStatusErr.Deserialize(e))
 }

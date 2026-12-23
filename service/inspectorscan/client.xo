@@ -157,6 +157,15 @@ fn json_of_scan_sbom_request(v: ScanSbomRequest) -> json.Value {
   if let Some(x) = v.output_format {
     fs.push(("outputFormat", json.Value.Str(x.value())))
   }
+  if let Some(x) = v.truncated {
+    fs.push(("truncated", json.Value.Bool(x)))
+  }
+  if let Some(x) = v.scan_duplicates {
+    fs.push(("scanDuplicates", json.Value.Bool(x)))
+  }
+  if let Some(x) = v.use_vendor_advisories {
+    fs.push(("useVendorAdvisories", json.Value.Bool(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -169,6 +178,9 @@ fn from_json_scan_sbom_request(v: json.Value) -> ScanSbomRequest ! Str {
     match k {
       "sbom" => out.sbom = fv
       "outputFormat" => out.output_format = OutputFormat.from(jsonv.read_str(fv)?)
+      "truncated" => out.truncated = jsonv.read_bool(fv)?
+      "scanDuplicates" => out.scan_duplicates = jsonv.read_bool(fv)?
+      "useVendorAdvisories" => out.use_vendor_advisories = jsonv.read_bool(fv)?
       _ => {}
     }
   }
@@ -382,6 +394,15 @@ pub fn serialize_scan_sbom(ep: rest.Endpoint, input: ScanSbomRequest, idempotenc
   if let Some(x) = input.output_format {
     fs.push(("outputFormat", json.Value.Str(x.value())))
   }
+  if let Some(x) = input.truncated {
+    fs.push(("truncated", json.Value.Bool(x)))
+  }
+  if let Some(x) = input.scan_duplicates {
+    fs.push(("scanDuplicates", json.Value.Bool(x)))
+  }
+  if let Some(x) = input.use_vendor_advisories {
+    fs.push(("useVendorAdvisories", json.Value.Bool(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/json"))
   if !body.is_empty() {
@@ -467,13 +488,17 @@ pub fn deserialize_scan_sbom_error(resp: http.Response) -> ScanSbomErr {
   ScanSbomErr.Api(restjson.api_error(resp, body))
 }
 
-/// Scans a provided CycloneDX 1.5 SBOM and reports on any vulnerabilities
-/// discovered in that SBOM. You can generate compatible SBOMs for your
-/// resources using the Amazon Inspector SBOM generator . The output of this
-/// action reports NVD and CVSS scores when NVD and CVSS scores are
-/// available. Because the output reports both scores, you might notice a
-/// discrepency between them. However, you can triage the severity of either
-/// score depending on the vendor of your choosing.
+/// Scans a provided CycloneDX 1.5 SBOM and reports on any discovered
+/// vulnerabilities. You can generate compatible SBOMs for resources using
+/// the Amazon Inspector SBOM generator . The output of this action reports
+/// NVD and CVSS scores when NVD and CVSS scores are available. Because the
+/// output reports both scores, you might notice a discrepency between them.
+/// However, you can triage the severity of either score depending on your
+/// chosen vendor. This action supports a maximum of 5,000 components per
+/// request and supports a maximum response size of 10MB (compressed or
+/// uncompressed). For information about the operating systems this API
+/// supports, see Supported operating systems: Amazon Inspector Scans in the
+/// Amazon Inspector User Guide .
 pub fn (c: Client) scan_sbom(input: ScanSbomRequest) -> ScanSbomResponse ! ScanSbomErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_scan_sbom(c.params, input)) ?? e => return Err(ScanSbomErr.InvalidInput(e))
   var req = serialize_scan_sbom(ep, input, "") ?? e => return Err(ScanSbomErr.InvalidInput(e))

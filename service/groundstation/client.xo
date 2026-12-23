@@ -1348,6 +1348,9 @@ fn json_of_dataflow_detail(v: DataflowDetail) -> json.Value {
   if let Some(x) = v.error_message {
     fs.push(("errorMessage", json.Value.Str(x)))
   }
+  if let Some(x) = v.dataflow_id {
+    fs.push(("dataflowId", json.Value.Str(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -1361,6 +1364,7 @@ fn from_json_dataflow_detail(v: json.Value) -> DataflowDetail ! Str {
       "source" => out.source = from_json_source(fv)?
       "destination" => out.destination = from_json_destination(fv)?
       "errorMessage" => out.error_message = jsonv.read_str(fv)?
+      "dataflowId" => out.dataflow_id = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -5531,6 +5535,9 @@ fn json_of_uplink_spectrum_config(v: UplinkSpectrumConfig) -> json.Value {
   if let Some(x) = v.polarization {
     fs.push(("polarization", json.Value.Str(x.value())))
   }
+  if let Some(x) = v.bandwidth {
+    fs.push(("bandwidth", json_of_frequency_bandwidth(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -5543,6 +5550,7 @@ fn from_json_uplink_spectrum_config(v: json.Value) -> UplinkSpectrumConfig ! Str
     match k {
       "centerFrequency" => out.center_frequency = from_json_frequency(fv)?
       "polarization" => out.polarization = Polarization.from(jsonv.read_str(fv)?)
+      "bandwidth" => out.bandwidth = from_json_frequency_bandwidth(fv)?
       _ => {}
     }
   }
@@ -5896,8 +5904,10 @@ pub fn deserialize_create_config_error(resp: http.Response) -> CreateConfigErr {
   CreateConfigErr.Api(restjson.api_error(resp, body))
 }
 
-/// Creates a Config with the specified configData parameters. Only one type
-/// of configData can be specified.
+/// Creates a Config with the specified configData parameters. If you omit
+/// bandwidth from an antennaUplinkConfig , AWS Ground Station uses an
+/// effective bandwidth of 15 MHz for provisioning. Only one type of
+/// configData can be specified.
 pub fn (c: Client) create_config(input: CreateConfigRequest) -> ConfigIdResponse ! CreateConfigErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_create_config(c.params, input)) ?? e => return Err(CreateConfigErr.InvalidInput(e))
   var req = serialize_create_config(ep, input, "") ?? e => return Err(CreateConfigErr.InvalidInput(e))

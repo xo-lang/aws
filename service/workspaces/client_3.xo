@@ -8,6 +8,176 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Lists the models that you can add to your account's model list, sorted
+/// by model ID. This operation is paginated. To get the next page, pass the
+/// NextToken from the previous response.
+pub fn (c: Client) list_supported_models(input: ListSupportedModelsRequest) -> ListSupportedModelsResult ! ListSupportedModelsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_supported_models(c.params, input)) ?? e => return Err(ListSupportedModelsErr.InvalidInput(e))
+  var req = serialize_list_supported_models(ep, input, "") ?? e => return Err(ListSupportedModelsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListSupportedModelsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_supported_models_error(resp))
+  }
+  deserialize_list_supported_models(resp) ?? e => Err(ListSupportedModelsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_workspace_enforced_policies(base: EndpointParameters, input: ListWorkspaceEnforcedPoliciesRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListWorkspaceEnforcedPolicies.
+pub fn serialize_list_workspace_enforced_policies(ep: rest.Endpoint, input: ListWorkspaceEnforcedPoliciesRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.owner {
+    fs.push(("Owner", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.max_results {
+    fs.push(("MaxResults", json.Value.Int(x)))
+  }
+  if let Some(x) = input.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "WorkspacesService.ListWorkspaceEnforcedPolicies"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_workspace_enforced_policies(resp: http.Response) -> ListWorkspaceEnforcedPoliciesResult ! Str {
+  var out = ListWorkspaceEnforcedPoliciesResult{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "PolicySummaries" => out.policy_summaries = from_json_workspace_enforced_policy_list_summary_page(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListWorkspaceEnforcedPolicies.
+pub enum ListWorkspaceEnforcedPoliciesErr {
+  AccessDeniedException(e: AccessDeniedException)
+  ThrottlingException(e: ThrottlingException)
+  ValidationException(e: ValidationException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListWorkspaceEnforcedPoliciesErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    ValidationException(x) => "ValidationException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_workspace_enforced_policies_error(resp: http.Response) -> ListWorkspaceEnforcedPoliciesErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return ListWorkspaceEnforcedPoliciesErr.AccessDeniedException(x)
+      Err(msg) => return ListWorkspaceEnforcedPoliciesErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return ListWorkspaceEnforcedPoliciesErr.ThrottlingException(x)
+      Err(msg) => return ListWorkspaceEnforcedPoliciesErr.Deserialize(msg)
+    }
+    "ValidationException" => match read_error_validation_exception(resp, body) {
+      Ok(x) => return ListWorkspaceEnforcedPoliciesErr.ValidationException(x)
+      Err(msg) => return ListWorkspaceEnforcedPoliciesErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListWorkspaceEnforcedPoliciesErr.Api(restjson.api_error(resp, body))
+}
+
+/// Lists the WorkSpace-enforced policies that you can use, including
+/// policies that Amazon owns. This operation is paginated. To get the next
+/// page, pass the NextToken from the previous response.
+pub fn (c: Client) list_workspace_enforced_policies(input: ListWorkspaceEnforcedPoliciesRequest) -> ListWorkspaceEnforcedPoliciesResult ! ListWorkspaceEnforcedPoliciesErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_workspace_enforced_policies(c.params, input)) ?? e => return Err(ListWorkspaceEnforcedPoliciesErr.InvalidInput(e))
+  var req = serialize_list_workspace_enforced_policies(ep, input, "") ?? e => return Err(ListWorkspaceEnforcedPoliciesErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListWorkspaceEnforcedPoliciesErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_workspace_enforced_policies_error(resp))
+  }
+  deserialize_list_workspace_enforced_policies(resp) ?? e => Err(ListWorkspaceEnforcedPoliciesErr.Deserialize(e))
+}
+
+pub fn endpoint_params_migrate_workspace(base: EndpointParameters, input: MigrateWorkspaceRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of MigrateWorkspace.
+pub fn serialize_migrate_workspace(ep: rest.Endpoint, input: MigrateWorkspaceRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.source_workspace_id {
+    fs.push(("SourceWorkspaceId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.bundle_id {
+    fs.push(("BundleId", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "WorkspacesService.MigrateWorkspace"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
 pub fn deserialize_migrate_workspace(resp: http.Response) -> MigrateWorkspaceResult ! Str {
   var out = MigrateWorkspaceResult{}
   let body = jsonv.parse_body(resp.body)?
@@ -1515,6 +1685,7 @@ pub fn deserialize_rebuild_workspaces(resp: http.Response) -> RebuildWorkspacesR
 
 /// The errors of RebuildWorkspaces.
 pub enum RebuildWorkspacesErr {
+  AccessDeniedException(e: AccessDeniedException)
   OperationNotSupportedException(e: OperationNotSupportedException)
   /// A service error the model does not list for this operation.
   Api(e: aws.ApiError)
@@ -1528,6 +1699,7 @@ pub enum RebuildWorkspacesErr {
 
 pub fn (e: RebuildWorkspacesErr) display() -> Str {
   match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
     OperationNotSupportedException(x) => "OperationNotSupportedException: ${x:?}"
     Api(x) => x.display()
     Send(x) => x.display()
@@ -1539,6 +1711,10 @@ pub fn (e: RebuildWorkspacesErr) display() -> Str {
 pub fn deserialize_rebuild_workspaces_error(resp: http.Response) -> RebuildWorkspacesErr {
   let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
   match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return RebuildWorkspacesErr.AccessDeniedException(x)
+      Err(msg) => return RebuildWorkspacesErr.Deserialize(msg)
+    }
     "OperationNotSupportedException" => match read_error_operation_not_supported_exception(resp, body) {
       Ok(x) => return RebuildWorkspacesErr.OperationNotSupportedException(x)
       Err(msg) => return RebuildWorkspacesErr.Deserialize(msg)
@@ -1891,6 +2067,9 @@ pub fn serialize_restore_workspace(ep: rest.Endpoint, input: RestoreWorkspaceReq
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = input.workspace_id {
     fs.push(("WorkspaceId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.selected_snapshot_timestamp {
+    fs.push(("SelectedSnapshotTimestamp", jsonv.time(x, "epoch-seconds")))
   }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/x-amz-json-1.1"))

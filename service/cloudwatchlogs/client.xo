@@ -524,6 +524,32 @@ fn from_json_anomaly_detectors(v: json.Value) -> List[AnomalyDetector] ! Str {
   Ok(out)
 }
 
+fn json_of_api_key_authentication(v: ApiKeyAuthentication) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.header_name {
+    fs.push(("headerName", json.Value.Str(x)))
+  }
+  if let Some(x) = v.secret_arn {
+    fs.push(("secretArn", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_api_key_authentication(v: json.Value) -> ApiKeyAuthentication ! Str {
+  var out = ApiKeyAuthentication{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "headerName" => out.header_name = jsonv.read_str(fv)?
+      "secretArn" => out.secret_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_associate_kms_key_request(v: AssociateKmsKeyRequest) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.log_group_name {
@@ -596,6 +622,28 @@ fn from_json_associate_source_to_s3_table_integration_response(v: json.Value) ->
     }
     match k {
       "identifier" => out.identifier = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_bearer_token_authentication(v: BearerTokenAuthentication) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.secret_arn {
+    fs.push(("secretArn", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_bearer_token_authentication(v: json.Value) -> BearerTokenAuthentication ! Str {
+  var out = BearerTokenAuthentication{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "secretArn" => out.secret_arn = jsonv.read_str(fv)?
       _ => {}
     }
   }
@@ -5680,6 +5728,72 @@ fn from_json_histogram(v: json.Value) -> Map[Str, Int] ! Str {
   Ok(out)
 }
 
+fn json_of_http_authentication(v: HttpAuthentication) -> json.Value {
+  match v {
+    ApiKey(x) => json.Value.Object([("apiKey", json_of_api_key_authentication(x))])
+    BearerToken(x) => json.Value.Object([("bearerToken", json_of_bearer_token_authentication(x))])
+    HttpBasic(x) => json.Value.Object([("httpBasic", json_of_http_basic_authentication(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_http_authentication(v: json.Value) -> HttpAuthentication ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "apiKey" => Ok(HttpAuthentication.ApiKey(from_json_api_key_authentication(fv)?))
+      "bearerToken" => Ok(HttpAuthentication.BearerToken(from_json_bearer_token_authentication(fv)?))
+      "httpBasic" => Ok(HttpAuthentication.HttpBasic(from_json_http_basic_authentication(fv)?))
+      _ => Ok(HttpAuthentication.Unknown(k))
+    }
+  }
+  Err("HttpAuthentication: no member set")
+}
+
+fn json_of_http_basic_authentication(v: HttpBasicAuthentication) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.username {
+    fs.push(("username", json.Value.Str(x)))
+  }
+  if let Some(x) = v.secret_arn {
+    fs.push(("secretArn", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_http_basic_authentication(v: json.Value) -> HttpBasicAuthentication ! Str {
+  var out = HttpBasicAuthentication{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "username" => out.username = jsonv.read_str(fv)?
+      "secretArn" => out.secret_arn = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_http_headers(v: Map[Str, Str]) -> json.Value {
+  json.Value.Object(v.entries().map(fn(e: (Str, Str)) -> (Str, json.Value) { (e.0, json.Value.Str(e.1)) }))
+}
+
+fn from_json_http_headers(v: json.Value) -> Map[Str, Str] ! Str {
+  var out: Map[Str, Str] = {}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      // a dense map skips nulls
+      continue
+    }
+    out.put(k, jsonv.read_str(fv)?)
+  }
+  Ok(out)
+}
+
 fn json_of_import(v: Import) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.import_id {
@@ -8302,6 +8416,48 @@ fn from_json_operation_aborted_exception(v: json.Value) -> OperationAbortedExcep
   Ok(out)
 }
 
+fn json_of_otlp_destination_configuration(v: OtlpDestinationConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.endpoint {
+    fs.push(("endpoint", json.Value.Str(x)))
+  }
+  if let Some(x) = v.logs_endpoint {
+    fs.push(("logsEndpoint", json.Value.Str(x)))
+  }
+  if let Some(x) = v.traces_endpoint {
+    fs.push(("tracesEndpoint", json.Value.Str(x)))
+  }
+  if let Some(x) = v.max_payload_size_in_bytes {
+    fs.push(("maxPayloadSizeInBytes", json.Value.Int(x)))
+  }
+  if let Some(x) = v.headers {
+    fs.push(("headers", json_of_http_headers(x)))
+  }
+  if let Some(x) = v.authentication {
+    fs.push(("authentication", json_of_http_authentication(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_otlp_destination_configuration(v: json.Value) -> OtlpDestinationConfiguration ! Str {
+  var out = OtlpDestinationConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "endpoint" => out.endpoint = jsonv.read_str(fv)?
+      "logsEndpoint" => out.logs_endpoint = jsonv.read_str(fv)?
+      "tracesEndpoint" => out.traces_endpoint = jsonv.read_str(fv)?
+      "maxPayloadSizeInBytes" => out.max_payload_size_in_bytes = jsonv.read_int(fv)?
+      "headers" => out.headers = from_json_http_headers(fv)?
+      "authentication" => out.authentication = from_json_http_authentication(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_output_formats(v: List[OutputFormat]) -> json.Value {
   json.Value.List(v.map(fn(x: OutputFormat) -> json.Value { json.Value.Str(x.value()) }))
 }
@@ -9665,6 +9821,9 @@ fn json_of_put_subscription_filter_request(v: PutSubscriptionFilterRequest) -> j
   if let Some(x) = v.emit_system_fields {
     fs.push(("emitSystemFields", json_of_emit_system_fields(x)))
   }
+  if let Some(x) = v.otlp_destination {
+    fs.push(("otlpDestination", json_of_otlp_destination_configuration(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -9684,6 +9843,7 @@ fn from_json_put_subscription_filter_request(v: json.Value) -> PutSubscriptionFi
       "applyOnTransformedLogs" => out.apply_on_transformed_logs = jsonv.read_bool(fv)?
       "fieldSelectionCriteria" => out.field_selection_criteria = jsonv.read_str(fv)?
       "emitSystemFields" => out.emit_system_fields = from_json_emit_system_fields(fv)?
+      "otlpDestination" => out.otlp_destination = from_json_otlp_destination_configuration(fv)?
       _ => {}
     }
   }
@@ -11124,6 +11284,9 @@ fn json_of_subscription_filter(v: SubscriptionFilter) -> json.Value {
   if let Some(x) = v.emit_system_fields {
     fs.push(("emitSystemFields", json_of_emit_system_fields(x)))
   }
+  if let Some(x) = v.otlp_destination {
+    fs.push(("otlpDestination", json_of_otlp_destination_configuration(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -11144,6 +11307,7 @@ fn from_json_subscription_filter(v: json.Value) -> SubscriptionFilter ! Str {
       "creationTime" => out.creation_time = jsonv.read_int(fv)?
       "fieldSelectionCriteria" => out.field_selection_criteria = jsonv.read_str(fv)?
       "emitSystemFields" => out.emit_system_fields = from_json_emit_system_fields(fv)?
+      "otlpDestination" => out.otlp_destination = from_json_otlp_destination_configuration(fv)?
       _ => {}
     }
   }
@@ -14295,155 +14459,4 @@ pub fn deserialize_create_log_stream_error(resp: http.Response) -> CreateLogStre
     _ => {}
   }
   CreateLogStreamErr.Api(restjson.api_error(resp, body))
-}
-
-/// Creates a log stream for the specified log group. A log stream is a
-/// sequence of log events that originate from a single source, such as an
-/// application instance or a resource that is being monitored. There is no
-/// limit on the number of log streams that you can create for a log group.
-/// There is a limit of 50 TPS on CreateLogStream operations, after which
-/// transactions are throttled. You must use the following guidelines when
-/// naming a log stream: Log stream names must be unique within the log
-/// group. Log stream names can be between 1 and 512 characters long. Don't
-/// use ':' (colon) or '*' (asterisk) characters.
-pub fn (c: Client) create_log_stream(input: CreateLogStreamRequest) -> () ! CreateLogStreamErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_create_log_stream(c.params, input)) ?? e => return Err(CreateLogStreamErr.InvalidInput(e))
-  var req = serialize_create_log_stream(ep, input, "") ?? e => return Err(CreateLogStreamErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(CreateLogStreamErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_create_log_stream_error(resp))
-  }
-  deserialize_create_log_stream(resp) ?? e => Err(CreateLogStreamErr.Deserialize(e))
-}
-
-pub fn endpoint_params_create_lookup_table(base: EndpointParameters, input: CreateLookupTableRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of CreateLookupTable.
-pub fn serialize_create_lookup_table(ep: rest.Endpoint, input: CreateLookupTableRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.lookup_table_name {
-    fs.push(("lookupTableName", json.Value.Str(x)))
-  }
-  if let Some(x) = input.description {
-    fs.push(("description", json.Value.Str(x)))
-  }
-  if let Some(x) = input.table_body {
-    fs.push(("tableBody", json.Value.Str(x)))
-  }
-  if let Some(x) = input.query_id {
-    fs.push(("queryId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.kms_key_id {
-    fs.push(("kmsKeyId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.tags {
-    fs.push(("tags", json_of_tags(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/x-amz-json-1.1"))
-  headers.push(("X-Amz-Target", "Logs_20140328.CreateLookupTable"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.rpc_path(ep.path),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_create_lookup_table(resp: http.Response) -> CreateLookupTableResponse ! Str {
-  var out = CreateLookupTableResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "lookupTableArn" => out.lookup_table_arn = jsonv.read_str(fv)?
-      "createdAt" => out.created_at = jsonv.read_int(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of CreateLookupTable.
-pub enum CreateLookupTableErr {
-  AccessDeniedException(e: AccessDeniedException)
-  InvalidParameterException(e: InvalidParameterException)
-  LimitExceededException(e: LimitExceededException)
-  ResourceAlreadyExistsException(e: ResourceAlreadyExistsException)
-  ServiceUnavailableException(e: ServiceUnavailableException)
-  ValidationException(e: ValidationException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: CreateLookupTableErr) display() -> Str {
-  match e {
-    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
-    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
-    LimitExceededException(x) => "LimitExceededException: ${x:?}"
-    ResourceAlreadyExistsException(x) => "ResourceAlreadyExistsException: ${x:?}"
-    ServiceUnavailableException(x) => "ServiceUnavailableException: ${x:?}"
-    ValidationException(x) => "ValidationException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_create_lookup_table_error(resp: http.Response) -> CreateLookupTableErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
-      Ok(x) => return CreateLookupTableErr.AccessDeniedException(x)
-      Err(msg) => return CreateLookupTableErr.Deserialize(msg)
-    }
-    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
-      Ok(x) => return CreateLookupTableErr.InvalidParameterException(x)
-      Err(msg) => return CreateLookupTableErr.Deserialize(msg)
-    }
-    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
-      Ok(x) => return CreateLookupTableErr.LimitExceededException(x)
-      Err(msg) => return CreateLookupTableErr.Deserialize(msg)
-    }
-    "ResourceAlreadyExistsException" => match read_error_resource_already_exists_exception(resp, body) {
-      Ok(x) => return CreateLookupTableErr.ResourceAlreadyExistsException(x)
-      Err(msg) => return CreateLookupTableErr.Deserialize(msg)
-    }
-    "ServiceUnavailableException" => match read_error_service_unavailable_exception(resp, body) {
-      Ok(x) => return CreateLookupTableErr.ServiceUnavailableException(x)
-      Err(msg) => return CreateLookupTableErr.Deserialize(msg)
-    }
-    "ValidationException" => match read_error_validation_exception(resp, body) {
-      Ok(x) => return CreateLookupTableErr.ValidationException(x)
-      Err(msg) => return CreateLookupTableErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  CreateLookupTableErr.Api(restjson.api_error(resp, body))
 }

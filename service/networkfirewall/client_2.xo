@@ -8,6 +8,76 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Retrieves the configuration and status of a container association.
+pub fn (c: Client) describe_container_association(input: DescribeContainerAssociationRequest) -> DescribeContainerAssociationResponse ! DescribeContainerAssociationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_describe_container_association(c.params, input)) ?? e => return Err(DescribeContainerAssociationErr.InvalidInput(e))
+  var req = serialize_describe_container_association(ep, input, "") ?? e => return Err(DescribeContainerAssociationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DescribeContainerAssociationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_describe_container_association_error(resp))
+  }
+  deserialize_describe_container_association(resp) ?? e => Err(DescribeContainerAssociationErr.Deserialize(e))
+}
+
+pub fn endpoint_params_describe_firewall(base: EndpointParameters, input: DescribeFirewallRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DescribeFirewall.
+pub fn serialize_describe_firewall(ep: rest.Endpoint, input: DescribeFirewallRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.firewall_name {
+    fs.push(("FirewallName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.firewall_arn {
+    fs.push(("FirewallArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.firewall_type {
+    fs.push(("FirewallType", json.Value.Str(x.value())))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.0"))
+  headers.push(("X-Amz-Target", "NetworkFirewall_20201112.DescribeFirewall"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_describe_firewall(resp: http.Response) -> DescribeFirewallResponse ! Str {
+  var out = DescribeFirewallResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "UpdateToken" => out.update_token = jsonv.read_str(fv)?
+      "Firewall" => out.firewall = from_json_firewall(fv)?
+      "FirewallStatus" => out.firewall_status = from_json_firewall_status(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 /// The errors of DescribeFirewall.
 pub enum DescribeFirewallErr {
   InternalServerError(e: InternalServerError)

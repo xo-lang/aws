@@ -8,6 +8,58 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Deletes a service function.
+pub fn (c: Client) delete_service_function(input: DeleteServiceFunctionRequest) -> DeleteServiceFunctionResponse ! DeleteServiceFunctionErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_delete_service_function(c.params, input)) ?? e => return Err(DeleteServiceFunctionErr.InvalidInput(e))
+  var req = serialize_delete_service_function(ep, input, "") ?? e => return Err(DeleteServiceFunctionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteServiceFunctionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_delete_service_function_error(resp))
+  }
+  deserialize_delete_service_function(resp) ?? e => Err(DeleteServiceFunctionErr.Deserialize(e))
+}
+
+pub fn endpoint_params_delete_service_function_resources(base: EndpointParameters, input: DeleteServiceFunctionResourcesRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of DeleteServiceFunctionResources.
+pub fn serialize_delete_service_function_resources(ep: rest.Endpoint, input: DeleteServiceFunctionResourcesRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.service_arn {
+    fs.push(("serviceArn", json.Value.Str(x)))
+  }
+  if let Some(x) = input.service_function_id {
+    fs.push(("serviceFunctionId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.resources {
+    fs.push(("resources", json_of_resource_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/v2/delete-service-function-resources"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
 pub fn deserialize_delete_service_function_resources(resp: http.Response) -> DeleteServiceFunctionResourcesResponse ! Str {
   var out = DeleteServiceFunctionResourcesResponse{}
   let body = jsonv.parse_body(resp.body)?

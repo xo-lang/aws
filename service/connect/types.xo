@@ -75,14 +75,44 @@ pub struct AdditionalEmailRecipients {
   pub cc_list: List[EmailRecipient]? = None
 }
 
-/// Configuration settings for after contact work (ACW) timeout.
+/// Configuration settings for after contact work (ACW). These settings
+/// specify whether ACW begins when a contact ends, and how long it lasts.
 pub struct AfterContactWorkConfig {
+  /// Specifies how after contact work (ACW) begins when a contact ends. ON
+  /// – ACW starts automatically when the contact ends. ACW ends when the
+  /// agent closes the contact. If AfterContactWorkTimeLimit is greater than
+  /// 0, ACW also ends when that limit elapses. OFF – ACW does not start.
+  /// The agent becomes available for the next contact when the contact ends,
+  /// and AfterContactWorkTimeLimit is not applied. ON_DEMAND – ACW does not
+  /// start automatically. The agent becomes available for the next contact,
+  /// but can request ACW for the contact that ended.
+  /// AfterContactWorkTimeLimit applies to ACW that the agent requests. If you
+  /// don't specify a mode, the default is ON .
+  pub after_contact_work_mode: AfterContactWorkMode? = None
   /// The after contact work (ACW) timeout duration in seconds. Minimum: 1
   /// second. Maximum: 2,000,000 seconds (24 days). For the CHAT channel, the
   /// maximum for a specific duration is 5,400 seconds (90 minutes); higher
   /// values end ACW after 90 minutes. For all channels, including chat, you
   /// can enter 0 for an indefinite amount of time, meaning agents must
-  /// manually choose to end ACW.
+  /// manually choose to end ACW. This value applies when AfterContactWorkMode
+  /// is ON , and to ACW that the agent requests when the mode is ON_DEMAND .
+  /// It is not applied when the mode is OFF . This parameter is optional. If
+  /// you omit it in an UpdateUserConfig request, the stored value is
+  /// unchanged. If you omit it in a CreateUser request, it is set to 0. Newer
+  /// Amazon Web Services SDK for Go v2, Rust, and Kotlin versions model this
+  /// parameter as optional. Upgrading to one of these versions can cause
+  /// compile errors in existing code. Amazon Web Services SDK for Go v2 –
+  /// The field type changes from int32 to *int32 . Set it with aws.Int32(n)
+  /// and read it with aws.ToInt32 . Amazon Web Services SDK for Rust – The
+  /// accessor returns Option instead of i32 . Builder calls are unchanged.
+  /// Handle the returned value, for example with unwrap_or(0) . Amazon Web
+  /// Services SDK for Kotlin – The property type changes from Int to Int? .
+  /// Assignments are unchanged. Handle the returned value, for example with
+  /// ?: 0 . The Amazon Web Services SDKs for Java, Python, JavaScript, and
+  /// .NET, and the Amazon Web Services CLI, are not affected. We recommend
+  /// that you set AfterContactWorkTimeLimit explicitly when you want a
+  /// specific value, including 0 for indefinite ACW time. Treat a missing
+  /// value in a response as not set.
   pub after_contact_work_time_limit: Int? = None
 }
 
@@ -99,6 +129,19 @@ pub struct AfterContactWorkConfigPerChannel {
   pub agent_first_callback_after_contact_work_config: AfterContactWorkConfig? = None
 }
 
+pub enum AfterContactWorkHandling: Str {
+  Enabled = "ENABLED"
+  Disabled = "DISABLED"
+  Unknown(value: Str)
+}
+
+pub enum AfterContactWorkMode: Str {
+  On = "ON"
+  Off = "OFF"
+  OnDemand = "ON_DEMAND"
+  Unknown(value: Str)
+}
+
 pub enum AgentAvailabilityTimer: Str {
   TimeSinceLastActivity = "TIME_SINCE_LAST_ACTIVITY"
   TimeSinceLastInbound = "TIME_SINCE_LAST_INBOUND"
@@ -109,6 +152,19 @@ pub enum AgentAvailabilityTimer: Str {
 pub struct AgentConfig {
   /// Information about traffic distributions.
   pub distributions: List[Distribution]? = None
+}
+
+/// Information about how after contact work (ACW) is handled for a contact.
+pub struct AgentContactHandlingConfig {
+  /// Specifies whether after contact work (ACW) is enabled for this contact.
+  /// ENABLED – The agent enters ACW when the contact ends. DISABLED – The
+  /// agent does not enter ACW when the contact ends. The agent becomes
+  /// available for the next contact. This value applies only when the ACW
+  /// mode of the agent is ON_DEMAND for the channel of the contact. If the
+  /// mode is ON_DEMAND and this value is not set, the agent does not enter
+  /// ACW. The AfterContactWorkTimeLimit value of the agent applies to ACW
+  /// that is enabled for this contact.
+  pub after_contact_work_handling: AfterContactWorkHandling? = None
 }
 
 /// Information about the contact associated to the user.
@@ -315,6 +371,15 @@ pub struct AgentsCriteria {
   pub agent_ids: List[Str]? = None
 }
 
+/// A cardinality reduction that reduces the related rows to a single row of
+/// named aggregate values.
+pub struct AggregateReduction {
+  /// The aggregates computed over the related rows. Beyond $EXISTS , the
+  /// metric can read only the aliases defined here from the related event
+  /// source. Each Alias must be unique within the list.
+  pub aggregates: List[EventAggregate]? = None
+}
+
 /// Information of the AI agent involved in the contact.
 pub struct AiAgentInfo {
   /// The use case or scenario for which the AI agent is involved in the
@@ -399,7 +464,7 @@ pub enum AnalyticsBooleanConditionComparison: Str {
 
 /// A condition on a boolean value.
 pub struct AnalyticsBooleanFilterCondition {
-  /// The filter key.
+  /// The filter key. Valid values: Q_CONNECT_ENABLED .
   pub key: Str? = None
   /// The comparison operator. Valid values: IS_TRUE | IS_FALSE .
   pub comparison: AnalyticsBooleanConditionComparison? = None
@@ -442,7 +507,28 @@ pub struct AnalyticsDashboardDefinition {
   pub template_version: Int? = None
   /// The data segments of the dashboard.
   pub data_segments: List[AnalyticsDataSegment]? = None
-  /// The filters that users viewing the dashboard can change.
+  /// The filters that users viewing the dashboard can change. Valid filter
+  /// options: AGENT | AGENT_STATUS | AI_AGENT_NAME | AI_AGENT_TYPE |
+  /// AI_PROMPT_TYPE | AI_TOOL_NAME | AI_USE_CASE | AGENT_HIERARCHY_LEVEL_ONE
+  /// | AGENT_HIERARCHY_LEVEL_TWO | AGENT_HIERARCHY_LEVEL_THREE |
+  /// AGENT_HIERARCHY_LEVEL_FOUR | AGENT_HIERARCHY_LEVEL_FIVE | ASSIGNED_USER
+  /// | BOT_ID | BOT_LOCALE | BOT_VERSION | CAMPAIGN |
+  /// CAMPAIGN_DELIVERY_EVENT_TYPE | CASE_STATUS | CASE_TEMPLATE_ARN | CHANNEL
+  /// | CONTACT_CATEGORY | CONTACT_STATE |
+  /// contact/segmentAttributes/connect:Subtype |
+  /// contact/segmentAttributes/connect:ValidationTestType |
+  /// contact/segmentAttributes/connect:WorkloadType | CURRENT_ACTIVE_SLOTS |
+  /// CURRENT_AGENT_ADHERENCE_STATUS | CURRENT_AGENT_SCHEDULED_ACTIVITY |
+  /// CURRENT_AGENT_ADHERENCE_STATUS_DURATION |
+  /// CURRENT_AGENT_SCHEDULE_ADHERENCE | CURRENT_SLOTS_ACTIVE |
+  /// DELIVERY_DISPOSITION | EMAIL_ADDRESS | EVALUATED_PARTICIPANT_ID |
+  /// EVALUATED_PARTICIPANT_TYPE | EVALUATION_FORM | EVALUATION_QUESTION |
+  /// EVALUATION_SECTION | EVALUATION_SOURCE | EVALUATOR_ID | FLOW_TYPE |
+  /// FLOWS_MODULE_RESOURCE_ID | FLOWS_RESOURCE_ID | INITIATING_FLOW |
+  /// LAST_UPDATED_USER | LIFETIME_VALUE | PERFORMED_BY_USER_ARN | PROFICIENCY
+  /// | Q_CONNECT_ENABLED | QUEUE | REPEAT_CALLER | ROUTING_PROFILE |
+  /// ROUTING_STEP_EXPRESSION | SLA_NAME | SLA_STATUS | TELEPHONE_NUMBER |
+  /// TEST_CASE | TEST_CASE_EXECUTION_RESULT |
   pub filter_options: List[AnalyticsFilterOption]? = None
   /// The filters applied to all widgets on the dashboard.
   pub filters: AnalyticsFilterSearchCriteria? = None
@@ -583,7 +669,28 @@ pub struct AnalyticsDashboardWidget {
   /// : The point on the x-axis. Can be set to {now} for when LAST_UPDATE is
   /// set for the type. Required: Yes Required: No
   pub presentation: Str? = None
-  /// The filters that users viewing an inline widget can change.
+  /// The filters that users viewing an inline widget can change. Valid filter
+  /// options: AGENT | AGENT_STATUS | AI_AGENT_NAME | AI_AGENT_TYPE |
+  /// AI_PROMPT_TYPE | AI_TOOL_NAME | AI_USE_CASE | AGENT_HIERARCHY_LEVEL_ONE
+  /// | AGENT_HIERARCHY_LEVEL_TWO | AGENT_HIERARCHY_LEVEL_THREE |
+  /// AGENT_HIERARCHY_LEVEL_FOUR | AGENT_HIERARCHY_LEVEL_FIVE | ASSIGNED_USER
+  /// | BOT_ID | BOT_LOCALE | BOT_VERSION | CAMPAIGN |
+  /// CAMPAIGN_DELIVERY_EVENT_TYPE | CASE_STATUS | CASE_TEMPLATE_ARN | CHANNEL
+  /// | CONTACT_CATEGORY | CONTACT_STATE |
+  /// contact/segmentAttributes/connect:Subtype |
+  /// contact/segmentAttributes/connect:ValidationTestType |
+  /// contact/segmentAttributes/connect:WorkloadType | CURRENT_ACTIVE_SLOTS |
+  /// CURRENT_AGENT_ADHERENCE_STATUS | CURRENT_AGENT_SCHEDULED_ACTIVITY |
+  /// CURRENT_AGENT_ADHERENCE_STATUS_DURATION |
+  /// CURRENT_AGENT_SCHEDULE_ADHERENCE | CURRENT_SLOTS_ACTIVE |
+  /// DELIVERY_DISPOSITION | EMAIL_ADDRESS | EVALUATED_PARTICIPANT_ID |
+  /// EVALUATED_PARTICIPANT_TYPE | EVALUATION_FORM | EVALUATION_QUESTION |
+  /// EVALUATION_SECTION | EVALUATION_SOURCE | EVALUATOR_ID | FLOW_TYPE |
+  /// FLOWS_MODULE_RESOURCE_ID | FLOWS_RESOURCE_ID | INITIATING_FLOW |
+  /// LAST_UPDATED_USER | LIFETIME_VALUE | PERFORMED_BY_USER_ARN | PROFICIENCY
+  /// | Q_CONNECT_ENABLED | QUEUE | REPEAT_CALLER | ROUTING_PROFILE |
+  /// ROUTING_STEP_EXPRESSION | SLA_NAME | SLA_STATUS | TELEPHONE_NUMBER |
+  /// TEST_CASE | TEST_CASE_EXECUTION_RESULT |
   pub filter_options: List[AnalyticsFilterOption]? = None
   /// The metric configuration of the widget. For an inline widget, this
   /// defines the metrics. For a linked widget, set only Overrides .
@@ -727,7 +834,9 @@ pub struct AnalyticsMetricExpressionComponent {
 
 /// A condition on a metric value.
 pub struct AnalyticsMetricFilterCondition {
-  /// The alias of the metric.
+  /// The alias of the metric. Valid metrics for filtering include:
+  /// CURRENT_ACTIVE_SLOTS | CURRENT_AGENT_ADHERENCE_STATUS_DURATION |
+  /// CURRENT_AGENT_SCHEDULE_ADHERENCE | CURRENT_SLOTS_ACTIVE .
   pub metric_alias: Str? = None
   /// The comparison operator. Valid values: LESSER | LESSER_OR_EQUAL |
   /// GREATER | GREATER_OR_EQUAL | EQUAL | NOT_APPLICABLE .
@@ -758,14 +867,15 @@ pub enum AnalyticsNumberConditionComparison: Str {
 
 /// A condition on a number value.
 pub struct AnalyticsNumberFilterCondition {
-  /// The filter key.
+  /// The filter key. Valid values are a predefined attribute key, followed by
+  /// a double colon and a value. An example is Language::English .
   pub key: Str? = None
   /// The comparison operator. Valid values: LESSER | LESSER_OR_EQUAL |
   /// GREATER | GREATER_OR_EQUAL | BETWEEN | EQUAL .
   pub comparison: AnalyticsNumberConditionComparison? = None
   /// The values to compare against.
   pub values: List[Float]? = None
-  /// The type of the filter key.
+  /// The type of the filter key. Valid values: PROFICIENCY .
   pub filter_key_type: Str? = None
   /// The unit of the values. Valid values: SECONDS | MINUTES | HOURS | DAYS .
   pub unit: AnalyticsWidgetUnit? = None
@@ -781,19 +891,41 @@ pub enum AnalyticsStringConditionComparison: Str {
 
 /// A condition on a string value.
 pub struct AnalyticsStringFilterCondition {
-  /// The filter key.
+  /// The filter key. Valid filter keys: AGENT | AGENT_STATUS | AI_AGENT_NAME
+  /// | AI_AGENT_TYPE | AI_PROMPT_TYPE | AI_TOOL_NAME | AI_USE_CASE |
+  /// AGENT_HIERARCHY_LEVEL_ONE | AGENT_HIERARCHY_LEVEL_TWO |
+  /// AGENT_HIERARCHY_LEVEL_THREE | AGENT_HIERARCHY_LEVEL_FOUR |
+  /// AGENT_HIERARCHY_LEVEL_FIVE | ASSIGNED_USER | BOT_ID | BOT_LOCALE |
+  /// BOT_VERSION | CAMPAIGN | CAMPAIGN_DELIVERY_EVENT_TYPE | CASE_STATUS |
+  /// CASE_TEMPLATE_ARN | CHANNEL | CONTACT_CATEGORY | CONTACT_STATE |
+  /// contact/segmentAttributes/connect:Subtype |
+  /// contact/segmentAttributes/connect:ValidationTestType |
+  /// contact/segmentAttributes/connect:WorkloadType |
+  /// CURRENT_AGENT_ADHERENCE_STATUS | CURRENT_AGENT_SCHEDULED_ACTIVITY |
+  /// DELIVERY_DISPOSITION | EMAIL_ADDRESS | EVALUATED_PARTICIPANT_ID |
+  /// EVALUATED_PARTICIPANT_TYPE | EVALUATION_FORM | EVALUATION_QUESTION |
+  /// EVALUATION_SECTION | EVALUATION_SOURCE | EVALUATOR_ID | FLOW_TYPE |
+  /// FLOWS_MODULE_RESOURCE_ID | FLOWS_RESOURCE_ID | INITIATING_FLOW |
+  /// LAST_UPDATED_USER | LIFETIME_VALUE | PERFORMED_BY_USER_ARN | QUEUE |
+  /// REPEAT_CALLER | ROUTING_PROFILE | ROUTING_STEP_EXPRESSION | SLA_NAME |
+  /// SLA_STATUS | TELEPHONE_NUMBER | TEST_CASE | TEST_CASE_EXECUTION_RESULT |
+  /// Other valid values include user defined predefined attribute keys that
+  /// have been enabled to be used for analytics.
   pub key: Str? = None
   /// The comparison operator. Valid values: MATCHES_ANY | NOT_EXISTS .
   pub comparison: AnalyticsStringConditionComparison? = None
   /// The values to compare against.
   pub values: List[Str]? = None
-  /// The type of the filter key.
+  /// The type of the filter key. Valid values: PROFICIENCY .
   pub filter_key_type: Str? = None
 }
 
 /// A condition on resource tags.
 pub struct AnalyticsTagFilterCondition {
-  /// The resource type that the tags belong to.
+  /// The resource type that the tags belong to. Valid resource types: AGENT |
+  /// CONTACT_CATEGORY | EVALUATION_FORM | EVALUATOR_ID | FLOWS_RESOURCE_ID |
+  /// FLOWS_MODULE_RESOURCE_ID | INITIATING_FLOW | QUEUE | ROUTING_PROFILE |
+  /// TEST_CASE |
   pub resource_type: Str? = None
   /// The tags to match.
   pub values: List[AnalyticsTagFilterValue]? = None
@@ -936,7 +1068,10 @@ pub struct AnalyticsWidgetMetricConfiguration {
   pub sort_order: AnalyticsWidgetSortOrder? = None
   /// The filters applied to the widget data.
   pub filters: AnalyticsFilterSearchCriteria? = None
-  /// The default resource type of the widget.
+  /// The default resource type of the widget. Valid resource types: AGENT |
+  /// CONTACT_CATEGORY | EVALUATION_FORM | EVALUATOR_ID | FLOWS_RESOURCE_ID |
+  /// FLOWS_MODULE_RESOURCE_ID | INITIATING_FLOW | QUEUE | ROUTING_PROFILE |
+  /// TEST_CASE |
   pub default_resource_type: Str? = None
 }
 
@@ -2122,6 +2257,17 @@ pub struct CalculationComponent {
   pub alias: Str? = None
   /// The name of an AWS-managed metric used in this calculation component
   /// (for example, CONTACTS_HANDLED ). Mutually exclusive with MetricId .
+  /// When the metric has RelatedEventSources , every component must use
+  /// MetricName , not MetricId , in one of these forms: The name of an
+  /// AWS-managed metric of the primary event source, such as FLOW_DURATION_MS
+  /// , reads that metric. . reads an AWS-managed metric of a related event
+  /// source that has a TO_ONE relationship or uses SingleEventSelection , for
+  /// example CONTACT.CONTACTS_HANDLED . . reads an aggregate Alias of a
+  /// related event source that uses AggregateReduction . .$COUNT returns the
+  /// number of related rows of a related event source that has a TO_MANY
+  /// relationship and no RelationshipCardinalityReduction . A bare $COUNT
+  /// isn't supported. .$EXISTS is valid only as a metric filter key, not as a
+  /// component.
   pub metric_name: Str? = None
   /// The ARN of an AWS-managed metric used in this calculation component.
   /// Mutually exclusive with MetricName .
@@ -2653,6 +2799,11 @@ pub struct Contact {
   /// If one or more voicemails were recorded for the contact, this contains
   /// information about the voicemails.
   pub voicemail_info: VoicemailInfo? = None
+  /// Information about how after contact work (ACW) is handled for the
+  /// contact. This value is present only when it was set for the contact.
+  /// This value reports the setting that was requested for the contact. It
+  /// does not report whether the agent entered ACW.
+  pub agent_contact_handling_config: AgentContactHandlingConfig? = None
 }
 
 /// A structure that defines search criteria for contacts using analysis
@@ -3531,7 +3682,28 @@ pub struct CreateAnalyticsDashboardRequest {
   pub data_segments: List[AnalyticsDataSegment]? = None
   /// The filters applied to all widgets on the dashboard.
   pub filters: AnalyticsFilterSearchCriteria? = None
-  /// The filters that users viewing the dashboard can change.
+  /// The filters that users viewing the dashboard can change. Valid filter
+  /// options: AGENT | AGENT_STATUS | AI_AGENT_NAME | AI_AGENT_TYPE |
+  /// AI_PROMPT_TYPE | AI_TOOL_NAME | AI_USE_CASE | AGENT_HIERARCHY_LEVEL_ONE
+  /// | AGENT_HIERARCHY_LEVEL_TWO | AGENT_HIERARCHY_LEVEL_THREE |
+  /// AGENT_HIERARCHY_LEVEL_FOUR | AGENT_HIERARCHY_LEVEL_FIVE | ASSIGNED_USER
+  /// | BOT_ID | BOT_LOCALE | BOT_VERSION | CAMPAIGN |
+  /// CAMPAIGN_DELIVERY_EVENT_TYPE | CASE_STATUS | CASE_TEMPLATE_ARN | CHANNEL
+  /// | CONTACT_CATEGORY | CONTACT_STATE |
+  /// contact/segmentAttributes/connect:Subtype |
+  /// contact/segmentAttributes/connect:ValidationTestType |
+  /// contact/segmentAttributes/connect:WorkloadType | CURRENT_ACTIVE_SLOTS |
+  /// CURRENT_AGENT_ADHERENCE_STATUS | CURRENT_AGENT_SCHEDULED_ACTIVITY |
+  /// CURRENT_AGENT_ADHERENCE_STATUS_DURATION |
+  /// CURRENT_AGENT_SCHEDULE_ADHERENCE | CURRENT_SLOTS_ACTIVE |
+  /// DELIVERY_DISPOSITION | EMAIL_ADDRESS | EVALUATED_PARTICIPANT_ID |
+  /// EVALUATED_PARTICIPANT_TYPE | EVALUATION_FORM | EVALUATION_QUESTION |
+  /// EVALUATION_SECTION | EVALUATION_SOURCE | EVALUATOR_ID | FLOW_TYPE |
+  /// FLOWS_MODULE_RESOURCE_ID | FLOWS_RESOURCE_ID | INITIATING_FLOW |
+  /// LAST_UPDATED_USER | LIFETIME_VALUE | PERFORMED_BY_USER_ARN | PROFICIENCY
+  /// | Q_CONNECT_ENABLED | QUEUE | REPEAT_CALLER | ROUTING_PROFILE |
+  /// ROUTING_STEP_EXPRESSION | SLA_NAME | SLA_STATUS | TELEPHONE_NUMBER |
+  /// TEST_CASE | TEST_CASE_EXECUTION_RESULT |
   pub filter_options: List[AnalyticsFilterOption]? = None
   /// The template type that the dashboard is created from.
   pub template_type: Str? = None
@@ -4202,6 +4374,23 @@ pub struct CreateMetricRequest {
   /// available for use in dashboards and reports, or SAVED to keep it in
   /// draft state.
   pub status: MetricStatus? = None
+  /// The related event sources that the metric joins onto its primary event
+  /// source. Each related event source adds data to the metric. Calculation
+  /// components and metric filters refer to that data with the related event
+  /// source's Alias as a prefix. A metric can use at most three related event
+  /// sources, and each related event source can be at most two relationships
+  /// away from the primary event source. If you omit this field, the metric
+  /// uses only its primary event source. When you provide related event
+  /// sources, each calculation component must name its metric with MetricName
+  /// , not MetricId .
+  pub related_event_sources: List[RelatedEventSource]? = None
+  /// The event source whose rows the metric computes values for. Valid
+  /// values: contact_record , contact_evaluation_record , and
+  /// contact_flow_events . You must provide it if RelatedEventSources is
+  /// non-empty, and you can't provide it otherwise. If you omit it, Amazon
+  /// Connect infers the primary event source from the first calculation
+  /// component.
+  pub primary_event_source: Str? = None
   /// A unique, case-sensitive identifier that you provide to ensure the
   /// idempotency of the request. If not provided, the Amazon Web Services SDK
   /// populates this field. For more information about idempotency, see Making
@@ -6248,9 +6437,9 @@ pub struct DescribeMetricRequest {
   /// The identifier of the Connect Customer instance. You can find the
   /// instance ID in the Amazon Resource Name (ARN) of the instance.
   pub instance_id: Str? = None
-  /// The identifier of the metric to describe. Adding the $SAVED qualifier
-  /// will describe the saved version of the metric. Adding $LATEST or
-  /// omitting a qualifier will describe the published version.
+  /// The identifier of the metric to describe. Add the $SAVED qualifier to
+  /// describe the saved version of the metric. Add the $LATEST qualifier or
+  /// omit a qualifier to describe the published version.
   pub metric_id: Str? = None
 }
 
@@ -8487,10 +8676,35 @@ pub enum EvaluatorUserUnion {
   Unknown(tag: Str)
 }
 
+/// A named aggregate computed over the rows of a related event source.
+pub struct EventAggregate {
+  /// The name of the AWS-managed metric on the related event source to
+  /// aggregate, specified without an Alias prefix. Stat must be one of the
+  /// metric's SupportedStats .
+  pub metric_name: Str? = None
+  /// The alias for the aggregated value, which must be unique within this
+  /// related event source. The aggregated value is exposed as a named
+  /// attribute qualified by the related event source's Alias , for example .
+  /// .
+  pub alias: Str? = None
+  /// The aggregate statistic to apply. Valid values: SUM | AVG | MIN | MAX .
+  pub stat: Str? = None
+}
+
 /// The EventBridge action definition.
 pub struct EventBridgeActionDefinition {
   /// The name.
   pub name: Str? = None
+}
+
+/// The position of a related row within a SingleEventSelection . Valid
+/// values: FIRST | LAST . FIRST is the row with the lowest position value,
+/// such as the earliest timestamp. LAST is the row with the highest
+/// position value, such as the latest timestamp.
+pub enum EventPosition: Str {
+  First = "FIRST"
+  Last = "LAST"
+  Unknown(value: Str)
 }
 
 pub enum EventSourceName: Str {
@@ -9270,30 +9484,42 @@ pub struct GetMetricDataV2Request {
   /// time must be before the end time timestamp. The start and end time
   /// depends on the IntervalPeriod selected. By default the time range
   /// between start and end time is 35 days. Historical metrics are available
-  /// for 3 months.
+  /// for 3 months. Required unless you specify SnapshotTimes .
   pub start_time: Time? = None
   /// The timestamp, in UNIX Epoch time format, at which to end the reporting
   /// interval for the retrieval of historical metrics data. The time must be
   /// later than the start time timestamp. It cannot be later than the current
-  /// timestamp.
+  /// timestamp. Required unless you specify SnapshotTimes .
   pub end_time: Time? = None
-  /// The interval period and timezone to apply to returned metrics.
-  /// IntervalPeriod : An aggregated grouping applied to request metrics.
-  /// Valid IntervalPeriod values are: FIFTEEN_MIN | THIRTY_MIN | HOUR | DAY |
-  /// WEEK | TOTAL . For example, if IntervalPeriod is selected THIRTY_MIN ,
-  /// StartTime and EndTime differs by 1 day, then Connect Customer returns 48
-  /// results in the response. Each result is aggregated by the THIRTY_MIN
-  /// period. By default Connect Customer aggregates results based on the
-  /// TOTAL interval period. The following list describes restrictions on
-  /// StartTime and EndTime based on which IntervalPeriod is requested.
-  /// FIFTEEN_MIN : The difference between StartTime and EndTime must be less
-  /// than 3 days. THIRTY_MIN : The difference between StartTime and EndTime
-  /// must be less than 3 days. HOUR : The difference between StartTime and
-  /// EndTime must be less than 3 days. DAY : The difference between StartTime
-  /// and EndTime must be less than 35 days. WEEK : The difference between
-  /// StartTime and EndTime must be less than 35 days. TOTAL : The difference
-  /// between StartTime and EndTime must be less than 35 days. TimeZone : The
-  /// timezone applied to requested metrics.
+  /// A list of timestamps, in UNIX Epoch time format, at which to return the
+  /// value of each metric. Specify SnapshotTimes instead of StartTime ,
+  /// EndTime , and Interval . The list must contain 1 to 100 timestamps. A
+  /// timestamp cannot be in the future, and the earliest timestamp must be
+  /// within the last 30 days. Duplicate timestamps are removed. The response
+  /// contains one result for each timestamp, and each result has a
+  /// MetricResultType of SNAPSHOT . The following metrics support
+  /// SnapshotTimes : CONTACTS_IN_QUEUE_OBSERVED ,
+  /// CONTACTS_CONNECTED_TO_AGENT_OBSERVED , and CONTACTS_ON_PAUSE_OBSERVED .
+  /// A request that includes any other metric returns an error.
+  pub snapshot_times: List[Time]? = None
+  /// The interval period and timezone to apply to returned metrics. You
+  /// cannot specify Interval with SnapshotTimes . IntervalPeriod : An
+  /// aggregated grouping applied to request metrics. Valid IntervalPeriod
+  /// values are: FIFTEEN_MIN | THIRTY_MIN | HOUR | DAY | WEEK | TOTAL . For
+  /// example, if IntervalPeriod is selected THIRTY_MIN , StartTime and
+  /// EndTime differs by 1 day, then Connect Customer returns 48 results in
+  /// the response. Each result is aggregated by the THIRTY_MIN period. By
+  /// default Connect Customer aggregates results based on the TOTAL interval
+  /// period. The following list describes restrictions on StartTime and
+  /// EndTime based on which IntervalPeriod is requested. FIFTEEN_MIN : The
+  /// difference between StartTime and EndTime must be less than 3 days.
+  /// THIRTY_MIN : The difference between StartTime and EndTime must be less
+  /// than 3 days. HOUR : The difference between StartTime and EndTime must be
+  /// less than 3 days. DAY : The difference between StartTime and EndTime
+  /// must be less than 35 days. WEEK : The difference between StartTime and
+  /// EndTime must be less than 35 days. TOTAL : The difference between
+  /// StartTime and EndTime must be less than 35 days. TimeZone : The timezone
+  /// applied to requested metrics.
   pub interval: IntervalDetails? = None
   /// Filtering is an operation that selects records that match a set of
   /// specified criteria. By narrowing the dataset before aggregation, filters
@@ -9471,13 +9697,16 @@ pub struct GetMetricDataV2Request {
   /// CASE_TEMPLATE_ARN, CASE_STATUS UI name: Average contacts per case
   /// AVG_CASE_RESOLUTION_TIME Unit: Seconds Required filter key:
   /// CASE_TEMPLATE_ARN Valid groupings and filters: CASE_TEMPLATE_ARN,
-  /// CASE_STATUS UI name: Average case resolution time AVG_CONTACT_DURATION
-  /// Unit: Seconds Valid groupings and filters: Queue, Channel, Routing
-  /// Profile, Agent, Agent Hierarchy, Feature,
-  /// contact/segmentAttributes/connect:Subtype, Q in Connect UI name: Average
-  /// contact duration Feature is a valid filter but not a valid grouping.
-  /// AVG_CONTACT_FIRST_RESPONSE_TIME_AGENT Unit: Seconds Valid groupings and
-  /// filters: Agent, Agent Hierarchy, Channel,
+  /// CASE_STATUS UI name: Average case resolution time
+  /// AVG_CONNECTED_TO_AGENT_TIME_OBSERVED Unit: Seconds Valid groupings and
+  /// filters: Queue, Channel, Routing Profile, Agent,
+  /// contact/segmentAttributes/connect:Subtype UI name: Average connected to
+  /// agent time (observed) AVG_CONTACT_DURATION Unit: Seconds Valid groupings
+  /// and filters: Queue, Channel, Routing Profile, Agent, Agent Hierarchy,
+  /// Feature, contact/segmentAttributes/connect:Subtype, Q in Connect UI
+  /// name: Average contact duration Feature is a valid filter but not a valid
+  /// grouping. AVG_CONTACT_FIRST_RESPONSE_TIME_AGENT Unit: Seconds Valid
+  /// groupings and filters: Agent, Agent Hierarchy, Channel,
   /// contact/segmentAttributes/connect:Subtype, Disconnect Reason, Feature,
   /// RoutingStepExpression, Initiation method, Routing Profile, Queue, Q in
   /// Connect UI name: Agent average contact first response wait time
@@ -9692,7 +9921,13 @@ pub struct GetMetricDataV2Request {
   /// analytics. Unit: Seconds Valid groupings and filters: Queue, Channel,
   /// Routing Profile, Agent, Agent Hierarchy,
   /// contact/segmentAttributes/connect:Subtype, Q in Connect UI name: Average
-  /// non-talk time AVG_QUEUE_ANSWER_TIME Unit: Seconds Valid groupings and
+  /// non-talk time AVG_PAUSE_TIME_OBSERVED Unit: Seconds Valid groupings and
+  /// filters: Queue, Channel, Routing Profile, Agent,
+  /// contact/segmentAttributes/connect:Subtype UI name: Average pause time
+  /// (observed) AVG_QUEUE_TIME_OBSERVED Unit: Seconds Valid groupings and
+  /// filters: Queue, Channel, Routing Profile, Agent,
+  /// contact/segmentAttributes/connect:Subtype UI name: Average queue time
+  /// (observed) AVG_QUEUE_ANSWER_TIME Unit: Seconds Valid groupings and
   /// filters: Queue, Channel, Routing Profile, Feature,
   /// contact/segmentAttributes/connect:Subtype, Q in Connect UI name: Average
   /// queue answer time Valid metric level filters: INITIATION_METHOD ,
@@ -9786,22 +10021,45 @@ pub struct GetMetricDataV2Request {
   /// Channel, Routing Profile, Feature,
   /// contact/segmentAttributes/connect:Subtype, Q in Connect UI name:
   /// Contacts created Feature is a valid filter but not a valid grouping.
-  /// CONTACTS_HANDLED Unit: Count Valid metric filter key: INITIATION_METHOD
-  /// , DISCONNECT_REASON Valid groupings and filters: Queue, Channel, Routing
-  /// Profile, Agent, Agent Hierarchy, Feature,
-  /// contact/segmentAttributes/connect:Subtype, RoutingStepExpression, Q in
-  /// Connect UI name: Contacts handled Feature is a valid filter but not a
-  /// valid grouping. CONTACTS_HANDLED_BY_CONNECTED_TO_AGENT Unit: Count Valid
-  /// metric filter key: INITIATION_METHOD Valid groupings and filters: Queue,
-  /// Channel, Agent, Agent Hierarchy,
-  /// contact/segmentAttributes/connect:Subtype, Q in Connect UI name:
-  /// Contacts handled (connected to agent timestamp) CONTACTS_HOLD_ABANDONS
-  /// Unit: Count Valid groupings and filters: Queue, Channel, Routing
-  /// Profile, Agent, Agent Hierarchy,
-  /// contact/segmentAttributes/connect:Subtype, Q in Connect UI name:
-  /// Contacts hold disconnect CONTACTS_ON_HOLD_AGENT_DISCONNECT Unit: Count
+  /// CONTACTS_CONNECTED_TO_AGENT_OBSERVED Unit: Count Supports SnapshotTimes
+  /// . A request with SnapshotTimes returns the number of contacts connected
+  /// to an agent at each timestamp. Valid groupings and filters: Queue,
+  /// Channel, Routing Profile, Agent,
+  /// contact/segmentAttributes/connect:Subtype UI name: Contacts connected to
+  /// agent (observed) CONTACTS_DEFERRED_SERVICE_LEVEL_OBSERVED Unit: Percent
+  /// Threshold: For ThresholdValue , enter any whole number from 1 to 604800
+  /// (inclusive), in seconds. For Comparison , you can use LT (for "Less
+  /// than") or LTE (for "Less than equal"). Valid groupings and filters:
+  /// Queue, Channel, Routing Profile, Agent,
+  /// contact/segmentAttributes/connect:Subtype UI name: Contacts deferred
+  /// service level (observed) CONTACTS_HANDLED Unit: Count Valid metric
+  /// filter key: INITIATION_METHOD , DISCONNECT_REASON Valid groupings and
+  /// filters: Queue, Channel, Routing Profile, Agent, Agent Hierarchy,
+  /// Feature, contact/segmentAttributes/connect:Subtype,
+  /// RoutingStepExpression, Q in Connect UI name: Contacts handled Feature is
+  /// a valid filter but not a valid grouping.
+  /// CONTACTS_HANDLED_BY_CONNECTED_TO_AGENT Unit: Count Valid metric filter
+  /// key: INITIATION_METHOD Valid groupings and filters: Queue, Channel,
+  /// Agent, Agent Hierarchy, contact/segmentAttributes/connect:Subtype, Q in
+  /// Connect UI name: Contacts handled (connected to agent timestamp)
+  /// CONTACTS_INITIATED_OBSERVED Unit: Count Valid groupings and filters:
+  /// Queue, Channel, Routing Profile, Agent,
+  /// contact/segmentAttributes/connect:Subtype UI name: Contacts initiated
+  /// (observed) CONTACTS_IN_QUEUE_OBSERVED Unit: Count Supports SnapshotTimes
+  /// . A request with SnapshotTimes returns the number of contacts in queue
+  /// at each timestamp. Valid groupings and filters: Queue, Channel, Routing
+  /// Profile, Agent, contact/segmentAttributes/connect:Subtype UI name:
+  /// Contacts in queue (observed) CONTACTS_HOLD_ABANDONS Unit: Count Valid
+  /// groupings and filters: Queue, Channel, Routing Profile, Agent, Agent
+  /// Hierarchy, contact/segmentAttributes/connect:Subtype, Q in Connect UI
+  /// name: Contacts hold disconnect CONTACTS_ON_PAUSE_OBSERVED Unit: Count
+  /// Applies to tasks only. Supports SnapshotTimes . A request with
+  /// SnapshotTimes returns the number of contacts on pause at each timestamp.
   /// Valid groupings and filters: Queue, Channel, Routing Profile, Agent,
-  /// Agent Hierarchy, Q in Connect UI name: Contacts hold agent disconnect
+  /// contact/segmentAttributes/connect:Subtype UI name: Contacts on pause
+  /// (observed) CONTACTS_ON_HOLD_AGENT_DISCONNECT Unit: Count Valid groupings
+  /// and filters: Queue, Channel, Routing Profile, Agent, Agent Hierarchy, Q
+  /// in Connect UI name: Contacts hold agent disconnect
   /// CONTACTS_ON_HOLD_CUSTOMER_DISCONNECT Unit: Count Valid groupings and
   /// filters: Queue, Channel, Routing Profile, Agent, Agent Hierarchy, Q in
   /// Connect UI name: Contacts hold customer disconnect CONTACTS_PUT_ON_HOLD
@@ -10191,192 +10449,4 @@ pub struct GetMetricDataV2Request {
   pub next_token: Str? = None
   /// The maximum number of results to return per page.
   pub max_results: Int? = None
-}
-
-pub struct GetMetricDataV2Response {
-  /// If there are additional results, this is the token for the next set of
-  /// results.
-  pub next_token: Str? = None
-  /// Information about the metrics requested in the API request If no
-  /// grouping is specified, a summary of metric data is returned.
-  pub metric_results: List[MetricResultV2]? = None
-}
-
-pub struct GetPromptFileRequest {
-  /// The identifier of the Connect Customer instance. You can find the
-  /// instance ID in the Amazon Resource Name (ARN) of the instance.
-  pub instance_id: Str? = None
-  /// A unique identifier for the prompt.
-  pub prompt_id: Str? = None
-}
-
-pub struct GetPromptFileResponse {
-  /// A generated URL to the prompt that can be given to an unauthorized user
-  /// so they can access the prompt in S3.
-  pub prompt_presigned_url: Str? = None
-  /// The timestamp when this resource was last modified.
-  pub last_modified_time: Time? = None
-  /// The Amazon Web Services Region where this resource was last modified.
-  pub last_modified_region: Str? = None
-}
-
-pub struct GetTaskTemplateRequest {
-  /// The identifier of the Connect Customer instance. You can find the
-  /// instance ID in the Amazon Resource Name (ARN) of the instance.
-  pub instance_id: Str? = None
-  /// A unique identifier for the task template.
-  pub task_template_id: Str? = None
-  /// The system generated version of a task template that is associated with
-  /// a task, when the task is created.
-  pub snapshot_version: Str? = None
-}
-
-pub struct GetTaskTemplateResponse {
-  /// The identifier of the Connect Customer instance. You can find the
-  /// instance ID in the Amazon Resource Name (ARN) of the instance.
-  pub instance_id: Str? = None
-  /// A unique identifier for the task template.
-  pub id: Str? = None
-  /// The Amazon Resource Name (ARN).
-  pub arn: Str? = None
-  /// The name of the task template.
-  pub name: Str? = None
-  /// The description of the task template.
-  pub description: Str? = None
-  /// The identifier of the flow that runs by default when a task is created
-  /// by referencing this template.
-  pub contact_flow_id: Str? = None
-  /// The ContactFlowId for the flow that will be run if this template is used
-  /// to create a self-assigned task.
-  pub self_assign_flow_id: Str? = None
-  /// The event hooks that are set on tasks created by using this template.
-  pub contact_hooks: TaskTemplateContactHooks? = None
-  /// Constraints that are applicable to the fields listed. Although this
-  /// parameter is marked as optional in the API model, the service requires
-  /// it when calling CreateTaskTemplate or UpdateTaskTemplate . The
-  /// RequiredFields array must contain at least one element, and the field of
-  /// type NAME must be included in RequiredFields .
-  pub constraints: TaskTemplateConstraints? = None
-  /// The default values for fields when a task is created by referencing this
-  /// template.
-  pub defaults: TaskTemplateDefaults? = None
-  /// Fields that are part of the template.
-  pub fields: List[TaskTemplateField]? = None
-  /// Marks a template as ACTIVE or INACTIVE for a task to refer to it. Tasks
-  /// can only be created from ACTIVE templates. If a template is marked as
-  /// INACTIVE , then a task that refers to this template cannot be created.
-  pub status: TaskTemplateStatus? = None
-  /// The timestamp when the task template was last modified.
-  pub last_modified_time: Time? = None
-  /// The timestamp when the task template was created.
-  pub created_time: Time? = None
-  /// The tags used to organize, track, or control access for this resource.
-  /// For example, { "Tags": {"key1":"value1", "key2":"value2"} }.
-  pub tags: Map[Str, Str]? = None
-}
-
-pub struct GetTestCaseExecutionSummaryRequest {
-  /// The identifier of the Amazon Connect instance.
-  pub instance_id: Str? = None
-  /// The identifier of the test case.
-  pub test_case_id: Str? = None
-  /// The identifier of the test case execution.
-  pub test_case_execution_id: Str? = None
-}
-
-pub struct GetTestCaseExecutionSummaryResponse {
-  /// The timestamp when the test case execution started.
-  pub start_time: Time? = None
-  /// The timestamp when the test case execution ended.
-  pub end_time: Time? = None
-  /// The status of the test case execution.
-  pub status: TestCaseExecutionStatus? = None
-  /// Summary statistics for the test case execution.
-  pub observation_summary: ObservationSummary? = None
-}
-
-pub struct GetTrafficDistributionRequest {
-  /// The identifier of the traffic distribution group. This can be the ID or
-  /// the ARN if the API is being called in the Region where the traffic
-  /// distribution group was created. The ARN must be provided if the call is
-  /// from the replicated Region.
-  pub id: Str? = None
-}
-
-pub struct GetTrafficDistributionResponse {
-  /// The distribution of traffic between the instance and its replicas.
-  pub telephony_config: TelephonyConfig? = None
-  /// The identifier of the traffic distribution group. This can be the ID or
-  /// the ARN if the API is being called in the Region where the traffic
-  /// distribution group was created. The ARN must be provided if the call is
-  /// from the replicated Region.
-  pub id: Str? = None
-  /// The Amazon Resource Name (ARN) of the traffic distribution group.
-  pub arn: Str? = None
-  /// The distribution that determines which Amazon Web Services Regions
-  /// should be used to sign in agents in to both the instance and its
-  /// replica(s).
-  pub sign_in_config: SignInConfig? = None
-  /// The distribution of agents between the instance and its replica(s).
-  pub agent_config: AgentConfig? = None
-  /// The Amazon Web Services Regions that are enabled for all channels,
-  /// including queued callbacks.
-  pub channels_config: ChannelsConfig? = None
-  /// The timestamp of the most recent failover for the traffic distribution
-  /// group. This value is updated each time UpdateTrafficDistribution is
-  /// called to change the traffic distribution.
-  pub last_failover_time: Time? = None
-}
-
-/// Information about the global resiliency configuration for the contact,
-/// including traffic distribution details.
-pub struct GlobalResiliencyMetadata {
-  /// The current AWS region in which the contact is active. This indicates
-  /// where the contact is being processed in real-time.
-  pub active_region: Str? = None
-  /// The AWS region where the contact was originally created and initiated.
-  /// This may differ from the ActiveRegion if the contact has been
-  /// transferred across regions.
-  pub origin_region: Str? = None
-  /// The identifier of the traffic distribution group.
-  pub traffic_distribution_group_id: Str? = None
-}
-
-/// Contains granular access control configuration for security profiles,
-/// including data table access permissions.
-pub struct GranularAccessControlConfiguration {
-  /// The access control configuration for data tables.
-  pub data_table_access_control_configuration: DataTableAccessControlConfiguration? = None
-}
-
-pub enum Grouping: Str {
-  Queue = "QUEUE"
-  Channel = "CHANNEL"
-  RoutingProfile = "ROUTING_PROFILE"
-  RoutingStepExpression = "ROUTING_STEP_EXPRESSION"
-  AgentStatus = "AGENT_STATUS"
-  Subtype = "SUBTYPE"
-  ValidationTestType = "VALIDATION_TEST_TYPE"
-  Unknown(value: Str)
-}
-
-/// Contains information about a hierarchy group.
-pub struct HierarchyGroup {
-  /// The identifier of the hierarchy group.
-  pub id: Str? = None
-  /// The Amazon Resource Name (ARN) of the hierarchy group.
-  pub arn: Str? = None
-  /// The name of the hierarchy group.
-  pub name: Str? = None
-  /// The identifier of the level in the hierarchy group.
-  pub level_id: Str? = None
-  /// Information about the levels in the hierarchy group.
-  pub hierarchy_path: HierarchyPath? = None
-  /// The tags used to organize, track, or control access for this resource.
-  /// For example, { "Tags": {"key1":"value1", "key2":"value2"} }.
-  pub tags: Map[Str, Str]? = None
-  /// The timestamp when this resource was last modified.
-  pub last_modified_time: Time? = None
-  /// The Amazon Web Services Region where this resource was last modified.
-  pub last_modified_region: Str? = None
 }

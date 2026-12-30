@@ -1868,6 +1868,9 @@ fn json_of_update_cluster_input(v: UpdateClusterInput) -> json.Value {
   if let Some(x) = v.metric_groups {
     fs.push(("metricGroups", json_of_metric_group_request_list(x)))
   }
+  if let Some(x) = v.versions {
+    fs.push(("versions", json_of_version_entry_request_list(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -1885,6 +1888,7 @@ fn from_json_update_cluster_input(v: json.Value) -> UpdateClusterInput ! Str {
       "multiRegionProperties" => out.multi_region_properties = from_json_multi_region_properties(fv)?
       "recoveryPeriodInDays" => out.recovery_period_in_days = jsonv.read_int(fv)?
       "metricGroups" => out.metric_groups = from_json_metric_group_request_list(fv)?
+      "versions" => out.versions = from_json_version_entry_request_list(fv)?
       _ => {}
     }
   }
@@ -1993,6 +1997,48 @@ fn from_json_validation_exception_field_list(v: json.Value) -> List[ValidationEx
       continue
     }
     out.push(from_json_validation_exception_field(fv)?)
+  }
+  Ok(out)
+}
+
+fn json_of_version_entry_request(v: VersionEntryRequest) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.version {
+    fs.push(("version", json.Value.Str(x)))
+  }
+  if let Some(x) = v.action {
+    fs.push(("action", json.Value.Str(x.value())))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_version_entry_request(v: json.Value) -> VersionEntryRequest ! Str {
+  var out = VersionEntryRequest{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "version" => out.version = jsonv.read_str(fv)?
+      "action" => out.action = VersionAction.from(jsonv.read_str(fv)?)
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_version_entry_request_list(v: List[VersionEntryRequest]) -> json.Value {
+  json.Value.List(v.map(fn(x: VersionEntryRequest) -> json.Value { json_of_version_entry_request(x) }))
+}
+
+fn from_json_version_entry_request_list(v: json.Value) -> List[VersionEntryRequest] ! Str {
+  var out: List[VersionEntryRequest] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_version_entry_request(fv)?)
   }
   Ok(out)
 }
@@ -4301,6 +4347,9 @@ pub fn serialize_update_cluster(ep: rest.Endpoint, input: UpdateClusterInput, id
   if let Some(x) = input.metric_groups {
     fs.push(("metricGroups", json_of_metric_group_request_list(x)))
   }
+  if let Some(x) = input.versions {
+    fs.push(("versions", json_of_version_entry_request_list(x)))
+  }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/json"))
   if !body.is_empty() {
@@ -4401,10 +4450,11 @@ pub fn deserialize_update_cluster_error(resp: http.Response) -> UpdateClusterErr
   UpdateClusterErr.Api(restjson.api_error(resp, body))
 }
 
-/// The UpdateCluster API allows you to modify both single-Region and
+/// With the UpdateCluster API, you can modify both single-Region and
 /// multi-Region cluster configurations. Use the multiRegionProperties
 /// parameter to set the peer clusters of a multi-Region cluster. For a
 /// cluster that has a witness Region, you can also set the witness Region.
+/// Use the versions parameter to start and manage a major version upgrade.
 /// UpdateCluster accepts multiRegionProperties when a multi-Region cluster
 /// is in the PENDING_SETUP state. After peering completes, UpdateCluster
 /// rejects any request that includes multiRegionProperties . To use a
@@ -4417,8 +4467,12 @@ pub fn deserialize_update_cluster_error(resp: http.Response) -> UpdateClusterErr
 /// dsql:UpdateClusterRecoveryConfiguration With this permission, you can
 /// set the cluster's recovery period. You need this permission when you
 /// specify recoveryPeriodInDays . Resources: arn:aws:dsql: region :
-/// account-id :cluster/ cluster-id dsql:PutMultiRegionProperties Permission
-/// to configure multi-Region properties for a cluster. Resources:
+/// account-id :cluster/ cluster-id dsql:UpdateClusterVersions To specify
+/// versions in UpdateCluster , you must have the dsql:UpdateClusterVersions
+/// permission. You specify versions to start and manage a major version
+/// upgrade of the cluster. Resources: arn:aws:dsql: region : account-id
+/// :cluster/ cluster-id dsql:PutMultiRegionProperties Permission to
+/// configure multi-Region properties for a cluster. Resources:
 /// arn:aws:dsql: region : account-id :cluster/ cluster-id dsql:GetCluster
 /// Permission to retrieve cluster information. Resources: arn:aws:dsql:
 /// region : account-id :cluster/ cluster-id dsql:AddPeerCluster Permission

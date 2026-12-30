@@ -8,6 +8,264 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn (e: ListSecurityProfileAIAgentsErr) display() -> Str {
+  match e {
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_security_profile_ai_agents_error(resp: http.Response) -> ListSecurityProfileAIAgentsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileAIAgentsErr.InternalServiceException(x)
+      Err(msg) => return ListSecurityProfileAIAgentsErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileAIAgentsErr.InvalidParameterException(x)
+      Err(msg) => return ListSecurityProfileAIAgentsErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileAIAgentsErr.InvalidRequestException(x)
+      Err(msg) => return ListSecurityProfileAIAgentsErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileAIAgentsErr.ResourceNotFoundException(x)
+      Err(msg) => return ListSecurityProfileAIAgentsErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileAIAgentsErr.ThrottlingException(x)
+      Err(msg) => return ListSecurityProfileAIAgentsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListSecurityProfileAIAgentsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Returns a list of the allowed AI agents in a specific security profile.
+pub fn (c: Client) list_security_profile_ai_agents(input: ListSecurityProfileAIAgentsRequest) -> ListSecurityProfileAIAgentsResponse ! ListSecurityProfileAIAgentsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_security_profile_ai_agents(c.params, input)) ?? e => return Err(ListSecurityProfileAIAgentsErr.InvalidInput(e))
+  var req = serialize_list_security_profile_ai_agents(ep, input, "") ?? e => return Err(ListSecurityProfileAIAgentsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListSecurityProfileAIAgentsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_security_profile_ai_agents_error(resp))
+  }
+  deserialize_list_security_profile_ai_agents(resp) ?? e => Err(ListSecurityProfileAIAgentsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_security_profile_applications(base: EndpointParameters, input: ListSecurityProfileApplicationsRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListSecurityProfileApplications.
+pub fn serialize_list_security_profile_applications(ep: rest.Endpoint, input: ListSecurityProfileApplicationsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_security_profile_id = match input.security_profile_id {
+    Some(v) => v
+    None => return Err("input member SecurityProfileId is required")
+  }
+  if label_security_profile_id == "" {
+    return Err("input member SecurityProfileId must not be empty")
+  }
+  let label_instance_id = match input.instance_id {
+    Some(v) => v
+    None => return Err("input member InstanceId is required")
+  }
+  if label_instance_id == "" {
+    return Err("input member InstanceId must not be empty")
+  }
+  if let Some(v) = input.next_token {
+    qs.push(("nextToken", v))
+  }
+  if let Some(v) = input.max_results {
+    qs.push(("maxResults", "${v}"))
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/security-profiles-applications/${rest.escape(label_instance_id, false)}/${rest.escape(label_security_profile_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_security_profile_applications(resp: http.Response) -> ListSecurityProfileApplicationsResponse ! Str {
+  var out = ListSecurityProfileApplicationsResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Applications" => out.applications = from_json_applications(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      "LastModifiedTime" => out.last_modified_time = jsonv.read_time(fv, "epoch-seconds")?
+      "LastModifiedRegion" => out.last_modified_region = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListSecurityProfileApplications.
+pub enum ListSecurityProfileApplicationsErr {
+  InternalServiceException(e: InternalServiceException)
+  InvalidParameterException(e: InvalidParameterException)
+  InvalidRequestException(e: InvalidRequestException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListSecurityProfileApplicationsErr) display() -> Str {
+  match e {
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_security_profile_applications_error(resp: http.Response) -> ListSecurityProfileApplicationsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileApplicationsErr.InternalServiceException(x)
+      Err(msg) => return ListSecurityProfileApplicationsErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileApplicationsErr.InvalidParameterException(x)
+      Err(msg) => return ListSecurityProfileApplicationsErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileApplicationsErr.InvalidRequestException(x)
+      Err(msg) => return ListSecurityProfileApplicationsErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileApplicationsErr.ResourceNotFoundException(x)
+      Err(msg) => return ListSecurityProfileApplicationsErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return ListSecurityProfileApplicationsErr.ThrottlingException(x)
+      Err(msg) => return ListSecurityProfileApplicationsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListSecurityProfileApplicationsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Returns a list of third-party applications or MCP Servers in a specific
+/// security profile.
+pub fn (c: Client) list_security_profile_applications(input: ListSecurityProfileApplicationsRequest) -> ListSecurityProfileApplicationsResponse ! ListSecurityProfileApplicationsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_security_profile_applications(c.params, input)) ?? e => return Err(ListSecurityProfileApplicationsErr.InvalidInput(e))
+  var req = serialize_list_security_profile_applications(ep, input, "") ?? e => return Err(ListSecurityProfileApplicationsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListSecurityProfileApplicationsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_security_profile_applications_error(resp))
+  }
+  deserialize_list_security_profile_applications(resp) ?? e => Err(ListSecurityProfileApplicationsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_security_profile_flow_modules(base: EndpointParameters, input: ListSecurityProfileFlowModulesRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListSecurityProfileFlowModules.
+pub fn serialize_list_security_profile_flow_modules(ep: rest.Endpoint, input: ListSecurityProfileFlowModulesRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_security_profile_id = match input.security_profile_id {
+    Some(v) => v
+    None => return Err("input member SecurityProfileId is required")
+  }
+  if label_security_profile_id == "" {
+    return Err("input member SecurityProfileId must not be empty")
+  }
+  let label_instance_id = match input.instance_id {
+    Some(v) => v
+    None => return Err("input member InstanceId is required")
+  }
+  if label_instance_id == "" {
+    return Err("input member InstanceId must not be empty")
+  }
+  if let Some(v) = input.next_token {
+    qs.push(("nextToken", v))
+  }
+  if let Some(v) = input.max_results {
+    qs.push(("maxResults", "${v}"))
+  }
+  var body = b""
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "GET",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/security-profiles-flow-modules/${rest.escape(label_instance_id, false)}/${rest.escape(label_security_profile_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_security_profile_flow_modules(resp: http.Response) -> ListSecurityProfileFlowModulesResponse ! Str {
+  var out = ListSecurityProfileFlowModulesResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "AllowedFlowModules" => out.allowed_flow_modules = from_json_allowed_flow_modules(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      "LastModifiedTime" => out.last_modified_time = jsonv.read_time(fv, "epoch-seconds")?
+      "LastModifiedRegion" => out.last_modified_region = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 /// The errors of ListSecurityProfileFlowModules.
 pub enum ListSecurityProfileFlowModulesErr {
   InternalServiceException(e: InternalServiceException)
@@ -10385,258 +10643,4 @@ pub fn deserialize_start_screen_sharing_error(resp: http.Response) -> StartScree
     _ => {}
   }
   StartScreenSharingErr.Api(restjson.api_error(resp, body))
-}
-
-/// Starts screen sharing for a contact. For more information about screen
-/// sharing, see Set up in-app, web, video calling, and screen sharing
-/// capabilities in the Connect Customer Administrator Guide .
-pub fn (c: Client) start_screen_sharing(input: StartScreenSharingRequest) -> StartScreenSharingResponse ! StartScreenSharingErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_screen_sharing(c.params, input)) ?? e => return Err(StartScreenSharingErr.InvalidInput(e))
-  var req = serialize_start_screen_sharing(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartScreenSharingErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartScreenSharingErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_screen_sharing_error(resp))
-  }
-  deserialize_start_screen_sharing(resp) ?? e => Err(StartScreenSharingErr.Deserialize(e))
-}
-
-pub fn endpoint_params_start_task_contact(base: EndpointParameters, input: StartTaskContactRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StartTaskContact.
-pub fn serialize_start_task_contact(ep: rest.Endpoint, input: StartTaskContactRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.instance_id {
-    fs.push(("InstanceId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.previous_contact_id {
-    fs.push(("PreviousContactId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.contact_flow_id {
-    fs.push(("ContactFlowId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.attributes {
-    fs.push(("Attributes", json_of_attributes(x)))
-  }
-  if let Some(x) = input.name {
-    fs.push(("Name", json.Value.Str(x)))
-  }
-  if let Some(x) = input.references {
-    fs.push(("References", json_of_contact_references(x)))
-  }
-  if let Some(x) = input.description {
-    fs.push(("Description", json.Value.Str(x)))
-  }
-  if let Some(x) = input.client_token {
-    fs.push(("ClientToken", json.Value.Str(x)))
-  } else if idempotency_token != "" {
-    fs.push(("ClientToken", json.Value.Str(idempotency_token)))
-  }
-  if let Some(x) = input.scheduled_time {
-    fs.push(("ScheduledTime", jsonv.time(x, "epoch-seconds")))
-  }
-  if let Some(x) = input.task_template_id {
-    fs.push(("TaskTemplateId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.quick_connect_id {
-    fs.push(("QuickConnectId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.related_contact_id {
-    fs.push(("RelatedContactId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.segment_attributes {
-    fs.push(("SegmentAttributes", json_of_segment_attributes(x)))
-  }
-  if let Some(x) = input.attachments {
-    fs.push(("Attachments", json_of_task_attachments(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "PUT",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/contact/task"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_start_task_contact(resp: http.Response) -> StartTaskContactResponse ! Str {
-  var out = StartTaskContactResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "ContactId" => out.contact_id = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
-}
-
-/// The errors of StartTaskContact.
-pub enum StartTaskContactErr {
-  InternalServiceException(e: InternalServiceException)
-  InvalidParameterException(e: InvalidParameterException)
-  InvalidRequestException(e: InvalidRequestException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ServiceQuotaExceededException(e: ServiceQuotaExceededException)
-  ThrottlingException(e: ThrottlingException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: StartTaskContactErr) display() -> Str {
-  match e {
-    InternalServiceException(x) => "InternalServiceException: ${x:?}"
-    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
-    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ServiceQuotaExceededException(x) => "ServiceQuotaExceededException: ${x:?}"
-    ThrottlingException(x) => "ThrottlingException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_start_task_contact_error(resp: http.Response) -> StartTaskContactErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
-      Ok(x) => return StartTaskContactErr.InternalServiceException(x)
-      Err(msg) => return StartTaskContactErr.Deserialize(msg)
-    }
-    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
-      Ok(x) => return StartTaskContactErr.InvalidParameterException(x)
-      Err(msg) => return StartTaskContactErr.Deserialize(msg)
-    }
-    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
-      Ok(x) => return StartTaskContactErr.InvalidRequestException(x)
-      Err(msg) => return StartTaskContactErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return StartTaskContactErr.ResourceNotFoundException(x)
-      Err(msg) => return StartTaskContactErr.Deserialize(msg)
-    }
-    "ServiceQuotaExceededException" => match read_error_service_quota_exceeded_exception(resp, body) {
-      Ok(x) => return StartTaskContactErr.ServiceQuotaExceededException(x)
-      Err(msg) => return StartTaskContactErr.Deserialize(msg)
-    }
-    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
-      Ok(x) => return StartTaskContactErr.ThrottlingException(x)
-      Err(msg) => return StartTaskContactErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  StartTaskContactErr.Api(restjson.api_error(resp, body))
-}
-
-/// Initiates a flow to start a new task contact. For more information about
-/// task contacts, see Concepts: Tasks in Connect Customer in the Connect
-/// Customer Administrator Guide . When using PreviousContactId and
-/// RelatedContactId input parameters, note the following: PreviousContactId
-/// Any updates to user-defined task contact attributes on any contact
-/// linked through the same PreviousContactId will affect every contact in
-/// the chain. There can be a maximum of 12 linked task contacts in a chain.
-/// That is, 12 task contacts can be created that share the same
-/// PreviousContactId . RelatedContactId Copies contact attributes from the
-/// related task contact to the new contact. Any update on attributes in a
-/// new task contact does not update attributes on previous contact.
-/// There’s no limit on the number of task contacts that can be created
-/// that use the same RelatedContactId . In addition, when calling
-/// StartTaskContact include only one of these parameters: ContactFlowID ,
-/// QuickConnectID , or TaskTemplateID . Only one parameter is required as
-/// long as the task template has a flow configured to run it. If more than
-/// one parameter is specified, or only the TaskTemplateID is specified but
-/// it does not have a flow configured, the request returns an error because
-/// Connect Customer cannot identify the unique flow to run when the task is
-/// created. A ServiceQuotaExceededException occurs when the number of open
-/// tasks exceeds the active tasks quota or there are already 12 tasks
-/// referencing the same PreviousContactId . For more information about
-/// service quotas for task contacts, see Connect Customer service quotas in
-/// the Connect Customer Administrator Guide .
-pub fn (c: Client) start_task_contact(input: StartTaskContactRequest) -> StartTaskContactResponse ! StartTaskContactErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_start_task_contact(c.params, input)) ?? e => return Err(StartTaskContactErr.InvalidInput(e))
-  var req = serialize_start_task_contact(ep, input, rest.uuid(c.rand)) ?? e => return Err(StartTaskContactErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(StartTaskContactErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_start_task_contact_error(resp))
-  }
-  deserialize_start_task_contact(resp) ?? e => Err(StartTaskContactErr.Deserialize(e))
-}
-
-pub fn endpoint_params_start_test_case_execution(base: EndpointParameters, input: StartTestCaseExecutionRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of StartTestCaseExecution.
-pub fn serialize_start_test_case_execution(ep: rest.Endpoint, input: StartTestCaseExecutionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_instance_id = match input.instance_id {
-    Some(v) => v
-    None => return Err("input member InstanceId is required")
-  }
-  if label_instance_id == "" {
-    return Err("input member InstanceId must not be empty")
-  }
-  let label_test_case_id = match input.test_case_id {
-    Some(v) => v
-    None => return Err("input member TestCaseId is required")
-  }
-  if label_test_case_id == "" {
-    return Err("input member TestCaseId must not be empty")
-  }
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.client_token {
-    fs.push(("ClientToken", json.Value.Str(x)))
-  } else if idempotency_token != "" {
-    fs.push(("ClientToken", json.Value.Str(idempotency_token)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "PUT",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/test-cases/${rest.escape(label_instance_id, false)}/${rest.escape(label_test_case_id, false)}/start-execution"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
 }

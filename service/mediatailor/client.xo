@@ -1749,6 +1749,56 @@ fn from_json_dash_configuration_for_put(v: json.Value) -> DashConfigurationForPu
   Ok(out)
 }
 
+fn json_of_dash_node_filter_list(v: List[DashNodeFilter]) -> json.Value {
+  json.Value.List(v.map(fn(x: DashNodeFilter) -> json.Value { json.Value.Str(x.value()) }))
+}
+
+fn from_json_dash_node_filter_list(v: json.Value) -> List[DashNodeFilter] ! Str {
+  var out: List[DashNodeFilter] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(DashNodeFilter.from(jsonv.read_str(fv)?))
+  }
+  Ok(out)
+}
+
+fn json_of_dash_node_processor_configuration(v: DashNodeProcessorConfiguration) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.runtime {
+    fs.push(("Runtime", json.Value.Str(x.value())))
+  }
+  if let Some(x) = v.output {
+    fs.push(("Output", json_of_map_of_string(x)))
+  }
+  if let Some(x) = v.node_filter {
+    fs.push(("NodeFilter", json_of_dash_node_filter_list(x)))
+  }
+  if let Some(x) = v.run_condition {
+    fs.push(("RunCondition", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_dash_node_processor_configuration(v: json.Value) -> DashNodeProcessorConfiguration ! Str {
+  var out = DashNodeProcessorConfiguration{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Runtime" => out.runtime = RuntimeType.from(jsonv.read_str(fv)?)
+      "Output" => out.output = from_json_map_of_string(fv)?
+      "NodeFilter" => out.node_filter = from_json_dash_node_filter_list(fv)?
+      "RunCondition" => out.run_condition = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_dash_playlist_settings(v: DashPlaylistSettings) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.manifest_window_seconds {
@@ -2566,6 +2616,9 @@ fn json_of_function(v: Function) -> json.Value {
   if let Some(x) = v.hls_tag_processor_configuration {
     fs.push(("HlsTagProcessorConfiguration", json_of_hls_tag_processor_configuration(x)))
   }
+  if let Some(x) = v.dash_node_processor_configuration {
+    fs.push(("DashNodeProcessorConfiguration", json_of_dash_node_processor_configuration(x)))
+  }
   if let Some(x) = v.tags {
     fs.push(("tags", json_of_map_of_string(x)))
   }
@@ -2592,6 +2645,7 @@ fn from_json_function(v: json.Value) -> Function ! Str {
       "SequentialExecutorConfiguration" => out.sequential_executor_configuration = from_json_sequential_executor_configuration(fv)?
       "VastRequestConfiguration" => out.vast_request_configuration = from_json_vast_request_configuration(fv)?
       "HlsTagProcessorConfiguration" => out.hls_tag_processor_configuration = from_json_hls_tag_processor_configuration(fv)?
+      "DashNodeProcessorConfiguration" => out.dash_node_processor_configuration = from_json_dash_node_processor_configuration(fv)?
       "tags" => out.tags = from_json_map_of_string(fv)?
       "Arn" => out.arn = jsonv.read_str(fv)?
       _ => {}
@@ -2808,6 +2862,9 @@ fn json_of_get_function_response(v: GetFunctionResponse) -> json.Value {
   if let Some(x) = v.hls_tag_processor_configuration {
     fs.push(("HlsTagProcessorConfiguration", json_of_hls_tag_processor_configuration(x)))
   }
+  if let Some(x) = v.dash_node_processor_configuration {
+    fs.push(("DashNodeProcessorConfiguration", json_of_dash_node_processor_configuration(x)))
+  }
   if let Some(x) = v.tags {
     fs.push(("tags", json_of_map_of_string(x)))
   }
@@ -2834,6 +2891,7 @@ fn from_json_get_function_response(v: json.Value) -> GetFunctionResponse ! Str {
       "SequentialExecutorConfiguration" => out.sequential_executor_configuration = from_json_sequential_executor_configuration(fv)?
       "VastRequestConfiguration" => out.vast_request_configuration = from_json_vast_request_configuration(fv)?
       "HlsTagProcessorConfiguration" => out.hls_tag_processor_configuration = from_json_hls_tag_processor_configuration(fv)?
+      "DashNodeProcessorConfiguration" => out.dash_node_processor_configuration = from_json_dash_node_processor_configuration(fv)?
       "tags" => out.tags = from_json_map_of_string(fv)?
       "Arn" => out.arn = jsonv.read_str(fv)?
       _ => {}
@@ -4451,6 +4509,9 @@ fn json_of_put_function_request(v: PutFunctionRequest) -> json.Value {
   if let Some(x) = v.hls_tag_processor_configuration {
     fs.push(("HlsTagProcessorConfiguration", json_of_hls_tag_processor_configuration(x)))
   }
+  if let Some(x) = v.dash_node_processor_configuration {
+    fs.push(("DashNodeProcessorConfiguration", json_of_dash_node_processor_configuration(x)))
+  }
   if let Some(x) = v.tags {
     fs.push(("tags", json_of_map_of_string(x)))
   }
@@ -4474,6 +4535,7 @@ fn from_json_put_function_request(v: json.Value) -> PutFunctionRequest ! Str {
       "SequentialExecutorConfiguration" => out.sequential_executor_configuration = from_json_sequential_executor_configuration(fv)?
       "VastRequestConfiguration" => out.vast_request_configuration = from_json_vast_request_configuration(fv)?
       "HlsTagProcessorConfiguration" => out.hls_tag_processor_configuration = from_json_hls_tag_processor_configuration(fv)?
+      "DashNodeProcessorConfiguration" => out.dash_node_processor_configuration = from_json_dash_node_processor_configuration(fv)?
       "tags" => out.tags = from_json_map_of_string(fv)?
       _ => {}
     }
@@ -4513,6 +4575,9 @@ fn json_of_put_function_response(v: PutFunctionResponse) -> json.Value {
   if let Some(x) = v.hls_tag_processor_configuration {
     fs.push(("HlsTagProcessorConfiguration", json_of_hls_tag_processor_configuration(x)))
   }
+  if let Some(x) = v.dash_node_processor_configuration {
+    fs.push(("DashNodeProcessorConfiguration", json_of_dash_node_processor_configuration(x)))
+  }
   if let Some(x) = v.tags {
     fs.push(("tags", json_of_map_of_string(x)))
   }
@@ -4539,6 +4604,7 @@ fn from_json_put_function_response(v: json.Value) -> PutFunctionResponse ! Str {
       "SequentialExecutorConfiguration" => out.sequential_executor_configuration = from_json_sequential_executor_configuration(fv)?
       "VastRequestConfiguration" => out.vast_request_configuration = from_json_vast_request_configuration(fv)?
       "HlsTagProcessorConfiguration" => out.hls_tag_processor_configuration = from_json_hls_tag_processor_configuration(fv)?
+      "DashNodeProcessorConfiguration" => out.dash_node_processor_configuration = from_json_dash_node_processor_configuration(fv)?
       "tags" => out.tags = from_json_map_of_string(fv)?
       "Arn" => out.arn = jsonv.read_str(fv)?
       _ => {}
@@ -9171,6 +9237,7 @@ pub fn deserialize_get_function(resp: http.Response) -> GetFunctionResponse ! St
       "SequentialExecutorConfiguration" => out.sequential_executor_configuration = from_json_sequential_executor_configuration(fv)?
       "VastRequestConfiguration" => out.vast_request_configuration = from_json_vast_request_configuration(fv)?
       "HlsTagProcessorConfiguration" => out.hls_tag_processor_configuration = from_json_hls_tag_processor_configuration(fv)?
+      "DashNodeProcessorConfiguration" => out.dash_node_processor_configuration = from_json_dash_node_processor_configuration(fv)?
       "tags" => out.tags = from_json_map_of_string(fv)?
       "Arn" => out.arn = jsonv.read_str(fv)?
       _ => {}
@@ -10422,6 +10489,9 @@ pub fn serialize_put_function(ep: rest.Endpoint, input: PutFunctionRequest, idem
   if let Some(x) = input.hls_tag_processor_configuration {
     fs.push(("HlsTagProcessorConfiguration", json_of_hls_tag_processor_configuration(x)))
   }
+  if let Some(x) = input.dash_node_processor_configuration {
+    fs.push(("DashNodeProcessorConfiguration", json_of_dash_node_processor_configuration(x)))
+  }
   if let Some(x) = input.tags {
     fs.push(("tags", json_of_map_of_string(x)))
   }
@@ -10460,6 +10530,7 @@ pub fn deserialize_put_function(resp: http.Response) -> PutFunctionResponse ! St
       "SequentialExecutorConfiguration" => out.sequential_executor_configuration = from_json_sequential_executor_configuration(fv)?
       "VastRequestConfiguration" => out.vast_request_configuration = from_json_vast_request_configuration(fv)?
       "HlsTagProcessorConfiguration" => out.hls_tag_processor_configuration = from_json_hls_tag_processor_configuration(fv)?
+      "DashNodeProcessorConfiguration" => out.dash_node_processor_configuration = from_json_dash_node_processor_configuration(fv)?
       "tags" => out.tags = from_json_map_of_string(fv)?
       "Arn" => out.arn = jsonv.read_str(fv)?
       _ => {}

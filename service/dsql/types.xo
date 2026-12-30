@@ -167,8 +167,10 @@ pub struct CreateClusterInput {
   pub ephemeral: Str? = None
   /// The early-access features to enable for the cluster. Each feature can
   /// appear only once. For example: version-upgrades Makes the cluster
-  /// eligible for a major version upgrade. To upgrade the cluster, use the
-  /// Aurora DSQL console. preview-versions You can create the cluster on a
+  /// eligible for a major version upgrade. To upgrade the cluster, specify
+  /// versions in UpdateCluster or use the Aurora DSQL console. For more
+  /// information, see Upgrading cluster versions in Aurora DSQL in the Aurora
+  /// DSQL User Guide . preview-versions You can create the cluster on a
   /// preview major version. You must specify the preview version in versions
   /// . Both version-upgrades and preview-versions require an ephemeral
   /// cluster, so you must also specify ephemeral : To create an ephemeral
@@ -177,7 +179,9 @@ pub struct CreateClusterInput {
   /// ephemeral cluster from a source, specify ephemeral and version-upgrades
   /// in earlyAccess , and omit versions . You can't specify preview-versions
   /// together with source . You can't add or remove early-access features
-  /// after you create the cluster.
+  /// after you create the cluster. For more information, see Early-access
+  /// features and ephemeral clusters in Aurora DSQL in the Aurora DSQL User
+  /// Guide .
   pub early_access: List[Str]? = None
   /// The major version to create the cluster on. Specify one version. If you
   /// omit this parameter, Aurora DSQL chooses the version. To create a
@@ -871,6 +875,30 @@ pub struct UpdateClusterInput {
   /// setting doesn't change. To view the metric groups enabled on a cluster,
   /// use GetCluster .
   pub metric_groups: List[MetricGroupRequest]? = None
+  /// The complete list of major versions for the cluster, with the action for
+  /// each version. This list replaces the current list. If you omit this
+  /// parameter, the versions don't change. You can specify versions only for
+  /// a cluster that has the version-upgrades early-access feature. To enable
+  /// this feature, specify it in earlyAccess when you create the cluster with
+  /// CreateCluster . You can't add it later. For more information, see
+  /// Early-access features and ephemeral clusters in Aurora DSQL in the
+  /// Aurora DSQL User Guide . The list can contain at most two versions. Each
+  /// version can appear only once, and exactly one version must have the
+  /// DEFAULT action. Use this parameter to do the following: To start an
+  /// upgrade, keep the current version as DEFAULT and add the new version
+  /// with the ALLOW action. You can't add a new version as DEFAULT . To make
+  /// the new version the default for new connections, specify DEFAULT for the
+  /// new version and ALLOW for the previous version. To retire the previous
+  /// version, specify DRAIN for it. After the drain is complete, specify
+  /// DECOMMISSION . You can't undo DECOMMISSION . After the decommission is
+  /// complete, GetCluster continues to return the most recently
+  /// decommissioned version, with the DECOMMISSION action and the COMPLETE
+  /// status. To cancel an upgrade, omit the new version from the list. You
+  /// can't specify CANCEL . UpdateCluster returns before the change is
+  /// complete. To view the action and status of each version, use GetCluster
+  /// . For more information, see Upgrading cluster versions in Aurora DSQL in
+  /// the Aurora DSQL User Guide .
+  pub versions: List[VersionEntryRequest]? = None
 }
 
 /// The details of the cluster after it has been updated.
@@ -914,13 +942,9 @@ pub enum ValidationExceptionReason: Str {
   Unknown(value: Str)
 }
 
-/// The action for a major version of a cluster. The following actions are
-/// available: DEFAULT The version accepts connections and is the default
-/// for new connections. ALLOW The version accepts connections that request
-/// it, but isn't the default. DRAIN The version stops accepting new
-/// connections and ends existing connections. CANCEL Aurora DSQL removes
-/// the version because the upgrade to it was canceled. DECOMMISSION Aurora
-/// DSQL retires the version permanently.
+/// The action for a major version of a cluster. CANCEL appears only in
+/// responses. You can't specify it in an UpdateCluster request. To cancel
+/// an upgrade, omit the new version from versions .
 pub enum VersionAction: Str {
   Default = "DEFAULT"
   Allow = "ALLOW"
@@ -928,6 +952,23 @@ pub enum VersionAction: Str {
   Cancel = "CANCEL"
   Decommission = "DECOMMISSION"
   Unknown(value: Str)
+}
+
+/// A major version of a cluster and the action for that version, in an
+/// UpdateCluster request.
+pub struct VersionEntryRequest {
+  /// The major version, such as MVR.2026.1 .
+  pub version: Str? = None
+  /// The action for the version. You can specify the following actions:
+  /// DEFAULT The version accepts connections and is the default for new
+  /// connections. Exactly one version in the list must have this action.
+  /// ALLOW The version accepts connections that request it, but isn't the
+  /// default. DRAIN The version stops accepting new connections and ends
+  /// existing connections. DECOMMISSION Aurora DSQL retires the version
+  /// permanently. You can't undo this action. You can't specify CANCEL ,
+  /// which appears only in responses. To cancel an upgrade, omit the new
+  /// version from the list.
+  pub action: VersionAction? = None
 }
 
 /// A major version of a cluster, with the most recent action for that
@@ -953,10 +994,6 @@ pub struct VersionEntryResponse {
 }
 
 /// The status of the most recent action for a major version of a cluster.
-/// The following statuses are available: IN_PROGRESS The action is in
-/// progress. PENDING_MULTI_REGION_SYNC In a multi-Region cluster, the
-/// action is waiting for the peer clusters. COMPLETE The action is
-/// complete. FAILED The action failed.
 pub enum VersionStatus: Str {
   InProgress = "IN_PROGRESS"
   PendingMultiRegionSync = "PENDING_MULTI_REGION_SYNC"

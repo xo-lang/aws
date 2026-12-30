@@ -9,6 +9,14 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+fn json_of_session_limits(v: SessionLimits) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.max_spend_amount {
+    fs.push(("maxSpendAmount", json_of_amount(x)))
+  }
+  json.Value.Object(fs)
+}
+
 fn from_json_session_limits(v: json.Value) -> SessionLimits ! Str {
   var out = SessionLimits{}
   for (k, fv) in jsonv.fields(v)? {
@@ -4448,6 +4456,9 @@ pub fn serialize_complete_resource_token_auth(ep: rest.Endpoint, input: Complete
   }
   if let Some(x) = input.session_uri {
     fs.push(("sessionUri", json.Value.Str(x)))
+  }
+  if let Some(x) = input.completion_code {
+    fs.push(("completionCode", json.Value.Str(x)))
   }
   body = json.Value.Object(fs).encode().bytes()
   headers.push(("Content-Type", "application/json"))
@@ -11625,20 +11636,4 @@ pub fn serialize_list_browser_sessions(ep: rest.Endpoint, input: ListBrowserSess
     headers: headers,
     body: body,
   })
-}
-
-pub fn deserialize_list_browser_sessions(resp: http.Response) -> ListBrowserSessionsResponse ! Str {
-  var out = ListBrowserSessionsResponse{}
-  let body = jsonv.parse_body(resp.body)?
-  for (k, fv) in jsonv.fields(body)? {
-    if fv == json.Value.Null {
-      continue
-    }
-    match k {
-      "items" => out.items = from_json_browser_session_summaries(fv)?
-      "nextToken" => out.next_token = jsonv.read_str(fv)?
-      _ => {}
-    }
-  }
-  Ok(out)
 }

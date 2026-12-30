@@ -1064,6 +1064,39 @@ pub struct DashConfigurationForPut {
   pub origin_manifest_type: OriginManifestType? = None
 }
 
+pub enum DashNodeFilter: Str {
+  EventScte35Binary = "EVENT_SCTE_35_BINARY"
+  EventScte35SpliceInfo = "EVENT_SCTE_35_SPLICE_INFO"
+  Unknown(value: Str)
+}
+
+/// Contains the settings that control how a DASH_NODE_PROCESSOR function
+/// evaluates nodes, including the runtime, node filter, optional run
+/// condition, and output expressions.
+pub struct DashNodeProcessorConfiguration {
+  /// The expression language used to evaluate expressions in the function
+  /// configuration. The only supported value is JSONATA .
+  pub runtime: RuntimeType? = None
+  /// A map of output bindings that MediaTailor evaluates for each DASH node
+  /// that matches NodeFilter and, when specified, passes RunCondition . The
+  /// required node binding must return exactly one node action: $updateNode ,
+  /// $removeNode , or $passthroughNode . Optional player_params.&lt;name&gt;
+  /// bindings write strings, numbers, or booleans that persist for the player
+  /// session. Optional temp.&lt;name&gt; bindings hold any JSON value for the
+  /// current invocation and are not persisted. For more information about
+  /// expression syntax, see JSONata expression reference in the MediaTailor
+  /// User Guide .
+  pub output: Map[Str, Str]? = None
+  /// A list of DASH node types used as the node filter for function
+  /// evaluation. Currently supported values: EVENT_SCTE_35_BINARY matches
+  /// Event nodes in an EventStream whose schemeIdUri is
+  /// urn:scte:scte35:2014:xml+bin . EVENT_SCTE_35_SPLICE_INFO matches Event
+  /// nodes in an EventStream whose schemeIdUri is urn:scte:scte35:2013:xml .
+  pub node_filter: List[DashNodeFilter]? = None
+  /// JSONata expression that must evaluate to true for the processor to run.
+  pub run_condition: Str? = None
+}
+
 /// Dash manifest configuration parameters.
 pub struct DashPlaylistSettings {
   /// The total duration (in seconds) of each manifest. Minimum value: 30
@@ -1385,6 +1418,9 @@ pub struct Function {
   pub vast_request_configuration: VastRequestConfiguration? = None
   /// The configuration for an HLS_TAG_PROCESSOR function.
   pub hls_tag_processor_configuration: HlsTagProcessorConfiguration? = None
+  /// Provides the saved DASH node processor settings for this item in the
+  /// ListFunctions response.
+  pub dash_node_processor_configuration: DashNodeProcessorConfiguration? = None
   /// The tags assigned to the function. Tags are key-value pairs that you can
   /// associate with Amazon resources to help with organization, access
   /// control, and cost tracking. For more information, see Tagging AWS
@@ -1420,6 +1456,7 @@ pub enum FunctionType: Str {
   SequentialExecutor = "SEQUENTIAL_EXECUTOR"
   VastRequest = "VAST_REQUEST"
   HlsTagProcessor = "HLS_TAG_PROCESSOR"
+  DashNodeProcessor = "DASH_NODE_PROCESSOR"
   Unknown(value: Str)
 }
 
@@ -1493,6 +1530,9 @@ pub struct GetFunctionResponse {
   pub vast_request_configuration: VastRequestConfiguration? = None
   /// The configuration for an HLS_TAG_PROCESSOR function.
   pub hls_tag_processor_configuration: HlsTagProcessorConfiguration? = None
+  /// Returns the saved DASH node processor settings for the requested
+  /// function.
+  pub dash_node_processor_configuration: DashNodeProcessorConfiguration? = None
   /// The tags assigned to the function. Tags are key-value pairs that you can
   /// associate with Amazon resources to help with organization, access
   /// control, and cost tracking. For more information, see Tagging AWS
@@ -2618,21 +2658,22 @@ pub struct PutFunctionRequest {
   /// your account.
   pub function_id: Str? = None
   /// The type of the function, which determines what the function can do at
-  /// runtime. Valid values: CUSTOM_OUTPUT – Evaluates expressions and
-  /// produces output bindings with no external calls. HTTP_REQUEST – Makes
-  /// an HTTP call to an external service and evaluates output expressions
-  /// that can reference the response. AWS_SERVICE_REQUEST – Makes an
-  /// authenticated request to a supported AWS service API and evaluates
-  /// output expressions that can reference the response. HLS_TAG_PROCESSOR
-  /// – Reads and changes HLS tags in the origin manifest at the
-  /// POST_ORIGIN_RESPONSE lifecycle hook. VAST_REQUEST – Calls a VAST
+  /// runtime. Valid values: CUSTOM_OUTPUT evaluates expressions and produces
+  /// output bindings with no external calls. HTTP_REQUEST makes an HTTP call
+  /// to an external service and evaluates output expressions that can
+  /// reference the response. AWS_SERVICE_REQUEST makes an authenticated
+  /// request to a supported AWS service API and evaluates output expressions
+  /// that can reference the response. HLS_TAG_PROCESSOR reads and changes HLS
+  /// tags in the origin manifest at the POST_ORIGIN_RESPONSE lifecycle hook.
+  /// DASH_NODE_PROCESSOR reads and changes nodes in a DASH origin manifest at
+  /// the POST_ORIGIN_RESPONSE lifecycle hook. VAST_REQUEST calls a VAST
   /// endpoint, parses the response as VAST, and makes the parsed ads
-  /// available to output expressions. SEQUENTIAL_EXECUTOR – Runs a sequence
-  /// of child functions in order, passing data between steps through
-  /// temporary data. CONCURRENT_EXECUTOR – Runs a set of child functions in
-  /// parallel, up to a maximum concurrency, and combines their output when
-  /// all functions complete. For more information, see Function types and
-  /// composition in the MediaTailor User Guide .
+  /// available to output expressions. SEQUENTIAL_EXECUTOR runs a sequence of
+  /// child functions in order, passing data between steps through temporary
+  /// data. CONCURRENT_EXECUTOR runs a set of child functions in parallel, up
+  /// to a maximum concurrency, and combines their output when all functions
+  /// complete. For more information, see Function types and composition in
+  /// the MediaTailor User Guide .
   pub function_type: FunctionType? = None
   /// A description of the function.
   pub description: Str? = None
@@ -2663,6 +2704,10 @@ pub struct PutFunctionRequest {
   /// runtime, tag filter, optional run condition, and output expressions.
   /// Required when FunctionType is HLS_TAG_PROCESSOR .
   pub hls_tag_processor_configuration: HlsTagProcessorConfiguration? = None
+  /// The runtime, node filter, optional run condition, and output expressions
+  /// that define how this DASH_NODE_PROCESSOR function evaluates nodes. You
+  /// need to configure this when FunctionType is DASH_NODE_PROCESSOR .
+  pub dash_node_processor_configuration: DashNodeProcessorConfiguration? = None
   /// The tags to assign to the function. Tags are key-value pairs that you
   /// can associate with Amazon resources to help with organization, access
   /// control, and cost tracking. For more information, see Tagging AWS
@@ -2693,6 +2738,9 @@ pub struct PutFunctionResponse {
   pub vast_request_configuration: VastRequestConfiguration? = None
   /// The configuration for an HLS_TAG_PROCESSOR function.
   pub hls_tag_processor_configuration: HlsTagProcessorConfiguration? = None
+  /// Returns the saved DASH node processor settings after MediaTailor creates
+  /// or updates the function.
+  pub dash_node_processor_configuration: DashNodeProcessorConfiguration? = None
   /// The tags assigned to the function. Tags are key-value pairs that you can
   /// associate with Amazon resources to help with organization, access
   /// control, and cost tracking. For more information, see Tagging AWS

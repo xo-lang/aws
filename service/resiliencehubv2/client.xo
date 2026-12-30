@@ -505,6 +505,44 @@ fn from_json_associated_system_list(v: json.Value) -> List[AssociatedSystem] ! S
   Ok(out)
 }
 
+fn json_of_attributed_resource(v: AttributedResource) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.identifier {
+    fs.push(("identifier", json.Value.Str(x)))
+  }
+  if let Some(x) = v.resource_type {
+    fs.push(("resourceType", json.Value.Str(x)))
+  }
+  if let Some(x) = v.aws_region {
+    fs.push(("awsRegion", json.Value.Str(x)))
+  }
+  if let Some(x) = v.name {
+    fs.push(("name", json.Value.Str(x)))
+  }
+  if let Some(x) = v.query_count {
+    fs.push(("queryCount", json.Value.Int(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_attributed_resource(v: json.Value) -> AttributedResource ! Str {
+  var out = AttributedResource{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "identifier" => out.identifier = jsonv.read_str(fv)?
+      "resourceType" => out.resource_type = jsonv.read_str(fv)?
+      "awsRegion" => out.aws_region = jsonv.read_str(fv)?
+      "name" => out.name = jsonv.read_str(fv)?
+      "queryCount" => out.query_count = jsonv.read_int(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
 fn json_of_availability_slo(v: AvailabilitySlo) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.target_value {
@@ -2021,6 +2059,12 @@ fn json_of_dependency_summary(v: DependencySummary) -> json.Value {
   if let Some(x) = v.comment {
     fs.push(("comment", json.Value.Str(x)))
   }
+  if let Some(x) = v.top_attributed_resources {
+    fs.push(("topAttributedResources", json_of_top_attributed_resource_list(x)))
+  }
+  if let Some(x) = v.attributed_resource_count {
+    fs.push(("attributedResourceCount", json.Value.Int(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -2042,6 +2086,8 @@ fn from_json_dependency_summary(v: json.Value) -> DependencySummary ! Str {
       "queryRange" => out.query_range = from_json_query_range(fv)?
       "criticality" => out.criticality = DependencyCriticality.from(jsonv.read_str(fv)?)
       "comment" => out.comment = jsonv.read_str(fv)?
+      "topAttributedResources" => out.top_attributed_resources = from_json_top_attributed_resource_list(fv)?
+      "attributedResourceCount" => out.attributed_resource_count = jsonv.read_int(fv)?
       _ => {}
     }
   }
@@ -6196,6 +6242,9 @@ fn json_of_query_data_point(v: QueryDataPoint) -> json.Value {
   if let Some(x) = v.query_count {
     fs.push(("queryCount", json.Value.Int(x)))
   }
+  if let Some(x) = v.attributed_resource_count {
+    fs.push(("attributedResourceCount", json.Value.Int(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -6208,6 +6257,7 @@ fn from_json_query_data_point(v: json.Value) -> QueryDataPoint ! Str {
     match k {
       "timestamp" => out.timestamp = jsonv.read_time(fv, "epoch-seconds")?
       "queryCount" => out.query_count = jsonv.read_int(fv)?
+      "attributedResourceCount" => out.attributed_resource_count = jsonv.read_int(fv)?
       _ => {}
     }
   }
@@ -10620,6 +10670,22 @@ fn from_json_throttling_exception(v: json.Value) -> ThrottlingException ! Str {
   Ok(out)
 }
 
+fn json_of_top_attributed_resource_list(v: List[AttributedResource]) -> json.Value {
+  json.Value.List(v.map(fn(x: AttributedResource) -> json.Value { json_of_attributed_resource(x) }))
+}
+
+fn from_json_top_attributed_resource_list(v: json.Value) -> List[AttributedResource] ! Str {
+  var out: List[AttributedResource] = []
+  for fv in jsonv.items(v)? {
+    if fv == json.Value.Null {
+      // a dense list skips nulls
+      continue
+    }
+    out.push(from_json_attributed_resource(fv)?)
+  }
+  Ok(out)
+}
+
 fn json_of_untag_resource_request(v: UntagResourceRequest) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.resource_arn {
@@ -13913,56 +13979,4 @@ pub fn deserialize_delete_service_function_error(resp: http.Response) -> DeleteS
     _ => {}
   }
   DeleteServiceFunctionErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes a service function.
-pub fn (c: Client) delete_service_function(input: DeleteServiceFunctionRequest) -> DeleteServiceFunctionResponse ! DeleteServiceFunctionErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_service_function(c.params, input)) ?? e => return Err(DeleteServiceFunctionErr.InvalidInput(e))
-  var req = serialize_delete_service_function(ep, input, "") ?? e => return Err(DeleteServiceFunctionErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteServiceFunctionErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_service_function_error(resp))
-  }
-  deserialize_delete_service_function(resp) ?? e => Err(DeleteServiceFunctionErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_service_function_resources(base: EndpointParameters, input: DeleteServiceFunctionResourcesRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteServiceFunctionResources.
-pub fn serialize_delete_service_function_resources(ep: rest.Endpoint, input: DeleteServiceFunctionResourcesRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  var body = b""
-  var fs: List[(Str, json.Value)] = []
-  if let Some(x) = input.service_arn {
-    fs.push(("serviceArn", json.Value.Str(x)))
-  }
-  if let Some(x) = input.service_function_id {
-    fs.push(("serviceFunctionId", json.Value.Str(x)))
-  }
-  if let Some(x) = input.resources {
-    fs.push(("resources", json_of_resource_list(x)))
-  }
-  body = json.Value.Object(fs).encode().bytes()
-  headers.push(("Content-Type", "application/json"))
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "POST",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/v2/delete-service-function-resources"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
 }

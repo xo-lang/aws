@@ -8,6 +8,1445 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+/// Lists user pools and their details in the current Amazon Web Services
+/// account. Amazon Cognito evaluates Identity and Access Management (IAM)
+/// policies in requests for this API operation. For this operation, you
+/// must use IAM credentials to authorize requests, and you must grant
+/// yourself the corresponding IAM permission in a policy. Learn more
+/// Signing Amazon Web Services API Requests Using the Amazon Cognito user
+/// pools API and user pool endpoints
+pub fn (c: Client) list_user_pools(input: ListUserPoolsRequest) -> ListUserPoolsResponse ! ListUserPoolsErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_user_pools(c.params, input)) ?? e => return Err(ListUserPoolsErr.InvalidInput(e))
+  var req = serialize_list_user_pools(ep, input, "") ?? e => return Err(ListUserPoolsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListUserPoolsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_user_pools_error(resp))
+  }
+  deserialize_list_user_pools(resp) ?? e => Err(ListUserPoolsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_user_sessions(base: EndpointParameters, input: ListUserSessionsRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListUserSessions.
+pub fn serialize_list_user_sessions(ep: rest.Endpoint, input: ListUserSessionsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.access_token {
+    fs.push(("AccessToken", json.Value.Str(x)))
+  }
+  if let Some(x) = input.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSCognitoIdentityProviderService.ListUserSessions"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_user_sessions(resp: http.Response) -> ListUserSessionsResponse ! Str {
+  var out = ListUserSessionsResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Sessions" => out.sessions = from_json_sessions_list_type(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListUserSessions.
+pub enum ListUserSessionsErr {
+  ForbiddenException(e: ForbiddenException)
+  InternalErrorException(e: InternalErrorException)
+  InvalidParameterException(e: InvalidParameterException)
+  NotAuthorizedException(e: NotAuthorizedException)
+  OperationNotEnabledException(e: OperationNotEnabledException)
+  PasswordResetRequiredException(e: PasswordResetRequiredException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  UserNotConfirmedException(e: UserNotConfirmedException)
+  UserNotFoundException(e: UserNotFoundException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListUserSessionsErr) display() -> Str {
+  match e {
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    NotAuthorizedException(x) => "NotAuthorizedException: ${x:?}"
+    OperationNotEnabledException(x) => "OperationNotEnabledException: ${x:?}"
+    PasswordResetRequiredException(x) => "PasswordResetRequiredException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    UserNotConfirmedException(x) => "UserNotConfirmedException: ${x:?}"
+    UserNotFoundException(x) => "UserNotFoundException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_user_sessions_error(resp: http.Response) -> ListUserSessionsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.ForbiddenException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.InternalErrorException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.InvalidParameterException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    "NotAuthorizedException" => match read_error_not_authorized_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.NotAuthorizedException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    "OperationNotEnabledException" => match read_error_operation_not_enabled_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.OperationNotEnabledException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    "PasswordResetRequiredException" => match read_error_password_reset_required_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.PasswordResetRequiredException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.ResourceNotFoundException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.TooManyRequestsException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    "UserNotConfirmedException" => match read_error_user_not_confirmed_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.UserNotConfirmedException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    "UserNotFoundException" => match read_error_user_not_found_exception(resp, body) {
+      Ok(x) => return ListUserSessionsErr.UserNotFoundException(x)
+      Err(msg) => return ListUserSessionsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListUserSessionsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Lists the active sessions for the currently signed-in user. Amazon
+/// Cognito authorizes this operation with the user's access token and
+/// returns all of the user's active sessions across every app client in the
+/// user pool, including both token sessions and SSO sessions. The
+/// IsCurrentSession field identifies the session that the calling access
+/// token belongs to. The results are eventually consistent, and new
+/// sessions are typically included within a few seconds.
+pub fn (c: Client) list_user_sessions(input: ListUserSessionsRequest) -> ListUserSessionsResponse ! ListUserSessionsErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_list_user_sessions(c.params, input)) ?? e => return Err(ListUserSessionsErr.InvalidInput(e))
+  let signing = routed with {auth: transport.Auth.None}
+  var req = serialize_list_user_sessions(ep, input, "") ?? e => return Err(ListUserSessionsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListUserSessionsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_user_sessions_error(resp))
+  }
+  deserialize_list_user_sessions(resp) ?? e => Err(ListUserSessionsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_users(base: EndpointParameters, input: ListUsersRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListUsers.
+pub fn serialize_list_users(ep: rest.Endpoint, input: ListUsersRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.user_pool_id {
+    fs.push(("UserPoolId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.attributes_to_get {
+    fs.push(("AttributesToGet", json_of_searched_attribute_names_list_type(x)))
+  }
+  if let Some(x) = input.limit {
+    fs.push(("Limit", json.Value.Int(x)))
+  }
+  if let Some(x) = input.pagination_token {
+    fs.push(("PaginationToken", json.Value.Str(x)))
+  }
+  if let Some(x) = input.filter {
+    fs.push(("Filter", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSCognitoIdentityProviderService.ListUsers"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_users(resp: http.Response) -> ListUsersResponse ! Str {
+  var out = ListUsersResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Users" => out.users = from_json_users_list_type(fv)?
+      "PaginationToken" => out.pagination_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListUsers.
+pub enum ListUsersErr {
+  InternalErrorException(e: InternalErrorException)
+  InvalidParameterException(e: InvalidParameterException)
+  NotAuthorizedException(e: NotAuthorizedException)
+  OperationNotEnabledException(e: OperationNotEnabledException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListUsersErr) display() -> Str {
+  match e {
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    NotAuthorizedException(x) => "NotAuthorizedException: ${x:?}"
+    OperationNotEnabledException(x) => "OperationNotEnabledException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_users_error(resp: http.Response) -> ListUsersErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return ListUsersErr.InternalErrorException(x)
+      Err(msg) => return ListUsersErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return ListUsersErr.InvalidParameterException(x)
+      Err(msg) => return ListUsersErr.Deserialize(msg)
+    }
+    "NotAuthorizedException" => match read_error_not_authorized_exception(resp, body) {
+      Ok(x) => return ListUsersErr.NotAuthorizedException(x)
+      Err(msg) => return ListUsersErr.Deserialize(msg)
+    }
+    "OperationNotEnabledException" => match read_error_operation_not_enabled_exception(resp, body) {
+      Ok(x) => return ListUsersErr.OperationNotEnabledException(x)
+      Err(msg) => return ListUsersErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return ListUsersErr.ResourceNotFoundException(x)
+      Err(msg) => return ListUsersErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return ListUsersErr.TooManyRequestsException(x)
+      Err(msg) => return ListUsersErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListUsersErr.Api(restjson.api_error(resp, body))
+}
+
+/// Given a user pool ID, returns a list of users and their basic details in
+/// a user pool. This operation is eventually consistent. You might
+/// experience a delay before results are up-to-date. To validate the
+/// existence or configuration of an individual user, use AdminGetUser .
+/// Amazon Cognito evaluates Identity and Access Management (IAM) policies
+/// in requests for this API operation. For this operation, you must use IAM
+/// credentials to authorize requests, and you must grant yourself the
+/// corresponding IAM permission in a policy. Learn more Signing Amazon Web
+/// Services API Requests Using the Amazon Cognito user pools API and user
+/// pool endpoints
+pub fn (c: Client) list_users(input: ListUsersRequest) -> ListUsersResponse ! ListUsersErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_users(c.params, input)) ?? e => return Err(ListUsersErr.InvalidInput(e))
+  var req = serialize_list_users(ep, input, "") ?? e => return Err(ListUsersErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListUsersErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_users_error(resp))
+  }
+  deserialize_list_users(resp) ?? e => Err(ListUsersErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_users_in_group(base: EndpointParameters, input: ListUsersInGroupRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListUsersInGroup.
+pub fn serialize_list_users_in_group(ep: rest.Endpoint, input: ListUsersInGroupRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.user_pool_id {
+    fs.push(("UserPoolId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.group_name {
+    fs.push(("GroupName", json.Value.Str(x)))
+  }
+  if let Some(x) = input.limit {
+    fs.push(("Limit", json.Value.Int(x)))
+  }
+  if let Some(x) = input.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSCognitoIdentityProviderService.ListUsersInGroup"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_users_in_group(resp: http.Response) -> ListUsersInGroupResponse ! Str {
+  var out = ListUsersInGroupResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Users" => out.users = from_json_users_list_type(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListUsersInGroup.
+pub enum ListUsersInGroupErr {
+  InternalErrorException(e: InternalErrorException)
+  InvalidParameterException(e: InvalidParameterException)
+  NotAuthorizedException(e: NotAuthorizedException)
+  OperationNotEnabledException(e: OperationNotEnabledException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListUsersInGroupErr) display() -> Str {
+  match e {
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    NotAuthorizedException(x) => "NotAuthorizedException: ${x:?}"
+    OperationNotEnabledException(x) => "OperationNotEnabledException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_users_in_group_error(resp: http.Response) -> ListUsersInGroupErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return ListUsersInGroupErr.InternalErrorException(x)
+      Err(msg) => return ListUsersInGroupErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return ListUsersInGroupErr.InvalidParameterException(x)
+      Err(msg) => return ListUsersInGroupErr.Deserialize(msg)
+    }
+    "NotAuthorizedException" => match read_error_not_authorized_exception(resp, body) {
+      Ok(x) => return ListUsersInGroupErr.NotAuthorizedException(x)
+      Err(msg) => return ListUsersInGroupErr.Deserialize(msg)
+    }
+    "OperationNotEnabledException" => match read_error_operation_not_enabled_exception(resp, body) {
+      Ok(x) => return ListUsersInGroupErr.OperationNotEnabledException(x)
+      Err(msg) => return ListUsersInGroupErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return ListUsersInGroupErr.ResourceNotFoundException(x)
+      Err(msg) => return ListUsersInGroupErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return ListUsersInGroupErr.TooManyRequestsException(x)
+      Err(msg) => return ListUsersInGroupErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListUsersInGroupErr.Api(restjson.api_error(resp, body))
+}
+
+/// Given a user pool ID and a group name, returns a list of users in the
+/// group. For more information about user pool groups, see Adding groups to
+/// a user pool . Amazon Cognito evaluates Identity and Access Management
+/// (IAM) policies in requests for this API operation. For this operation,
+/// you must use IAM credentials to authorize requests, and you must grant
+/// yourself the corresponding IAM permission in a policy. Learn more
+/// Signing Amazon Web Services API Requests Using the Amazon Cognito user
+/// pools API and user pool endpoints
+pub fn (c: Client) list_users_in_group(input: ListUsersInGroupRequest) -> ListUsersInGroupResponse ! ListUsersInGroupErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_list_users_in_group(c.params, input)) ?? e => return Err(ListUsersInGroupErr.InvalidInput(e))
+  var req = serialize_list_users_in_group(ep, input, "") ?? e => return Err(ListUsersInGroupErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListUsersInGroupErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_users_in_group_error(resp))
+  }
+  deserialize_list_users_in_group(resp) ?? e => Err(ListUsersInGroupErr.Deserialize(e))
+}
+
+pub fn endpoint_params_list_web_authn_credentials(base: EndpointParameters, input: ListWebAuthnCredentialsRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ListWebAuthnCredentials.
+pub fn serialize_list_web_authn_credentials(ep: rest.Endpoint, input: ListWebAuthnCredentialsRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.access_token {
+    fs.push(("AccessToken", json.Value.Str(x)))
+  }
+  if let Some(x) = input.next_token {
+    fs.push(("NextToken", json.Value.Str(x)))
+  }
+  if let Some(x) = input.max_results {
+    fs.push(("MaxResults", json.Value.Int(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSCognitoIdentityProviderService.ListWebAuthnCredentials"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_list_web_authn_credentials(resp: http.Response) -> ListWebAuthnCredentialsResponse ! Str {
+  var out = ListWebAuthnCredentialsResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Credentials" => out.credentials = from_json_web_authn_credential_description_list_type(fv)?
+      "NextToken" => out.next_token = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ListWebAuthnCredentials.
+pub enum ListWebAuthnCredentialsErr {
+  ForbiddenException(e: ForbiddenException)
+  InternalErrorException(e: InternalErrorException)
+  InvalidParameterException(e: InvalidParameterException)
+  LimitExceededException(e: LimitExceededException)
+  NotAuthorizedException(e: NotAuthorizedException)
+  OperationNotEnabledException(e: OperationNotEnabledException)
+  PasswordResetRequiredException(e: PasswordResetRequiredException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ListWebAuthnCredentialsErr) display() -> Str {
+  match e {
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    NotAuthorizedException(x) => "NotAuthorizedException: ${x:?}"
+    OperationNotEnabledException(x) => "OperationNotEnabledException: ${x:?}"
+    PasswordResetRequiredException(x) => "PasswordResetRequiredException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_list_web_authn_credentials_error(resp: http.Response) -> ListWebAuthnCredentialsErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return ListWebAuthnCredentialsErr.ForbiddenException(x)
+      Err(msg) => return ListWebAuthnCredentialsErr.Deserialize(msg)
+    }
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return ListWebAuthnCredentialsErr.InternalErrorException(x)
+      Err(msg) => return ListWebAuthnCredentialsErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return ListWebAuthnCredentialsErr.InvalidParameterException(x)
+      Err(msg) => return ListWebAuthnCredentialsErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return ListWebAuthnCredentialsErr.LimitExceededException(x)
+      Err(msg) => return ListWebAuthnCredentialsErr.Deserialize(msg)
+    }
+    "NotAuthorizedException" => match read_error_not_authorized_exception(resp, body) {
+      Ok(x) => return ListWebAuthnCredentialsErr.NotAuthorizedException(x)
+      Err(msg) => return ListWebAuthnCredentialsErr.Deserialize(msg)
+    }
+    "OperationNotEnabledException" => match read_error_operation_not_enabled_exception(resp, body) {
+      Ok(x) => return ListWebAuthnCredentialsErr.OperationNotEnabledException(x)
+      Err(msg) => return ListWebAuthnCredentialsErr.Deserialize(msg)
+    }
+    "PasswordResetRequiredException" => match read_error_password_reset_required_exception(resp, body) {
+      Ok(x) => return ListWebAuthnCredentialsErr.PasswordResetRequiredException(x)
+      Err(msg) => return ListWebAuthnCredentialsErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return ListWebAuthnCredentialsErr.TooManyRequestsException(x)
+      Err(msg) => return ListWebAuthnCredentialsErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ListWebAuthnCredentialsErr.Api(restjson.api_error(resp, body))
+}
+
+/// Generates a list of the currently signed-in user's registered passkey,
+/// or WebAuthn, credentials. Authorize this action with a signed-in user's
+/// access token. It must include the scope aws.cognito.signin.user.admin .
+/// Amazon Cognito doesn't evaluate Identity and Access Management (IAM)
+/// policies in requests for this API operation. For this operation, you
+/// can't use IAM credentials to authorize requests, and you can't grant IAM
+/// permissions in policies. For more information about authorization models
+/// in Amazon Cognito, see Using the Amazon Cognito user pools API and user
+/// pool endpoints .
+pub fn (c: Client) list_web_authn_credentials(input: ListWebAuthnCredentialsRequest) -> ListWebAuthnCredentialsResponse ! ListWebAuthnCredentialsErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_list_web_authn_credentials(c.params, input)) ?? e => return Err(ListWebAuthnCredentialsErr.InvalidInput(e))
+  let signing = routed with {auth: transport.Auth.None}
+  var req = serialize_list_web_authn_credentials(ep, input, "") ?? e => return Err(ListWebAuthnCredentialsErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ListWebAuthnCredentialsErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_list_web_authn_credentials_error(resp))
+  }
+  deserialize_list_web_authn_credentials(resp) ?? e => Err(ListWebAuthnCredentialsErr.Deserialize(e))
+}
+
+pub fn endpoint_params_resend_confirmation_code(base: EndpointParameters, input: ResendConfirmationCodeRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of ResendConfirmationCode.
+pub fn serialize_resend_confirmation_code(ep: rest.Endpoint, input: ResendConfirmationCodeRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.client_id {
+    fs.push(("ClientId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.secret_hash {
+    fs.push(("SecretHash", json.Value.Str(x)))
+  }
+  if let Some(x) = input.user_context_data {
+    fs.push(("UserContextData", json_of_user_context_data_type(x)))
+  }
+  if let Some(x) = input.username {
+    fs.push(("Username", json.Value.Str(x)))
+  }
+  if let Some(x) = input.analytics_metadata {
+    fs.push(("AnalyticsMetadata", json_of_analytics_metadata_type(x)))
+  }
+  if let Some(x) = input.client_metadata {
+    fs.push(("ClientMetadata", json_of_client_metadata_type(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSCognitoIdentityProviderService.ResendConfirmationCode"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_resend_confirmation_code(resp: http.Response) -> ResendConfirmationCodeResponse ! Str {
+  var out = ResendConfirmationCodeResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "CodeDeliveryDetails" => out.code_delivery_details = from_json_code_delivery_details_type(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of ResendConfirmationCode.
+pub enum ResendConfirmationCodeErr {
+  CodeDeliveryFailureException(e: CodeDeliveryFailureException)
+  ForbiddenException(e: ForbiddenException)
+  InternalErrorException(e: InternalErrorException)
+  InvalidEmailRoleAccessPolicyException(e: InvalidEmailRoleAccessPolicyException)
+  InvalidLambdaResponseException(e: InvalidLambdaResponseException)
+  InvalidParameterException(e: InvalidParameterException)
+  InvalidSmsRoleAccessPolicyException(e: InvalidSmsRoleAccessPolicyException)
+  InvalidSmsRoleTrustRelationshipException(e: InvalidSmsRoleTrustRelationshipException)
+  LimitExceededException(e: LimitExceededException)
+  NotAuthorizedException(e: NotAuthorizedException)
+  OperationNotEnabledException(e: OperationNotEnabledException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  UnexpectedLambdaException(e: UnexpectedLambdaException)
+  UserLambdaValidationException(e: UserLambdaValidationException)
+  UserNotFoundException(e: UserNotFoundException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: ResendConfirmationCodeErr) display() -> Str {
+  match e {
+    CodeDeliveryFailureException(x) => "CodeDeliveryFailureException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidEmailRoleAccessPolicyException(x) => "InvalidEmailRoleAccessPolicyException: ${x:?}"
+    InvalidLambdaResponseException(x) => "InvalidLambdaResponseException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    InvalidSmsRoleAccessPolicyException(x) => "InvalidSmsRoleAccessPolicyException: ${x:?}"
+    InvalidSmsRoleTrustRelationshipException(x) => "InvalidSmsRoleTrustRelationshipException: ${x:?}"
+    LimitExceededException(x) => "LimitExceededException: ${x:?}"
+    NotAuthorizedException(x) => "NotAuthorizedException: ${x:?}"
+    OperationNotEnabledException(x) => "OperationNotEnabledException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    UnexpectedLambdaException(x) => "UnexpectedLambdaException: ${x:?}"
+    UserLambdaValidationException(x) => "UserLambdaValidationException: ${x:?}"
+    UserNotFoundException(x) => "UserNotFoundException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_resend_confirmation_code_error(resp: http.Response) -> ResendConfirmationCodeErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "CodeDeliveryFailureException" => match read_error_code_delivery_failure_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.CodeDeliveryFailureException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.ForbiddenException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.InternalErrorException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "InvalidEmailRoleAccessPolicyException" => match read_error_invalid_email_role_access_policy_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.InvalidEmailRoleAccessPolicyException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "InvalidLambdaResponseException" => match read_error_invalid_lambda_response_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.InvalidLambdaResponseException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.InvalidParameterException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "InvalidSmsRoleAccessPolicyException" => match read_error_invalid_sms_role_access_policy_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.InvalidSmsRoleAccessPolicyException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "InvalidSmsRoleTrustRelationshipException" => match read_error_invalid_sms_role_trust_relationship_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.InvalidSmsRoleTrustRelationshipException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "LimitExceededException" => match read_error_limit_exceeded_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.LimitExceededException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "NotAuthorizedException" => match read_error_not_authorized_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.NotAuthorizedException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "OperationNotEnabledException" => match read_error_operation_not_enabled_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.OperationNotEnabledException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.ResourceNotFoundException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.TooManyRequestsException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "UnexpectedLambdaException" => match read_error_unexpected_lambda_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.UnexpectedLambdaException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "UserLambdaValidationException" => match read_error_user_lambda_validation_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.UserLambdaValidationException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    "UserNotFoundException" => match read_error_user_not_found_exception(resp, body) {
+      Ok(x) => return ResendConfirmationCodeErr.UserNotFoundException(x)
+      Err(msg) => return ResendConfirmationCodeErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  ResendConfirmationCodeErr.Api(restjson.api_error(resp, body))
+}
+
+/// Resends the code that confirms a new account for a user who has signed
+/// up in your user pool. Amazon Cognito sends confirmation codes to the
+/// user attribute in the AutoVerifiedAttributes property of your user pool.
+/// When you prompt new users for the confirmation code, include a "Resend
+/// code" option that generates a call to this API operation. Amazon Cognito
+/// doesn't evaluate Identity and Access Management (IAM) policies in
+/// requests for this API operation. For this operation, you can't use IAM
+/// credentials to authorize requests, and you can't grant IAM permissions
+/// in policies. For more information about authorization models in Amazon
+/// Cognito, see Using the Amazon Cognito user pools API and user pool
+/// endpoints . This action might generate an SMS text message. Starting
+/// June 1, 2021, US telecom carriers require you to register an origination
+/// phone number before you can send SMS messages to US phone numbers. If
+/// you use SMS text messages in Amazon Cognito, you must register a phone
+/// number with Amazon Pinpoint . Amazon Cognito uses the registered number
+/// automatically. Otherwise, Amazon Cognito users who must receive SMS
+/// messages might not be able to sign up, activate their accounts, or sign
+/// in. If you have never used SMS text messages with Amazon Cognito or any
+/// other Amazon Web Services service, Amazon Simple Notification Service
+/// might place your account in the SMS sandbox. In sandbox mode , you can
+/// send messages only to verified phone numbers. After you test your app
+/// while in the sandbox environment, you can move out of the sandbox and
+/// into production. For more information, see SMS message settings for
+/// Amazon Cognito user pools in the Amazon Cognito Developer Guide .
+pub fn (c: Client) resend_confirmation_code(input: ResendConfirmationCodeRequest) -> ResendConfirmationCodeResponse ! ResendConfirmationCodeErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_resend_confirmation_code(c.params, input)) ?? e => return Err(ResendConfirmationCodeErr.InvalidInput(e))
+  let signing = routed with {auth: transport.Auth.None}
+  var req = serialize_resend_confirmation_code(ep, input, "") ?? e => return Err(ResendConfirmationCodeErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(ResendConfirmationCodeErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_resend_confirmation_code_error(resp))
+  }
+  deserialize_resend_confirmation_code(resp) ?? e => Err(ResendConfirmationCodeErr.Deserialize(e))
+}
+
+pub fn endpoint_params_respond_to_auth_challenge(base: EndpointParameters, input: RespondToAuthChallengeRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of RespondToAuthChallenge.
+pub fn serialize_respond_to_auth_challenge(ep: rest.Endpoint, input: RespondToAuthChallengeRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.client_id {
+    fs.push(("ClientId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.challenge_name {
+    fs.push(("ChallengeName", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.session {
+    fs.push(("Session", json.Value.Str(x)))
+  }
+  if let Some(x) = input.challenge_responses {
+    fs.push(("ChallengeResponses", json_of_challenge_responses_type(x)))
+  }
+  if let Some(x) = input.analytics_metadata {
+    fs.push(("AnalyticsMetadata", json_of_analytics_metadata_type(x)))
+  }
+  if let Some(x) = input.user_context_data {
+    fs.push(("UserContextData", json_of_user_context_data_type(x)))
+  }
+  if let Some(x) = input.client_metadata {
+    fs.push(("ClientMetadata", json_of_client_metadata_type(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSCognitoIdentityProviderService.RespondToAuthChallenge"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_respond_to_auth_challenge(resp: http.Response) -> RespondToAuthChallengeResponse ! Str {
+  var out = RespondToAuthChallengeResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "ChallengeName" => out.challenge_name = ChallengeNameType.from(jsonv.read_str(fv)?)
+      "Session" => out.session = jsonv.read_str(fv)?
+      "ChallengeParameters" => out.challenge_parameters = from_json_challenge_parameters_type(fv)?
+      "AuthenticationResult" => out.authentication_result = from_json_authentication_result_type(fv)?
+      "AvailableChallenges" => out.available_challenges = from_json_available_challenge_list_type(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of RespondToAuthChallenge.
+pub enum RespondToAuthChallengeErr {
+  AliasExistsException(e: AliasExistsException)
+  CodeMismatchException(e: CodeMismatchException)
+  ExpiredCodeException(e: ExpiredCodeException)
+  ForbiddenException(e: ForbiddenException)
+  InternalErrorException(e: InternalErrorException)
+  InvalidEmailRoleAccessPolicyException(e: InvalidEmailRoleAccessPolicyException)
+  InvalidLambdaResponseException(e: InvalidLambdaResponseException)
+  InvalidParameterException(e: InvalidParameterException)
+  InvalidPasswordException(e: InvalidPasswordException)
+  InvalidSmsRoleAccessPolicyException(e: InvalidSmsRoleAccessPolicyException)
+  InvalidSmsRoleTrustRelationshipException(e: InvalidSmsRoleTrustRelationshipException)
+  InvalidUserPoolConfigurationException(e: InvalidUserPoolConfigurationException)
+  MFAMethodNotFoundException(e: MFAMethodNotFoundException)
+  NotAuthorizedException(e: NotAuthorizedException)
+  OperationNotEnabledException(e: OperationNotEnabledException)
+  PasswordHistoryPolicyViolationException(e: PasswordHistoryPolicyViolationException)
+  PasswordResetRequiredException(e: PasswordResetRequiredException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  SoftwareTokenMFANotFoundException(e: SoftwareTokenMFANotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  UnexpectedLambdaException(e: UnexpectedLambdaException)
+  UserLambdaValidationException(e: UserLambdaValidationException)
+  UserNotConfirmedException(e: UserNotConfirmedException)
+  UserNotFoundException(e: UserNotFoundException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: RespondToAuthChallengeErr) display() -> Str {
+  match e {
+    AliasExistsException(x) => "AliasExistsException: ${x:?}"
+    CodeMismatchException(x) => "CodeMismatchException: ${x:?}"
+    ExpiredCodeException(x) => "ExpiredCodeException: ${x:?}"
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidEmailRoleAccessPolicyException(x) => "InvalidEmailRoleAccessPolicyException: ${x:?}"
+    InvalidLambdaResponseException(x) => "InvalidLambdaResponseException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    InvalidPasswordException(x) => "InvalidPasswordException: ${x:?}"
+    InvalidSmsRoleAccessPolicyException(x) => "InvalidSmsRoleAccessPolicyException: ${x:?}"
+    InvalidSmsRoleTrustRelationshipException(x) => "InvalidSmsRoleTrustRelationshipException: ${x:?}"
+    InvalidUserPoolConfigurationException(x) => "InvalidUserPoolConfigurationException: ${x:?}"
+    MFAMethodNotFoundException(x) => "MFAMethodNotFoundException: ${x:?}"
+    NotAuthorizedException(x) => "NotAuthorizedException: ${x:?}"
+    OperationNotEnabledException(x) => "OperationNotEnabledException: ${x:?}"
+    PasswordHistoryPolicyViolationException(x) => "PasswordHistoryPolicyViolationException: ${x:?}"
+    PasswordResetRequiredException(x) => "PasswordResetRequiredException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    SoftwareTokenMFANotFoundException(x) => "SoftwareTokenMFANotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    UnexpectedLambdaException(x) => "UnexpectedLambdaException: ${x:?}"
+    UserLambdaValidationException(x) => "UserLambdaValidationException: ${x:?}"
+    UserNotConfirmedException(x) => "UserNotConfirmedException: ${x:?}"
+    UserNotFoundException(x) => "UserNotFoundException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_respond_to_auth_challenge_error(resp: http.Response) -> RespondToAuthChallengeErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AliasExistsException" => match read_error_alias_exists_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.AliasExistsException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "CodeMismatchException" => match read_error_code_mismatch_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.CodeMismatchException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "ExpiredCodeException" => match read_error_expired_code_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.ExpiredCodeException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.ForbiddenException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.InternalErrorException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "InvalidEmailRoleAccessPolicyException" => match read_error_invalid_email_role_access_policy_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.InvalidEmailRoleAccessPolicyException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "InvalidLambdaResponseException" => match read_error_invalid_lambda_response_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.InvalidLambdaResponseException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.InvalidParameterException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "InvalidPasswordException" => match read_error_invalid_password_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.InvalidPasswordException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "InvalidSmsRoleAccessPolicyException" => match read_error_invalid_sms_role_access_policy_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.InvalidSmsRoleAccessPolicyException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "InvalidSmsRoleTrustRelationshipException" => match read_error_invalid_sms_role_trust_relationship_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.InvalidSmsRoleTrustRelationshipException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "InvalidUserPoolConfigurationException" => match read_error_invalid_user_pool_configuration_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.InvalidUserPoolConfigurationException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "MFAMethodNotFoundException" => match read_error_mfa_method_not_found_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.MFAMethodNotFoundException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "NotAuthorizedException" => match read_error_not_authorized_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.NotAuthorizedException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "OperationNotEnabledException" => match read_error_operation_not_enabled_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.OperationNotEnabledException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "PasswordHistoryPolicyViolationException" => match read_error_password_history_policy_violation_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.PasswordHistoryPolicyViolationException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "PasswordResetRequiredException" => match read_error_password_reset_required_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.PasswordResetRequiredException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.ResourceNotFoundException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "SoftwareTokenMFANotFoundException" => match read_error_software_token_mfa_not_found_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.SoftwareTokenMFANotFoundException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.TooManyRequestsException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "UnexpectedLambdaException" => match read_error_unexpected_lambda_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.UnexpectedLambdaException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "UserLambdaValidationException" => match read_error_user_lambda_validation_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.UserLambdaValidationException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "UserNotConfirmedException" => match read_error_user_not_confirmed_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.UserNotConfirmedException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    "UserNotFoundException" => match read_error_user_not_found_exception(resp, body) {
+      Ok(x) => return RespondToAuthChallengeErr.UserNotFoundException(x)
+      Err(msg) => return RespondToAuthChallengeErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  RespondToAuthChallengeErr.Api(restjson.api_error(resp, body))
+}
+
+/// Some API operations in a user pool generate a challenge, like a prompt
+/// for an MFA code, for device authentication that bypasses MFA, or for a
+/// custom authentication challenge. A RespondToAuthChallenge API request
+/// provides the answer to that challenge, like a code or a secure remote
+/// password (SRP). The parameters of a response to an authentication
+/// challenge vary with the type of challenge. For more information about
+/// custom authentication challenges, see Custom authentication challenge
+/// Lambda triggers . Amazon Cognito doesn't evaluate Identity and Access
+/// Management (IAM) policies in requests for this API operation. For this
+/// operation, you can't use IAM credentials to authorize requests, and you
+/// can't grant IAM permissions in policies. For more information about
+/// authorization models in Amazon Cognito, see Using the Amazon Cognito
+/// user pools API and user pool endpoints . This action might generate an
+/// SMS text message. Starting June 1, 2021, US telecom carriers require you
+/// to register an origination phone number before you can send SMS messages
+/// to US phone numbers. If you use SMS text messages in Amazon Cognito, you
+/// must register a phone number with Amazon Pinpoint . Amazon Cognito uses
+/// the registered number automatically. Otherwise, Amazon Cognito users who
+/// must receive SMS messages might not be able to sign up, activate their
+/// accounts, or sign in. If you have never used SMS text messages with
+/// Amazon Cognito or any other Amazon Web Services service, Amazon Simple
+/// Notification Service might place your account in the SMS sandbox. In
+/// sandbox mode , you can send messages only to verified phone numbers.
+/// After you test your app while in the sandbox environment, you can move
+/// out of the sandbox and into production. For more information, see SMS
+/// message settings for Amazon Cognito user pools in the Amazon Cognito
+/// Developer Guide .
+pub fn (c: Client) respond_to_auth_challenge(input: RespondToAuthChallengeRequest) -> RespondToAuthChallengeResponse ! RespondToAuthChallengeErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_respond_to_auth_challenge(c.params, input)) ?? e => return Err(RespondToAuthChallengeErr.InvalidInput(e))
+  let signing = routed with {auth: transport.Auth.None}
+  var req = serialize_respond_to_auth_challenge(ep, input, "") ?? e => return Err(RespondToAuthChallengeErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RespondToAuthChallengeErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_respond_to_auth_challenge_error(resp))
+  }
+  deserialize_respond_to_auth_challenge(resp) ?? e => Err(RespondToAuthChallengeErr.Deserialize(e))
+}
+
+pub fn endpoint_params_revoke_token(base: EndpointParameters, input: RevokeTokenRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of RevokeToken.
+pub fn serialize_revoke_token(ep: rest.Endpoint, input: RevokeTokenRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.token {
+    fs.push(("Token", json.Value.Str(x)))
+  }
+  if let Some(x) = input.client_id {
+    fs.push(("ClientId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.client_secret {
+    fs.push(("ClientSecret", json.Value.Str(x)))
+  }
+  if let Some(x) = input.revoke_associated_sessions {
+    fs.push(("RevokeAssociatedSessions", json.Value.Str(x.value())))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSCognitoIdentityProviderService.RevokeToken"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_revoke_token(resp: http.Response) -> RevokeTokenResponse ! Str {
+  var out = RevokeTokenResponse{}
+  Ok(out)
+}
+
+/// The errors of RevokeToken.
+pub enum RevokeTokenErr {
+  ForbiddenException(e: ForbiddenException)
+  InternalErrorException(e: InternalErrorException)
+  InvalidParameterException(e: InvalidParameterException)
+  OperationNotEnabledException(e: OperationNotEnabledException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  UnauthorizedException(e: UnauthorizedException)
+  UnsupportedOperationException(e: UnsupportedOperationException)
+  UnsupportedTokenTypeException(e: UnsupportedTokenTypeException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: RevokeTokenErr) display() -> Str {
+  match e {
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    OperationNotEnabledException(x) => "OperationNotEnabledException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    UnauthorizedException(x) => "UnauthorizedException: ${x:?}"
+    UnsupportedOperationException(x) => "UnsupportedOperationException: ${x:?}"
+    UnsupportedTokenTypeException(x) => "UnsupportedTokenTypeException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_revoke_token_error(resp: http.Response) -> RevokeTokenErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return RevokeTokenErr.ForbiddenException(x)
+      Err(msg) => return RevokeTokenErr.Deserialize(msg)
+    }
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return RevokeTokenErr.InternalErrorException(x)
+      Err(msg) => return RevokeTokenErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return RevokeTokenErr.InvalidParameterException(x)
+      Err(msg) => return RevokeTokenErr.Deserialize(msg)
+    }
+    "OperationNotEnabledException" => match read_error_operation_not_enabled_exception(resp, body) {
+      Ok(x) => return RevokeTokenErr.OperationNotEnabledException(x)
+      Err(msg) => return RevokeTokenErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return RevokeTokenErr.TooManyRequestsException(x)
+      Err(msg) => return RevokeTokenErr.Deserialize(msg)
+    }
+    "UnauthorizedException" => match read_error_unauthorized_exception(resp, body) {
+      Ok(x) => return RevokeTokenErr.UnauthorizedException(x)
+      Err(msg) => return RevokeTokenErr.Deserialize(msg)
+    }
+    "UnsupportedOperationException" => match read_error_unsupported_operation_exception(resp, body) {
+      Ok(x) => return RevokeTokenErr.UnsupportedOperationException(x)
+      Err(msg) => return RevokeTokenErr.Deserialize(msg)
+    }
+    "UnsupportedTokenTypeException" => match read_error_unsupported_token_type_exception(resp, body) {
+      Ok(x) => return RevokeTokenErr.UnsupportedTokenTypeException(x)
+      Err(msg) => return RevokeTokenErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  RevokeTokenErr.Api(restjson.api_error(resp, body))
+}
+
+/// Revokes all of the access tokens generated by, and at the same time as,
+/// the specified refresh token. After a token is revoked, you can't use the
+/// revoked token to access Amazon Cognito user APIs, or to authorize access
+/// to your resource server. Amazon Cognito doesn't evaluate Identity and
+/// Access Management (IAM) policies in requests for this API operation. For
+/// this operation, you can't use IAM credentials to authorize requests, and
+/// you can't grant IAM permissions in policies. For more information about
+/// authorization models in Amazon Cognito, see Using the Amazon Cognito
+/// user pools API and user pool endpoints .
+pub fn (c: Client) revoke_token(input: RevokeTokenRequest) -> RevokeTokenResponse ! RevokeTokenErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_revoke_token(c.params, input)) ?? e => return Err(RevokeTokenErr.InvalidInput(e))
+  let signing = routed with {auth: transport.Auth.None}
+  var req = serialize_revoke_token(ep, input, "") ?? e => return Err(RevokeTokenErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RevokeTokenErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_revoke_token_error(resp))
+  }
+  deserialize_revoke_token(resp) ?? e => Err(RevokeTokenErr.Deserialize(e))
+}
+
+pub fn endpoint_params_revoke_user_session(base: EndpointParameters, input: RevokeUserSessionRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of RevokeUserSession.
+pub fn serialize_revoke_user_session(ep: rest.Endpoint, input: RevokeUserSessionRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.access_token {
+    fs.push(("AccessToken", json.Value.Str(x)))
+  }
+  if let Some(x) = input.session_id {
+    fs.push(("SessionId", json.Value.Str(x)))
+  }
+  if let Some(x) = input.revoke_associated_sessions {
+    fs.push(("RevokeAssociatedSessions", json.Value.Str(x.value())))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/x-amz-json-1.1"))
+  headers.push(("X-Amz-Target", "AWSCognitoIdentityProviderService.RevokeUserSession"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.rpc_path(ep.path),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_revoke_user_session(resp: http.Response) -> RevokeUserSessionResponse ! Str {
+  var out = RevokeUserSessionResponse{}
+  Ok(out)
+}
+
+/// The errors of RevokeUserSession.
+pub enum RevokeUserSessionErr {
+  ForbiddenException(e: ForbiddenException)
+  InternalErrorException(e: InternalErrorException)
+  InvalidParameterException(e: InvalidParameterException)
+  NotAuthorizedException(e: NotAuthorizedException)
+  OperationNotEnabledException(e: OperationNotEnabledException)
+  PasswordResetRequiredException(e: PasswordResetRequiredException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  TooManyRequestsException(e: TooManyRequestsException)
+  UserNotConfirmedException(e: UserNotConfirmedException)
+  UserNotFoundException(e: UserNotFoundException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: RevokeUserSessionErr) display() -> Str {
+  match e {
+    ForbiddenException(x) => "ForbiddenException: ${x:?}"
+    InternalErrorException(x) => "InternalErrorException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    NotAuthorizedException(x) => "NotAuthorizedException: ${x:?}"
+    OperationNotEnabledException(x) => "OperationNotEnabledException: ${x:?}"
+    PasswordResetRequiredException(x) => "PasswordResetRequiredException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    TooManyRequestsException(x) => "TooManyRequestsException: ${x:?}"
+    UserNotConfirmedException(x) => "UserNotConfirmedException: ${x:?}"
+    UserNotFoundException(x) => "UserNotFoundException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_revoke_user_session_error(resp: http.Response) -> RevokeUserSessionErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "ForbiddenException" => match read_error_forbidden_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.ForbiddenException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    "InternalErrorException" => match read_error_internal_error_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.InternalErrorException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.InvalidParameterException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    "NotAuthorizedException" => match read_error_not_authorized_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.NotAuthorizedException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    "OperationNotEnabledException" => match read_error_operation_not_enabled_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.OperationNotEnabledException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    "PasswordResetRequiredException" => match read_error_password_reset_required_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.PasswordResetRequiredException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.ResourceNotFoundException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    "TooManyRequestsException" => match read_error_too_many_requests_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.TooManyRequestsException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    "UserNotConfirmedException" => match read_error_user_not_confirmed_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.UserNotConfirmedException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    "UserNotFoundException" => match read_error_user_not_found_exception(resp, body) {
+      Ok(x) => return RevokeUserSessionErr.UserNotFoundException(x)
+      Err(msg) => return RevokeUserSessionErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  RevokeUserSessionErr.Api(restjson.api_error(resp, body))
+}
+
+/// Revokes a specific session for the currently signed-in user. Amazon
+/// Cognito authorizes this operation with the user's access token, revokes
+/// all refresh and access tokens that are associated with the session, and
+/// deletes the session record. You can't revoke the session that the
+/// calling access token belongs to.
+pub fn (c: Client) revoke_user_session(input: RevokeUserSessionRequest) -> RevokeUserSessionResponse ! RevokeUserSessionErr uses (net.dial, clock, rand) {
+  let (ep, routed, extra) = c.route(endpoint_params_revoke_user_session(c.params, input)) ?? e => return Err(RevokeUserSessionErr.InvalidInput(e))
+  let signing = routed with {auth: transport.Auth.None}
+  var req = serialize_revoke_user_session(ep, input, "") ?? e => return Err(RevokeUserSessionErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(RevokeUserSessionErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_revoke_user_session_error(resp))
+  }
+  deserialize_revoke_user_session(resp) ?? e => Err(RevokeUserSessionErr.Deserialize(e))
+}
+
 pub fn endpoint_params_set_log_delivery_configuration(base: EndpointParameters, input: SetLogDeliveryConfigurationRequest) -> EndpointParameters {
   let _ = input
   base
@@ -2802,8 +4241,8 @@ pub fn deserialize_update_client_metadata_url_state_error(resp: http.Response) -
   UpdateClientMetadataURLStateErr.Api(restjson.api_error(resp, body))
 }
 
-/// Changes the cache state of a client metadata document URL for a client
-/// ID metadata document (CIMD) policy. Refresh a URL to make Amazon Cognito
+/// Changes the cache state of a client metadata document URL for a Client
+/// ID Metadata Document (CIMD) policy. Refresh a URL to make Amazon Cognito
 /// retrieve the client metadata document again, or invalidate it to remove
 /// the cached document. Amazon Cognito evaluates Identity and Access
 /// Management (IAM) policies in requests for this API operation. For this
@@ -3312,6 +4751,9 @@ pub fn serialize_update_managed_login_branding(ep: rest.Endpoint, input: UpdateM
   if let Some(x) = input.managed_login_branding_id {
     fs.push(("ManagedLoginBrandingId", json.Value.Str(x)))
   }
+  if let Some(x) = input.managed_login_branding_name {
+    fs.push(("ManagedLoginBrandingName", json.Value.Str(x)))
+  }
   if let Some(x) = input.use_cognito_provided_values {
     fs.push(("UseCognitoProvidedValues", json.Value.Bool(x)))
   }
@@ -3571,14 +5013,16 @@ pub fn deserialize_update_provisioned_limit_error(resp: http.Response) -> Update
 
 /// Sets the provisioned limit for a specific API category. The value must
 /// be between the default limit and your account-level maximum limit in
-/// Service Quotas. Managed login user pools don't support adjustments to
-/// the UserAuthentication or UserFederation categories. To increase these
-/// limits, submit a Service Quotas increase request. Amazon Cognito
-/// evaluates Identity and Access Management (IAM) policies in requests for
-/// this API operation. For this operation, you must use IAM credentials to
-/// authorize requests, and you must grant yourself the corresponding IAM
-/// permission in a policy. Learn more Signing Amazon Web Services API
-/// Requests Using the Amazon Cognito user pools API and user pool endpoints
+/// Service Quotas. If you use managed login user pools, submit an Amazon
+/// Web Services Support case and receive Amazon Cognito approval before you
+/// adjust the UserAuthentication or UserFederation categories. Without
+/// approval, adjustments succeed but don't apply to managed login. Amazon
+/// Cognito evaluates Identity and Access Management (IAM) policies in
+/// requests for this API operation. For this operation, you must use IAM
+/// credentials to authorize requests, and you must grant yourself the
+/// corresponding IAM permission in a policy. Learn more Signing Amazon Web
+/// Services API Requests Using the Amazon Cognito user pools API and user
+/// pool endpoints
 pub fn (c: Client) update_provisioned_limit(input: UpdateProvisionedLimitRequest) -> UpdateProvisionedLimitResponse ! UpdateProvisionedLimitErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_update_provisioned_limit(c.params, input)) ?? e => return Err(UpdateProvisionedLimitErr.InvalidInput(e))
   var req = serialize_update_provisioned_limit(ep, input, "") ?? e => return Err(UpdateProvisionedLimitErr.InvalidInput(e))
@@ -3887,12 +5331,15 @@ pub fn deserialize_update_terms_error(resp: http.Response) -> UpdateTermsErr {
 /// for that document type. You must provide both types of terms documents
 /// in at least one language before Amazon Cognito displays your terms
 /// documents. Supply each type in separate requests. For more information,
-/// see Terms documents . Amazon Cognito evaluates Identity and Access
-/// Management (IAM) policies in requests for this API operation. For this
-/// operation, you must use IAM credentials to authorize requests, and you
-/// must grant yourself the corresponding IAM permission in a policy. Learn
-/// more Signing Amazon Web Services API Requests Using the Amazon Cognito
-/// user pools API and user pool endpoints
+/// see Terms documents . You can't rename terms documents that more than
+/// one app client displays. To give an app client terms documents with a
+/// different name, assign it another set of documents with . To change
+/// where the current documents point, update Links . Amazon Cognito
+/// evaluates Identity and Access Management (IAM) policies in requests for
+/// this API operation. For this operation, you must use IAM credentials to
+/// authorize requests, and you must grant yourself the corresponding IAM
+/// permission in a policy. Learn more Signing Amazon Web Services API
+/// Requests Using the Amazon Cognito user pools API and user pool endpoints
 pub fn (c: Client) update_terms(input: UpdateTermsRequest) -> UpdateTermsResponse ! UpdateTermsErr uses (net.dial, clock, rand) {
   let (ep, signing, extra) = c.route(endpoint_params_update_terms(c.params, input)) ?? e => return Err(UpdateTermsErr.InvalidInput(e))
   var req = serialize_update_terms(ep, input, "") ?? e => return Err(UpdateTermsErr.InvalidInput(e))

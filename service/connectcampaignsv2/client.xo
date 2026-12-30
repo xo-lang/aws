@@ -448,6 +448,9 @@ fn json_of_channel_subtype_config(v: ChannelSubtypeConfig) -> json.Value {
   if let Some(x) = v.whats_app {
     fs.push(("whatsApp", json_of_whats_app_channel_subtype_config(x)))
   }
+  if let Some(x) = v.task {
+    fs.push(("task", json_of_task_channel_subtype_config(x)))
+  }
   json.Value.Object(fs)
 }
 
@@ -462,6 +465,7 @@ fn from_json_channel_subtype_config(v: json.Value) -> ChannelSubtypeConfig ! Str
       "sms" => out.sms = from_json_sms_channel_subtype_config(fv)?
       "email" => out.email = from_json_email_channel_subtype_config(fv)?
       "whatsApp" => out.whats_app = from_json_whats_app_channel_subtype_config(fv)?
+      "task" => out.task = from_json_task_channel_subtype_config(fv)?
       _ => {}
     }
   }
@@ -490,6 +494,7 @@ fn json_of_channel_subtype_parameters(v: ChannelSubtypeParameters) -> json.Value
     Sms(x) => json.Value.Object([("sms", json_of_sms_channel_subtype_parameters(x))])
     Email(x) => json.Value.Object([("email", json_of_email_channel_subtype_parameters(x))])
     WhatsApp(x) => json.Value.Object([("whatsApp", json_of_whats_app_channel_subtype_parameters(x))])
+    Task(x) => json.Value.Object([("task", json_of_task_channel_subtype_parameters(x))])
     Unknown(_) => json.Value.Object([])
   }
 }
@@ -504,6 +509,7 @@ fn from_json_channel_subtype_parameters(v: json.Value) -> ChannelSubtypeParamete
       "sms" => Ok(ChannelSubtypeParameters.Sms(from_json_sms_channel_subtype_parameters(fv)?))
       "email" => Ok(ChannelSubtypeParameters.Email(from_json_email_channel_subtype_parameters(fv)?))
       "whatsApp" => Ok(ChannelSubtypeParameters.WhatsApp(from_json_whats_app_channel_subtype_parameters(fv)?))
+      "task" => Ok(ChannelSubtypeParameters.Task(from_json_task_channel_subtype_parameters(fv)?))
       _ => Ok(ChannelSubtypeParameters.Unknown(k))
     }
   }
@@ -2844,6 +2850,52 @@ fn from_json_schedule(v: json.Value) -> Schedule ! Str {
   Ok(out)
 }
 
+fn json_of_segment_attribute_value(v: SegmentAttributeValue) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.value_string {
+    fs.push(("valueString", json.Value.Str(x)))
+  }
+  if let Some(x) = v.value_integer {
+    fs.push(("valueInteger", json.Value.Int(x)))
+  }
+  if let Some(x) = v.value_map {
+    fs.push(("valueMap", json_of_segment_attributes(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_segment_attribute_value(v: json.Value) -> SegmentAttributeValue ! Str {
+  var out = SegmentAttributeValue{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "valueString" => out.value_string = jsonv.read_str(fv)?
+      "valueInteger" => out.value_integer = jsonv.read_int(fv)?
+      "valueMap" => out.value_map = from_json_segment_attributes(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_segment_attributes(v: Map[Str, SegmentAttributeValue]) -> json.Value {
+  json.Value.Object(v.entries().map(fn(e: (Str, SegmentAttributeValue)) -> (Str, json.Value) { (e.0, json_of_segment_attribute_value(e.1)) }))
+}
+
+fn from_json_segment_attributes(v: json.Value) -> Map[Str, SegmentAttributeValue] ! Str {
+  var out: Map[Str, SegmentAttributeValue] = {}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      // a dense map skips nulls
+      continue
+    }
+    out.put(k, from_json_segment_attribute_value(fv)?)
+  }
+  Ok(out)
+}
+
 fn json_of_service_quota_exceeded_exception(v: ServiceQuotaExceededException) -> json.Value {
   var fs: List[(Str, json.Value)] = []
   if let Some(x) = v.message {
@@ -3274,6 +3326,190 @@ fn from_json_tag_resource_request(v: json.Value) -> TagResourceRequest ! Str {
       "tags" => out.tags = from_json_tag_map(fv)?
       _ => {}
     }
+  }
+  Ok(out)
+}
+
+fn json_of_task_channel_subtype_config(v: TaskChannelSubtypeConfig) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.capacity {
+    fs.push(("capacity", jsonv.float(x)))
+  }
+  if let Some(x) = v.connect_queue_id {
+    fs.push(("connectQueueId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.outbound_mode {
+    fs.push(("outboundMode", json_of_task_outbound_mode(x)))
+  }
+  if let Some(x) = v.default_outbound_config {
+    fs.push(("defaultOutboundConfig", json_of_task_outbound_config(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_task_channel_subtype_config(v: json.Value) -> TaskChannelSubtypeConfig ! Str {
+  var out = TaskChannelSubtypeConfig{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "capacity" => out.capacity = jsonv.read_float(fv)?
+      "connectQueueId" => out.connect_queue_id = jsonv.read_str(fv)?
+      "outboundMode" => out.outbound_mode = from_json_task_outbound_mode(fv)?
+      "defaultOutboundConfig" => out.default_outbound_config = from_json_task_outbound_config(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_task_channel_subtype_parameters(v: TaskChannelSubtypeParameters) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.task_name {
+    fs.push(("taskName", json.Value.Str(x)))
+  }
+  if let Some(x) = v.task_description {
+    fs.push(("taskDescription", json.Value.Str(x)))
+  }
+  if let Some(x) = v.contact_flow_id {
+    fs.push(("contactFlowId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.quick_connect_id {
+    fs.push(("quickConnectId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.task_template_id {
+    fs.push(("taskTemplateId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.attributes {
+    fs.push(("attributes", json_of_attributes(x)))
+  }
+  if let Some(x) = v.references {
+    fs.push(("references", json_of_task_references(x)))
+  }
+  if let Some(x) = v.scheduled_time {
+    fs.push(("scheduledTime", jsonv.time(x, "date-time")))
+  }
+  if let Some(x) = v.previous_contact_id {
+    fs.push(("previousContactId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.related_contact_id {
+    fs.push(("relatedContactId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.segment_attributes {
+    fs.push(("segmentAttributes", json_of_segment_attributes(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_task_channel_subtype_parameters(v: json.Value) -> TaskChannelSubtypeParameters ! Str {
+  var out = TaskChannelSubtypeParameters{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "taskName" => out.task_name = jsonv.read_str(fv)?
+      "taskDescription" => out.task_description = jsonv.read_str(fv)?
+      "contactFlowId" => out.contact_flow_id = jsonv.read_str(fv)?
+      "quickConnectId" => out.quick_connect_id = jsonv.read_str(fv)?
+      "taskTemplateId" => out.task_template_id = jsonv.read_str(fv)?
+      "attributes" => out.attributes = from_json_attributes(fv)?
+      "references" => out.references = from_json_task_references(fv)?
+      "scheduledTime" => out.scheduled_time = jsonv.read_time(fv, "date-time")?
+      "previousContactId" => out.previous_contact_id = jsonv.read_str(fv)?
+      "relatedContactId" => out.related_contact_id = jsonv.read_str(fv)?
+      "segmentAttributes" => out.segment_attributes = from_json_segment_attributes(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_task_outbound_config(v: TaskOutboundConfig) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.contact_flow_id {
+    fs.push(("contactFlowId", json.Value.Str(x)))
+  }
+  if let Some(x) = v.task_template_id {
+    fs.push(("taskTemplateId", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_task_outbound_config(v: json.Value) -> TaskOutboundConfig ! Str {
+  var out = TaskOutboundConfig{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "contactFlowId" => out.contact_flow_id = jsonv.read_str(fv)?
+      "taskTemplateId" => out.task_template_id = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_task_outbound_mode(v: TaskOutboundMode) -> json.Value {
+  match v {
+    Agentless(x) => json.Value.Object([("agentless", json_of_agentless_config(x))])
+    Unknown(_) => json.Value.Object([])
+  }
+}
+
+fn from_json_task_outbound_mode(v: json.Value) -> TaskOutboundMode ! Str {
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null || k == "__type" {
+      continue
+    }
+    return match k {
+      "agentless" => Ok(TaskOutboundMode.Agentless(from_json_agentless_config(fv)?))
+      _ => Ok(TaskOutboundMode.Unknown(k))
+    }
+  }
+  Err("TaskOutboundMode: no member set")
+}
+
+fn json_of_task_reference(v: TaskReference) -> json.Value {
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = v.value {
+    fs.push(("value", json.Value.Str(x)))
+  }
+  if let Some(x) = v.type_value {
+    fs.push(("type", json.Value.Str(x)))
+  }
+  json.Value.Object(fs)
+}
+
+fn from_json_task_reference(v: json.Value) -> TaskReference ! Str {
+  var out = TaskReference{}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "value" => out.value = jsonv.read_str(fv)?
+      "type" => out.type_value = jsonv.read_str(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+fn json_of_task_references(v: Map[Str, TaskReference]) -> json.Value {
+  json.Value.Object(v.entries().map(fn(e: (Str, TaskReference)) -> (Str, json.Value) { (e.0, json_of_task_reference(e.1)) }))
+}
+
+fn from_json_task_references(v: json.Value) -> Map[Str, TaskReference] ! Str {
+  var out: Map[Str, TaskReference] = {}
+  for (k, fv) in jsonv.fields(v)? {
+    if fv == json.Value.Null {
+      // a dense map skips nulls
+      continue
+    }
+    out.put(k, from_json_task_reference(fv)?)
   }
   Ok(out)
 }

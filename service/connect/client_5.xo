@@ -8,6 +8,277 @@ use github.com/xo-lang/aws/protocol/rest
 use github.com/xo-lang/aws/protocol/restjson
 use github.com/xo-lang/aws/transport
 
+pub fn deserialize_batch_get_attached_file_metadata(resp: http.Response) -> BatchGetAttachedFileMetadataResponse ! Str {
+  var out = BatchGetAttachedFileMetadataResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "Files" => out.files = from_json_attached_files_list(fv)?
+      "Errors" => out.errors = from_json_attached_file_errors_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of BatchGetAttachedFileMetadata.
+pub enum BatchGetAttachedFileMetadataErr {
+  AccessDeniedException(e: AccessDeniedException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidRequestException(e: InvalidRequestException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: BatchGetAttachedFileMetadataErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_batch_get_attached_file_metadata_error(resp: http.Response) -> BatchGetAttachedFileMetadataErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return BatchGetAttachedFileMetadataErr.AccessDeniedException(x)
+      Err(msg) => return BatchGetAttachedFileMetadataErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return BatchGetAttachedFileMetadataErr.InternalServiceException(x)
+      Err(msg) => return BatchGetAttachedFileMetadataErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return BatchGetAttachedFileMetadataErr.InvalidRequestException(x)
+      Err(msg) => return BatchGetAttachedFileMetadataErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return BatchGetAttachedFileMetadataErr.ResourceNotFoundException(x)
+      Err(msg) => return BatchGetAttachedFileMetadataErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return BatchGetAttachedFileMetadataErr.ThrottlingException(x)
+      Err(msg) => return BatchGetAttachedFileMetadataErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  BatchGetAttachedFileMetadataErr.Api(restjson.api_error(resp, body))
+}
+
+/// Allows you to retrieve metadata about multiple attached files on an
+/// associated resource. Each attached file provided in the input list must
+/// be associated with the input AssociatedResourceArn.
+pub fn (c: Client) batch_get_attached_file_metadata(input: BatchGetAttachedFileMetadataRequest) -> BatchGetAttachedFileMetadataResponse ! BatchGetAttachedFileMetadataErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_batch_get_attached_file_metadata(c.params, input)) ?? e => return Err(BatchGetAttachedFileMetadataErr.InvalidInput(e))
+  var req = serialize_batch_get_attached_file_metadata(ep, input, "") ?? e => return Err(BatchGetAttachedFileMetadataErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(BatchGetAttachedFileMetadataErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_batch_get_attached_file_metadata_error(resp))
+  }
+  deserialize_batch_get_attached_file_metadata(resp) ?? e => Err(BatchGetAttachedFileMetadataErr.Deserialize(e))
+}
+
+pub fn endpoint_params_batch_get_flow_association(base: EndpointParameters, input: BatchGetFlowAssociationRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of BatchGetFlowAssociation.
+pub fn serialize_batch_get_flow_association(ep: rest.Endpoint, input: BatchGetFlowAssociationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_instance_id = match input.instance_id {
+    Some(v) => v
+    None => return Err("input member InstanceId is required")
+  }
+  if label_instance_id == "" {
+    return Err("input member InstanceId must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.resource_ids {
+    fs.push(("ResourceIds", json_of_resource_arn_list_max_limit100(x)))
+  }
+  if let Some(x) = input.resource_type {
+    fs.push(("ResourceType", json.Value.Str(x.value())))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "POST",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/flow-associations-batch/${rest.escape(label_instance_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
+pub fn deserialize_batch_get_flow_association(resp: http.Response) -> BatchGetFlowAssociationResponse ! Str {
+  var out = BatchGetFlowAssociationResponse{}
+  let body = jsonv.parse_body(resp.body)?
+  for (k, fv) in jsonv.fields(body)? {
+    if fv == json.Value.Null {
+      continue
+    }
+    match k {
+      "FlowAssociationSummaryList" => out.flow_association_summary_list = from_json_flow_association_summary_list(fv)?
+      _ => {}
+    }
+  }
+  Ok(out)
+}
+
+/// The errors of BatchGetFlowAssociation.
+pub enum BatchGetFlowAssociationErr {
+  AccessDeniedException(e: AccessDeniedException)
+  InternalServiceException(e: InternalServiceException)
+  InvalidParameterException(e: InvalidParameterException)
+  InvalidRequestException(e: InvalidRequestException)
+  ResourceNotFoundException(e: ResourceNotFoundException)
+  ThrottlingException(e: ThrottlingException)
+  /// A service error the model does not list for this operation.
+  Api(e: aws.ApiError)
+  /// The request was not sent or no response came (after retries).
+  Send(e: transport.SendErr)
+  /// The input cannot be serialized (a required label is missing).
+  InvalidInput(msg: Str)
+  /// The response is not what the protocol says.
+  Deserialize(msg: Str)
+}
+
+pub fn (e: BatchGetFlowAssociationErr) display() -> Str {
+  match e {
+    AccessDeniedException(x) => "AccessDeniedException: ${x:?}"
+    InternalServiceException(x) => "InternalServiceException: ${x:?}"
+    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
+    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
+    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
+    ThrottlingException(x) => "ThrottlingException: ${x:?}"
+    Api(x) => x.display()
+    Send(x) => x.display()
+    InvalidInput(msg) => "invalid input: ${msg}"
+    Deserialize(msg) => "cannot read the response: ${msg}"
+  }
+}
+
+pub fn deserialize_batch_get_flow_association_error(resp: http.Response) -> BatchGetFlowAssociationErr {
+  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
+  match restjson.error_code(resp, body) {
+    "AccessDeniedException" => match read_error_access_denied_exception(resp, body) {
+      Ok(x) => return BatchGetFlowAssociationErr.AccessDeniedException(x)
+      Err(msg) => return BatchGetFlowAssociationErr.Deserialize(msg)
+    }
+    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
+      Ok(x) => return BatchGetFlowAssociationErr.InternalServiceException(x)
+      Err(msg) => return BatchGetFlowAssociationErr.Deserialize(msg)
+    }
+    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
+      Ok(x) => return BatchGetFlowAssociationErr.InvalidParameterException(x)
+      Err(msg) => return BatchGetFlowAssociationErr.Deserialize(msg)
+    }
+    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
+      Ok(x) => return BatchGetFlowAssociationErr.InvalidRequestException(x)
+      Err(msg) => return BatchGetFlowAssociationErr.Deserialize(msg)
+    }
+    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
+      Ok(x) => return BatchGetFlowAssociationErr.ResourceNotFoundException(x)
+      Err(msg) => return BatchGetFlowAssociationErr.Deserialize(msg)
+    }
+    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
+      Ok(x) => return BatchGetFlowAssociationErr.ThrottlingException(x)
+      Err(msg) => return BatchGetFlowAssociationErr.Deserialize(msg)
+    }
+    _ => {}
+  }
+  BatchGetFlowAssociationErr.Api(restjson.api_error(resp, body))
+}
+
+/// Retrieve the flow associations for the given resources.
+pub fn (c: Client) batch_get_flow_association(input: BatchGetFlowAssociationRequest) -> BatchGetFlowAssociationResponse ! BatchGetFlowAssociationErr uses (net.dial, clock, rand) {
+  let (ep, signing, extra) = c.route(endpoint_params_batch_get_flow_association(c.params, input)) ?? e => return Err(BatchGetFlowAssociationErr.InvalidInput(e))
+  var req = serialize_batch_get_flow_association(ep, input, "") ?? e => return Err(BatchGetFlowAssociationErr.InvalidInput(e))
+  for h in extra {
+    req.headers.push(h)
+  }
+  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(BatchGetFlowAssociationErr.Send(e))
+  if resp.status >= 300 {
+    return Err(deserialize_batch_get_flow_association_error(resp))
+  }
+  deserialize_batch_get_flow_association(resp) ?? e => Err(BatchGetFlowAssociationErr.Deserialize(e))
+}
+
+pub fn endpoint_params_batch_put_contact(base: EndpointParameters, input: BatchPutContactRequest) -> EndpointParameters {
+  let _ = input
+  base
+}
+
+/// The HTTP request of BatchPutContact.
+pub fn serialize_batch_put_contact(ep: rest.Endpoint, input: BatchPutContactRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
+  let _ = (idempotency_token, min_compress)
+  var headers: List[(Str, Str)] = []
+  var qs: List[(Str, Str)] = []
+  let label_instance_id = match input.instance_id {
+    Some(v) => v
+    None => return Err("input member InstanceId is required")
+  }
+  if label_instance_id == "" {
+    return Err("input member InstanceId must not be empty")
+  }
+  var body = b""
+  var fs: List[(Str, json.Value)] = []
+  if let Some(x) = input.client_token {
+    fs.push(("ClientToken", json.Value.Str(x)))
+  } else if idempotency_token != "" {
+    fs.push(("ClientToken", json.Value.Str(idempotency_token)))
+  }
+  if let Some(x) = input.contact_data_request_list {
+    fs.push(("ContactDataRequestList", json_of_contact_data_request_list(x)))
+  }
+  body = json.Value.Object(fs).encode().bytes()
+  headers.push(("Content-Type", "application/json"))
+  if !body.is_empty() {
+    headers.push(("Content-Length", "${body.len()}"))
+  }
+  Ok(transport.Request{
+    method: "PUT",
+    scheme: ep.scheme,
+    host: ep.host,
+    port: ep.port,
+    path: rest.join_path(ep.path, "/contact/batch/${rest.escape(label_instance_id, false)}"),
+    query: rest.query(qs),
+    headers: headers,
+    body: body,
+  })
+}
+
 pub fn deserialize_batch_put_contact(resp: http.Response) -> BatchPutContactResponse ! Str {
   var out = BatchPutContactResponse{}
   let body = jsonv.parse_body(resp.body)?
@@ -4030,6 +4301,12 @@ pub fn serialize_create_metric(ep: rest.Endpoint, input: CreateMetricRequest, id
   }
   if let Some(x) = input.status {
     fs.push(("Status", json.Value.Str(x.value())))
+  }
+  if let Some(x) = input.related_event_sources {
+    fs.push(("RelatedEventSources", json_of_related_event_source_list(x)))
+  }
+  if let Some(x) = input.primary_event_source {
+    fs.push(("PrimaryEventSource", json.Value.Str(x)))
   }
   if let Some(x) = input.client_token {
     fs.push(("ClientToken", json.Value.Str(x)))
@@ -10149,296 +10426,4 @@ pub fn deserialize_delete_hours_of_operation_error(resp: http.Response) -> Delet
     _ => {}
   }
   DeleteHoursOfOperationErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes an hours of operation.
-pub fn (c: Client) delete_hours_of_operation(input: DeleteHoursOfOperationRequest) -> () ! DeleteHoursOfOperationErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_hours_of_operation(c.params, input)) ?? e => return Err(DeleteHoursOfOperationErr.InvalidInput(e))
-  var req = serialize_delete_hours_of_operation(ep, input, "") ?? e => return Err(DeleteHoursOfOperationErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteHoursOfOperationErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_hours_of_operation_error(resp))
-  }
-  deserialize_delete_hours_of_operation(resp) ?? e => Err(DeleteHoursOfOperationErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_hours_of_operation_override(base: EndpointParameters, input: DeleteHoursOfOperationOverrideRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteHoursOfOperationOverride.
-pub fn serialize_delete_hours_of_operation_override(ep: rest.Endpoint, input: DeleteHoursOfOperationOverrideRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_instance_id = match input.instance_id {
-    Some(v) => v
-    None => return Err("input member InstanceId is required")
-  }
-  if label_instance_id == "" {
-    return Err("input member InstanceId must not be empty")
-  }
-  let label_hours_of_operation_id = match input.hours_of_operation_id {
-    Some(v) => v
-    None => return Err("input member HoursOfOperationId is required")
-  }
-  if label_hours_of_operation_id == "" {
-    return Err("input member HoursOfOperationId must not be empty")
-  }
-  let label_hours_of_operation_override_id = match input.hours_of_operation_override_id {
-    Some(v) => v
-    None => return Err("input member HoursOfOperationOverrideId is required")
-  }
-  if label_hours_of_operation_override_id == "" {
-    return Err("input member HoursOfOperationOverrideId must not be empty")
-  }
-  var body = b""
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "DELETE",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/hours-of-operations/${rest.escape(label_instance_id, false)}/${rest.escape(label_hours_of_operation_id, false)}/overrides/${rest.escape(label_hours_of_operation_override_id, false)}"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_hours_of_operation_override(resp: http.Response) -> () ! Str {
-  let _ = resp
-  Ok(())
-}
-
-/// The errors of DeleteHoursOfOperationOverride.
-pub enum DeleteHoursOfOperationOverrideErr {
-  InternalServiceException(e: InternalServiceException)
-  InvalidParameterException(e: InvalidParameterException)
-  InvalidRequestException(e: InvalidRequestException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  ThrottlingException(e: ThrottlingException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteHoursOfOperationOverrideErr) display() -> Str {
-  match e {
-    InternalServiceException(x) => "InternalServiceException: ${x:?}"
-    InvalidParameterException(x) => "InvalidParameterException: ${x:?}"
-    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    ThrottlingException(x) => "ThrottlingException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_hours_of_operation_override_error(resp: http.Response) -> DeleteHoursOfOperationOverrideErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
-      Ok(x) => return DeleteHoursOfOperationOverrideErr.InternalServiceException(x)
-      Err(msg) => return DeleteHoursOfOperationOverrideErr.Deserialize(msg)
-    }
-    "InvalidParameterException" => match read_error_invalid_parameter_exception(resp, body) {
-      Ok(x) => return DeleteHoursOfOperationOverrideErr.InvalidParameterException(x)
-      Err(msg) => return DeleteHoursOfOperationOverrideErr.Deserialize(msg)
-    }
-    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
-      Ok(x) => return DeleteHoursOfOperationOverrideErr.InvalidRequestException(x)
-      Err(msg) => return DeleteHoursOfOperationOverrideErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return DeleteHoursOfOperationOverrideErr.ResourceNotFoundException(x)
-      Err(msg) => return DeleteHoursOfOperationOverrideErr.Deserialize(msg)
-    }
-    "ThrottlingException" => match read_error_throttling_exception(resp, body) {
-      Ok(x) => return DeleteHoursOfOperationOverrideErr.ThrottlingException(x)
-      Err(msg) => return DeleteHoursOfOperationOverrideErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteHoursOfOperationOverrideErr.Api(restjson.api_error(resp, body))
-}
-
-/// Deletes an hours of operation override in a Connect Customer hours of
-/// operation resource.
-pub fn (c: Client) delete_hours_of_operation_override(input: DeleteHoursOfOperationOverrideRequest) -> () ! DeleteHoursOfOperationOverrideErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_hours_of_operation_override(c.params, input)) ?? e => return Err(DeleteHoursOfOperationOverrideErr.InvalidInput(e))
-  var req = serialize_delete_hours_of_operation_override(ep, input, "") ?? e => return Err(DeleteHoursOfOperationOverrideErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteHoursOfOperationOverrideErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_hours_of_operation_override_error(resp))
-  }
-  deserialize_delete_hours_of_operation_override(resp) ?? e => Err(DeleteHoursOfOperationOverrideErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_instance(base: EndpointParameters, input: DeleteInstanceRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteInstance.
-pub fn serialize_delete_instance(ep: rest.Endpoint, input: DeleteInstanceRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_instance_id = match input.instance_id {
-    Some(v) => v
-    None => return Err("input member InstanceId is required")
-  }
-  if label_instance_id == "" {
-    return Err("input member InstanceId must not be empty")
-  }
-  if let Some(v) = input.client_token {
-    qs.push(("clientToken", v))
-  } else if idempotency_token != "" {
-    qs.push(("clientToken", idempotency_token))
-  }
-  var body = b""
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "DELETE",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/instance/${rest.escape(label_instance_id, false)}"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
-}
-
-pub fn deserialize_delete_instance(resp: http.Response) -> () ! Str {
-  let _ = resp
-  Ok(())
-}
-
-/// The errors of DeleteInstance.
-pub enum DeleteInstanceErr {
-  InternalServiceException(e: InternalServiceException)
-  InvalidRequestException(e: InvalidRequestException)
-  ResourceNotFoundException(e: ResourceNotFoundException)
-  /// A service error the model does not list for this operation.
-  Api(e: aws.ApiError)
-  /// The request was not sent or no response came (after retries).
-  Send(e: transport.SendErr)
-  /// The input cannot be serialized (a required label is missing).
-  InvalidInput(msg: Str)
-  /// The response is not what the protocol says.
-  Deserialize(msg: Str)
-}
-
-pub fn (e: DeleteInstanceErr) display() -> Str {
-  match e {
-    InternalServiceException(x) => "InternalServiceException: ${x:?}"
-    InvalidRequestException(x) => "InvalidRequestException: ${x:?}"
-    ResourceNotFoundException(x) => "ResourceNotFoundException: ${x:?}"
-    Api(x) => x.display()
-    Send(x) => x.display()
-    InvalidInput(msg) => "invalid input: ${msg}"
-    Deserialize(msg) => "cannot read the response: ${msg}"
-  }
-}
-
-pub fn deserialize_delete_instance_error(resp: http.Response) -> DeleteInstanceErr {
-  let body = jsonv.parse_body(resp.body).ok() ?? json.Value.Object([])
-  match restjson.error_code(resp, body) {
-    "InternalServiceException" => match read_error_internal_service_exception(resp, body) {
-      Ok(x) => return DeleteInstanceErr.InternalServiceException(x)
-      Err(msg) => return DeleteInstanceErr.Deserialize(msg)
-    }
-    "InvalidRequestException" => match read_error_invalid_request_exception(resp, body) {
-      Ok(x) => return DeleteInstanceErr.InvalidRequestException(x)
-      Err(msg) => return DeleteInstanceErr.Deserialize(msg)
-    }
-    "ResourceNotFoundException" => match read_error_resource_not_found_exception(resp, body) {
-      Ok(x) => return DeleteInstanceErr.ResourceNotFoundException(x)
-      Err(msg) => return DeleteInstanceErr.Deserialize(msg)
-    }
-    _ => {}
-  }
-  DeleteInstanceErr.Api(restjson.api_error(resp, body))
-}
-
-/// This API is in preview release for Connect Customer and is subject to
-/// change. Deletes the Connect Customer instance. For more information, see
-/// Delete your Connect Customer instance in the Connect Customer
-/// Administrator Guide . Connect Customer enforces a limit on the total
-/// number of instances that you can create or delete in 30 days. If you
-/// exceed this limit, you will get an error message indicating there has
-/// been an excessive number of attempts at creating or deleting instances.
-/// You must wait 30 days before you can restart creating and deleting
-/// instances in your account.
-pub fn (c: Client) delete_instance(input: DeleteInstanceRequest) -> () ! DeleteInstanceErr uses (net.dial, clock, rand) {
-  let (ep, signing, extra) = c.route(endpoint_params_delete_instance(c.params, input)) ?? e => return Err(DeleteInstanceErr.InvalidInput(e))
-  var req = serialize_delete_instance(ep, input, rest.uuid(c.rand)) ?? e => return Err(DeleteInstanceErr.InvalidInput(e))
-  for h in extra {
-    req.headers.push(h)
-  }
-  let resp = transport.send(c.transport, req, signing, restjson.classify) ?? e => return Err(DeleteInstanceErr.Send(e))
-  if resp.status >= 300 {
-    return Err(deserialize_delete_instance_error(resp))
-  }
-  deserialize_delete_instance(resp) ?? e => Err(DeleteInstanceErr.Deserialize(e))
-}
-
-pub fn endpoint_params_delete_integration_association(base: EndpointParameters, input: DeleteIntegrationAssociationRequest) -> EndpointParameters {
-  let _ = input
-  base
-}
-
-/// The HTTP request of DeleteIntegrationAssociation.
-pub fn serialize_delete_integration_association(ep: rest.Endpoint, input: DeleteIntegrationAssociationRequest, idempotency_token: Str = "", min_compress: Int = 10240) -> transport.Request ! Str {
-  let _ = (idempotency_token, min_compress)
-  var headers: List[(Str, Str)] = []
-  var qs: List[(Str, Str)] = []
-  let label_instance_id = match input.instance_id {
-    Some(v) => v
-    None => return Err("input member InstanceId is required")
-  }
-  if label_instance_id == "" {
-    return Err("input member InstanceId must not be empty")
-  }
-  let label_integration_association_id = match input.integration_association_id {
-    Some(v) => v
-    None => return Err("input member IntegrationAssociationId is required")
-  }
-  if label_integration_association_id == "" {
-    return Err("input member IntegrationAssociationId must not be empty")
-  }
-  var body = b""
-  if !body.is_empty() {
-    headers.push(("Content-Length", "${body.len()}"))
-  }
-  Ok(transport.Request{
-    method: "DELETE",
-    scheme: ep.scheme,
-    host: ep.host,
-    port: ep.port,
-    path: rest.join_path(ep.path, "/instance/${rest.escape(label_instance_id, false)}/integration-associations/${rest.escape(label_integration_association_id, false)}"),
-    query: rest.query(qs),
-    headers: headers,
-    body: body,
-  })
 }
